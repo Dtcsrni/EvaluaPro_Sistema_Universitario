@@ -4,6 +4,7 @@
  * Responsabilidad: Modulo interno del sistema.
  * Limites: Mantener contrato y comportamiento observable del modulo.
  */
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { Express } from 'express';
 
@@ -102,6 +103,16 @@ export async function prepararEscenarioFlujo(
     .expect(200);
   const preguntasIds: string[] = [];
   for (const reactivoId of confirmacion.body.reactivoIds as string[]) {
+    const detalle = await request(app).get(`/api/banco-preguntas/reactivos/${reactivoId}`).set(auth).expect(200);
+    const opciones = detalle.body.reactivo.version.opciones as Array<{ clave: string }>;
+    await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/verificaciones`).set(auth).send({
+      clientRequestId: randomUUID(),
+      contentHash: detalle.body.reactivo.version.contentHash,
+      respuestaDerivada: 'A',
+      razonamiento: 'La opción A valida tipo, formato y rango antes de utilizar los datos recibidos.',
+      opcionesRevision: opciones.map((opcion) => ({ clave: opcion.clave, evaluacion: `Evaluación de control de ${opcion.clave}.` })),
+      fuentes: [{ titulo: 'Referencia de fixture', referencia: 'Validación explícita antes de consumir datos de entrada.' }]
+    }).expect(201);
     await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`).set(auth).send({}).expect(200);
     const publicado = await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/publicar`).set(auth).send({}).expect(200);
     preguntasIds.push(publicado.body.legacyPreguntaId as string);

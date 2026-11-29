@@ -5,6 +5,7 @@
  * Limites: Mantener contrato y comportamiento observable del modulo.
  */
 import request from 'supertest';
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExamenGenerado } from '../../src/modulos/modulo_generacion_pdf/modeloExamenGenerado.js';
 import { BancoPregunta } from '../../src/modulos/modulo_banco_preguntas/modeloBancoPregunta.js';
@@ -12,6 +13,7 @@ import { prisma } from '../../src/infraestructura/baseDatos/sqlite.js';
 import { crearApp } from '../../src/app.js';
 import { cerrarSqliteTest, conectarSqliteTest, limpiarSqliteTest } from '../utils/sqliteTestDatabase.js';
 import * as servicioGeneracionPdf from '../../src/modulos/modulo_generacion_pdf/servicioGeneracionPdf.js';
+import { hashContenidoPregunta } from '../../src/modulos/modulo_generacion_pdf/shared/controladorGeneracionPdfShared.js';
 
 describe('plantillas CRUD + previsualizacion', () => {
   const app = crearApp();
@@ -50,6 +52,17 @@ describe('plantillas CRUD + previsualizacion', () => {
       })
       .expect(201);
     return respuesta.body.token as string;
+  }
+
+  async function verificarReactivo(auth: { Authorization: string }, reactivoId: string) {
+    const detalle = await request(app).get(`/api/banco-preguntas/reactivos/${reactivoId}`).set(auth).expect(200);
+    const opciones = detalle.body.reactivo.version.opciones as Array<{ clave: string }>;
+    await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/verificaciones`).set(auth).send({
+      clientRequestId: randomUUID(), contentHash: detalle.body.reactivo.version.contentHash, respuestaDerivada: 'A',
+      razonamiento: 'Respuesta de control resuelta independientemente antes de comparar con la clave.',
+      opcionesRevision: opciones.map((option) => ({ clave: option.clave, evaluacion: `Evaluación de la opción ${option.clave} del fixture de control.`, misconception: `Error conceptual asociado con ${option.clave}.` })),
+      fuentes: [{ titulo: 'Fuente de fixture', referencia: 'Derivación de control del enunciado sintético.' }]
+    }).expect(201);
   }
 
   async function crearPreguntas(params: { auth: { Authorization: string }; periodoId: string; total: number; tema?: string }) {
@@ -96,6 +109,7 @@ describe('plantillas CRUD + previsualizacion', () => {
       .expect(200);
     const preguntasIds: string[] = [];
     for (const reactivoId of confirmado.body.reactivoIds as string[]) {
+      await verificarReactivo(params.auth, reactivoId);
       await request(app)
         .post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`)
         .set(params.auth)
@@ -584,6 +598,24 @@ describe('plantillas CRUD + previsualizacion', () => {
         }
       });
     }
+
+    const preguntasLegacy = await prisma.bancoPregunta.findMany({
+      where: { docenteId: docente.id, periodoId },
+      include: { versiones: { include: { opciones: true } } }
+    });
+    await prisma.reactivoVerificacion.createMany({ data: preguntasLegacy.map((pregunta) => {
+      const version = pregunta.versiones.find((item) => item.numeroVersion === 1)!;
+      const contentHash = hashContenidoPregunta({ id: pregunta.id, versionActual: 1, versiones: pregunta.versiones }, 1);
+      return {
+        id: randomUUID(), legacyPreguntaId: pregunta.id, legacyVersion: 1, contentHash,
+        revisorId: docente.id, clientRequestId: randomUUID(),
+        respuestaDerivada: String.fromCharCode(65 + version.opciones.findIndex((opcion) => opcion.esCorrecta)),
+        razonamiento: 'Fixture controlado: la respuesta derivada coincide con la opción declarada.',
+        opcionesRevisionJson: JSON.stringify(version.opciones.map((_option, index) => ({ clave: String.fromCharCode(65 + index), evaluacion: 'Evaluación sintética para prueba de blueprint.' }))),
+        fuentesJson: JSON.stringify([{ titulo: 'Fixture', referencia: 'Datos sintéticos controlados.' }]),
+        disposicion: 'verificada'
+      };
+    }) });
 
     const plantillaResp = await request(app)
       .post('/api/examenes/plantillas')

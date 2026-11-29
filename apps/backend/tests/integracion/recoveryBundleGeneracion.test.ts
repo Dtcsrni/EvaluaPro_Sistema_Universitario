@@ -18,6 +18,7 @@ import { verificarRecoveryBundle, verificarRecoveryManifest } from '../../src/mo
 import { resolverRutaPdfExamen } from '../../src/infraestructura/archivos/almacenLocal.js';
 import { prisma } from '../../src/infraestructura/baseDatos/sqlite.js';
 import { cerrarSqliteTest, conectarSqliteTest, limpiarSqliteTest } from '../utils/sqliteTestDatabase.js';
+import { verificarReactivoPrueba } from '../utils/verificarReactivoPrueba.js';
 
 describe('generación PDF: recovery manifest y bundle', () => {
   const app = crearApp();
@@ -120,7 +121,8 @@ describe('generación PDF: recovery manifest y bundle', () => {
       .send({ planHash: preview.body.planHash, payload: batch })
       .expect(200);
     const preguntasIds: string[] = [];
-    for (const reactivoId of confirmado.body.reactivoIds as string[]) {
+    for (const [indice, reactivoId] of (confirmado.body.reactivoIds as string[]).entries()) {
+      await verificarReactivoPrueba(app, auth, reactivoId, ['A', 'B', 'C', 'D', 'E'][indice % 5]);
       await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`).set(auth).send({}).expect(200);
       const publicado = await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/publicar`).set(auth).send({}).expect(200);
       preguntasIds.push(String(publicado.body.legacyPreguntaId));

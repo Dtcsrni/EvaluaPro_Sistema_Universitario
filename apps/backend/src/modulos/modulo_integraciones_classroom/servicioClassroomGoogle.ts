@@ -103,6 +103,16 @@ function errorOauthSeguro(error: unknown) {
   };
 }
 
+function mensajeErrorOauthClassroom(error: unknown): string {
+  const diagnostico = errorOauthSeguro(error);
+  if ('pista' in diagnostico && diagnostico.pista === 'client_secret_missing') {
+    return 'Google rechazó el canje por client_secret_missing. Verifica que el ID configurado corresponda al cliente Desktop esperado y revisa sus credenciales en Google Cloud. En clientes Desktop, Google documenta client_secret como opcional; no lo trates como secreto confidencial.';
+  }
+  return error instanceof ErrorAplicacion
+    ? error.message
+    : 'No se pudo completar la conexión OAuth. Vuelve a intentarlo desde EvaluaPro.';
+}
+
 function registrarFalloOauth(correlationId: string, etapa: string, error: unknown) {
   log('warn', 'Falló una etapa OAuth de Google Classroom', {
     correlationId,
@@ -356,8 +366,7 @@ async function procesarCallbackLoopback(server: Server, req: import('node:http')
     responderCallbackLoopback(res, true, `Cuenta Classroom conectada: ${resultado.correoGoogle || 'cuenta Google verificada'}. Regresa a EvaluaPro.`);
   } catch (error) {
     registrarFalloOauth(pendiente.correlationId, 'callback_final', error);
-    const mensaje = error instanceof ErrorAplicacion ? error.message : 'No se pudo completar la conexión OAuth. Vuelve a intentarlo desde EvaluaPro.';
-    responderCallbackLoopback(res, false, mensaje);
+    responderCallbackLoopback(res, false, mensajeErrorOauthClassroom(error));
   }
 }
 
@@ -424,8 +433,6 @@ export async function construirUrlOauthClassroom(
   });
   const url = cliente.generateAuthUrl({
     access_type: 'offline',
-    prompt: 'consent',
-    include_granted_scopes: true,
     scope: CLASSROOM_SCOPES,
     login_hint: loginHint,
     state,
@@ -484,6 +491,13 @@ async function renovarTokenAccesoClassroom(docenteId: string): Promise<string> {
   } catch (error) {
     const diagnostico = diagnosticarErrorRenovacionClassroom(error);
     log('error', 'Falló la renovación OAuth de Google Classroom', diagnostico);
+    if (diagnostico.providerHint === 'client_secret_missing') {
+      throw new ErrorAplicacion(
+        'CLASSROOM_CLIENTE_OAUTH_INVALIDO',
+        'Google rechazó la renovación por client_secret_missing. Verifica que el ID configurado corresponda al cliente Desktop esperado y revisa sus credenciales en Google Cloud. El vínculo actual se conserva; en clientes Desktop, Google documenta client_secret como opcional.',
+        503
+      );
+    }
     const codigoGoogle = diagnostico.providerCode;
     if (codigoGoogle === 'invalid_grant' || codigoGoogle === 'invalid_token') {
       await IntegracionClassroom.updateOne(
@@ -521,12 +535,14 @@ function diagnosticarErrorRenovacionClassroom(error: unknown): {
   category: 'provider' | 'network' | 'unknown';
   providerCode?: string;
   providerStatus?: number;
+  providerHint?: 'client_secret_missing';
   networkCode?: string;
 } {
   const value = error && typeof error === 'object' ? error as Record<string, unknown> : {};
   const response = value.response && typeof value.response === 'object' ? value.response as Record<string, unknown> : {};
   const data = response.data && typeof response.data === 'object' ? response.data as Record<string, unknown> : {};
   const rawProviderCode = String(data.error ?? '').trim();
+  const providerDescription = typeof data.error_description === 'string' ? data.error_description.toLowerCase() : '';
   const rawNetworkCode = String(value.code ?? '').trim();
   const status = Number(response.status ?? value.status ?? value.statusCode);
   const providerCode = /^[a-z][a-z0-9_]{0,63}$/i.test(rawProviderCode) ? rawProviderCode : undefined;
@@ -538,6 +554,9 @@ function diagnosticarErrorRenovacionClassroom(error: unknown): {
     category,
     ...(providerCode ? { providerCode } : {}),
     ...(providerStatus ? { providerStatus } : {}),
+    ...(/client_secret.{0,40}(missing|required)|missing.{0,40}client_secret/.test(providerDescription)
+      ? { providerHint: 'client_secret_missing' as const }
+      : {}),
     ...(networkCode ? { networkCode } : {})
   };
 }

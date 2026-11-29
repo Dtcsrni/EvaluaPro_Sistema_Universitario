@@ -82,6 +82,7 @@ export async function limpiarSqliteTest() {
     const tables = [
       'reactivo_importacion_filas',
       'reactivo_importaciones',
+      'reactivo_verificaciones',
       'reactivo_calibraciones',
       'reactivo_assets',
       'reactivo_asignaciones',

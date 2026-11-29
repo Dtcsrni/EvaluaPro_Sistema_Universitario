@@ -17,6 +17,7 @@ import { ErrorAplicacion } from '../../src/compartido/errores/errorAplicacion.js
 import { crearCargadorArchivosPdfOmr } from '../../src/modulos/modulo_escaneo_omr/rutasEscaneoOmr.js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cerrarSqliteTest, conectarSqliteTest, limpiarSqliteTest } from '../utils/sqliteTestDatabase.js';
+import { verificarReactivoPrueba } from '../utils/verificarReactivoPrueba.js';
 
 const controlLectorQr = vi.hoisted(() => ({ forzarFalloLecturaDirecta: false, confirmarSinBonoEnPrueba: false }));
 vi.mock('../../src/modulos/modulo_escaneo_omr/servicioOmr.js', async (importOriginal) => {
@@ -274,6 +275,7 @@ describe('workflow OMR por jobs', () => {
       .expect(200);
     const preguntasIds: string[] = [];
     for (const reactivoId of confirmado.body.reactivoIds as string[]) {
+      await verificarReactivoPrueba(app, auth, String(reactivoId));
       await request(app)
         .post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`)
         .set(auth)

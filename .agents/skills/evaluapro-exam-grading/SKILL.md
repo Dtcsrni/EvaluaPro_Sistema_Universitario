@@ -7,6 +7,8 @@ description: Revisa, interpreta y califica exámenes de EvaluaPro con clave, var
 
 Usa EvaluaPro como sistema de registro. Mantén separadas la lectura OMR, la calificación calculada, la calificación persistida y cualquier exportación o sincronización posterior.
 
+Antes de confiar en una calificación automática, confirma que las versiones congeladas de los reactivos del examen cuentan con evidencia de revisión independiente, vigente y ligada a su hash. La comparación OMR exitosa solo demuestra coincidencia con la clave almacenada; no demuestra que esa clave sea sustantivamente correcta. Si falta esa evidencia o está desactualizada, detén la confirmación de notas y envía cada reactivo/versión afectado a revisión; no trates la clave vigente como verdad por defecto.
+
 ## Verificación antes de calificar
 
 1. Identifica el examen exacto con sus datos registrados: `loteId`, `folio`, `examId`, alumno, tipo, plantilla y variante. Conserva los identificadores por separado; muestra `LOTE-FOLIO` como clave legible cuando corresponda.
@@ -15,6 +17,12 @@ Usa EvaluaPro como sistema de registro. Mantén separadas la lectura OMR, la cal
 4. Procesa la hoja con el flujo OMR soportado por la instancia de EvaluaPro. Inspecciona sus advertencias, confianza y estados por pregunta. Usa la API documentada y `scripts/api/evaluapro-client.mjs`; no accedas directamente a SQLite/Prisma ni uses una IA externa para asociar alumno/examen o convertir predicciones en notas.
    Si el acceso interactivo al portal es necesario, aplica antes `evaluapro-local-session-readiness` y confirma que API y UI respondan antes de abrir el navegador.
 5. Mantén QR/folio e imagen de respuestas como análisis separados. Si una rotación se aplicó para recuperar el QR, vuelve a la página fuente para leer OMR; no reutilices la imagen rotada como evidencia de respuestas.
+
+## Revisión semántica manual
+
+- Si falta evidencia independiente y hash-vinculada para cualquier versión congelada, no des por válida la clave ni aceptes la autocalificación. Revisa cada examen por la variante que recibió cada alumno, en el orden impreso.
+- Para cada pregunta, resuelve el enunciado primero sin mirar la clave; luego compara respuesta derivada, respuesta marcada y clave. Revisa todas las opciones/distractores. Investiga conceptos con ChatGPT Web o búsqueda web cuando haga falta, citando fuente primaria y sección; para cálculos, conserva la derivación reproducible.
+- Registra por folio las preguntas incorrectas y correctas, aciertos/total, nota, hash del escaneo, variante y fuentes. Una clave discutible o una fuente conflictiva queda como excepción docente; no marques incorrecta una respuesta válida solo por desacuerdo con la clave.
 
 ## Interpretación
 
@@ -59,7 +67,14 @@ Usa EvaluaPro como sistema de registro. Mantén separadas la lectura OMR, la cal
 - Para una escritura autorizada, sigue el contrato de la ruta: permisos, `{ confirmarEscritura: true }`, `clientRequestId` UUID persistido antes del POST y estable para reintentos del mismo payload; envía `X-EvaluaPro-Equipo`/lease cuando esté configurado. Presenta el alcance exacto, resultados finales, pendientes y destino. Si la respuesta queda incierta, consulta por ID/historial antes de repetir; nunca reuses una clave con payload distinto.
 - Usa Classroom solo a través de la UI/API de EvaluaPro. Si la integración no está disponible, detente antes de importar o modificar calificaciones.
 - No cambies la clave, las respuestas ni las puntuaciones almacenadas para hacerlas coincidir con una expectativa. Conserva auditoría y resultado original; una corrección debe pasar por el flujo autorizado y trazable.
+- Si una nota se copia a la lista, su mismo componente/valor debe existir en la BD de EvaluaPro. Si `calificarExamen()` ya creó el registro oficial del examen, verifica ese registro; usa `guardarCalificacionLista()` solo para el componente de lista que aún falte. Haz lectura posterior de ambos destinos y concilia alumno, periodo, examen/componente y valor.
 - Orden obligatorio antes de exportar una lista: valida cada respuesta frente al reactivo, clave vigente y variante exacta; resuelve discrepancias y verifica las preguntas correctas/incorrectas. Solo entonces guarda la nota final en EvaluaPro con autorización y contrato vigentes, vuelve a leerla y concilia identidad, folio, aciertos, bono y valor. Después deriva a `evaluapro-lista-academica`; exporta únicamente esa calificación persistida y verificada. Si hay una pregunta, clave o lectura sin resolver, no cierres ni exportes esa nota como final.
+
+## Informe y publicación
+
+- Para Excel e informe final, enruta a `evaluapro-lista-academica`: un solo libro identificado por materia y periodo, conserva fórmulas/campos, coloca la nota de examen en su columna por encabezado y añade el informe en otra hoja del mismo libro. El informe muestra folio/matrícula, variante, incorrectas en orden impreso, correctas o conteo, nota, fórmula y evidencia de validación de clave.
+- Guardar en EvaluaPro, actualizar el Excel y publicar al Portal Alumno son estados distintos. La publicación al portal requiere solicitud/autorización docente expresa, `calificaciones:publicar`, revisión del periodo y lectura del historial posterior. El endpoint documentado es `POST /sincronizaciones/publicar` con `periodoId`; ante resultado incierto consulta `GET /sincronizaciones` y no repitas el POST a ciegas.
+- La importación `classroom:pull` no publica a Classroom. No declares ni simules publicación en Google Classroom sin una ruta oficial de escritura documentada.
 
 ## Bono manuscrito de guía de estudio
 

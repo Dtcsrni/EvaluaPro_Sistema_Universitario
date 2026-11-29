@@ -14,6 +14,7 @@ import { crearApp } from '../../src/app.js';
 import { prisma } from '../../src/infraestructura/baseDatos/sqlite.js';
 import { ejecutarPurgeExamenesGenerados } from '../../src/modulos/modulo_generacion_pdf/servicioRetencionExamenes.js';
 import { cerrarSqliteTest, conectarSqliteTest, limpiarSqliteTest } from '../utils/sqliteTestDatabase.js';
+import { verificarReactivoPrueba } from '../utils/verificarReactivoPrueba.js';
 
 describe('retención de exámenes generados', () => {
   const app = crearApp();
@@ -108,6 +109,7 @@ describe('retención de exámenes generados', () => {
 
     const preguntasIds: string[] = [];
     for (const reactivoId of confirmado.body.reactivoIds as string[]) {
+      await verificarReactivoPrueba(app, auth, String(reactivoId));
       await request(app)
         .post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`)
         .set(auth)

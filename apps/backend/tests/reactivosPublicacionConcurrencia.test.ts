@@ -11,7 +11,12 @@ describe('publicarReactivo', () => {
 
     vi.spyOn(prisma.reactivo, 'findFirst').mockResolvedValueOnce(reactivoEnRevision as never);
     vi.spyOn(prisma.reactivoVersion, 'findFirst').mockResolvedValueOnce({
-      enunciado: 'Reactivo de prueba', metadataJson: '{}', opciones: []
+      id: 'version-2', numeroVersion: 2, contentHash: 'a'.repeat(64),
+      enunciado: 'Reactivo de prueba', metadataJson: '{}', opciones: [{ clave: 'A', esCorrecta: true }]
+    } as never);
+    vi.spyOn(prisma.reactivoVerificacion, 'findFirst').mockResolvedValueOnce({
+      id: 'verification-1', reactivoVersionId: 'version-2', contentHash: 'a'.repeat(64),
+      disposicion: 'verificada', respuestaDerivada: 'A', revisorId: 'docente-1', createdAt: new Date()
     } as never);
     vi.spyOn(prisma.reactivoAsignacion, 'findFirst').mockResolvedValueOnce({
       periodoId: 'periodo-1', temaId: 'tema-1'

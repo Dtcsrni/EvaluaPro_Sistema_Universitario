@@ -352,6 +352,7 @@ describe('banco refactor comportamiento', () => {
 
   it('conserva el tema seleccionado al guardar una pregunta para facilitar la captura consecutiva', async () => {
     let estadoReactivo: 'draft' | 'review' | 'published' = 'draft';
+    let verificacionGuardada = false;
     const reactivoAuditable = {
       id: 'reactivo-manual',
       externalKey: 'manual-cookie',
@@ -365,7 +366,8 @@ describe('banco refactor comportamiento', () => {
           { clave: 'D', texto: 'Accept', esCorrecta: false },
           { clave: 'E', texto: 'Host', esCorrecta: false }
         ]
-      }
+      },
+      verificacion: { estado: 'pendiente', contentHash: 'hash-v1', verificacionId: null }
     };
     const mockEnviar = vi.fn().mockImplementation(async (_permiso: string, ruta: string) => {
       if (ruta.endsWith('/preview')) {
@@ -376,6 +378,10 @@ describe('banco refactor comportamiento', () => {
         };
       }
       if (ruta.endsWith('/confirmar')) return { draftReactivoIds: ['reactivo-manual'], reactivoIds: ['reactivo-manual'] };
+      if (ruta.endsWith('/verificaciones')) {
+        verificacionGuardada = true;
+        return { verificacion: { id: 'verification-1', contentHash: 'hash-v1', disposicion: 'verificada' } };
+      }
       if (ruta.endsWith('/revisar')) {
         estadoReactivo = 'review';
         return { reactivo: { id: 'reactivo-manual', estado: 'review' } };
@@ -392,7 +398,7 @@ describe('banco refactor comportamiento', () => {
       }
       if (ruta.includes('/banco-preguntas/reactivos?')) {
         const estadoSolicitado = new URLSearchParams(ruta.split('?')[1]).get('estado');
-        return { reactivos: estadoSolicitado === estadoReactivo ? [reactivoAuditable] : [], nextCursor: null };
+        return { reactivos: estadoSolicitado === estadoReactivo ? [{ ...reactivoAuditable, verificacion: { estado: verificacionGuardada ? 'verificada' : 'pendiente', contentHash: 'hash-v1', verificacionId: verificacionGuardada ? 'verification-1' : null } }] : [], nextCursor: null };
       }
       return {};
     });
@@ -468,19 +474,29 @@ describe('banco refactor comportamiento', () => {
       expect.objectContaining({ planHash: 'plan-manual', payload: expect.objectContaining({ batchId: expect.stringContaining('manual-') }) }),
       expect.any(String)
     );
+    const auditoriaBorrador = screen.getByText('Auditar contenido en borrador (1)').closest('details')!;
+    fireEvent.click(auditoriaBorrador.querySelector(':scope > summary')!);
+    const detallesReactivo = auditoriaBorrador.querySelector('ol > li > details')!;
+    fireEvent.click(detallesReactivo.querySelector(':scope > summary')!);
+    fireEvent.change(screen.getByLabelText('Respuesta derivada'), { target: { value: 'A' } });
+    fireEvent.change(screen.getByLabelText('Razonamiento independiente'), { target: { value: 'Resolví el reactivo antes de consultar la clave oficial.' } });
+    screen.getAllByLabelText('Por qué es correcta o incorrecta').forEach((field, index) => fireEvent.change(field, { target: { value: `Evaluación independiente de opción ${index}.` } }));
+    screen.getAllByLabelText('Posible error conceptual').forEach((field, index) => fireEvent.change(field, { target: { value: `Confusión conceptual ${index}.` } }));
+    fireEvent.change(screen.getByLabelText('Fuente fiable o referencia de la derivación · título'), { target: { value: 'Referencia de prueba' } });
+    fireEvent.change(screen.getByLabelText('Sección, página, fórmula o referencia concreta'), { target: { value: 'Sección 1.1 que respalda la respuesta.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar verificación independiente' }));
+    await waitFor(() => expect(mockEnviar).toHaveBeenCalledTimes(3));
+    expect(await screen.findByText('Verificación independiente guardada para esta versión.')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Enviar a revisión (1)' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Enviar a revisión (1)' }));
-    await waitFor(() => expect(mockEnviar).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(mockEnviar).toHaveBeenCalledTimes(4));
     const publicar = await screen.findByRole('button', { name: 'Publicar revisados (1)' });
-    expect(publicar).toBeDisabled();
-    fireEvent.click(screen.getByText('Auditar contenido en revisión (1)'));
-    fireEvent.click(screen.getAllByText(/¿Qué cabecera HTTP envía una cookie\?/)[0]!);
-    fireEvent.click(screen.getByRole('checkbox', { name: /Confirmo que revisé este enunciado/i }));
     await waitFor(() => expect(publicar).toBeEnabled());
     fireEvent.click(publicar);
-    await waitFor(() => expect(mockEnviar).toHaveBeenCalledTimes(4));
-    expect(mockEnviar).toHaveBeenNthCalledWith(3, 'banco:revisar', '/banco-preguntas/reactivos/reactivo-manual/revisar', {}, expect.any(String));
-    expect(mockEnviar).toHaveBeenNthCalledWith(4, 'banco:publicar', '/banco-preguntas/reactivos/reactivo-manual/publicar', {}, expect.any(String));
+    await waitFor(() => expect(mockEnviar).toHaveBeenCalledTimes(5));
+    expect(mockEnviar).toHaveBeenNthCalledWith(3, 'banco:revisar', '/banco-preguntas/reactivos/reactivo-manual/verificaciones', expect.objectContaining({ respuestaDerivada: 'A', contentHash: 'hash-v1' }), expect.any(String));
+    expect(mockEnviar).toHaveBeenNthCalledWith(4, 'banco:revisar', '/banco-preguntas/reactivos/reactivo-manual/revisar', {}, expect.any(String));
+    expect(mockEnviar).toHaveBeenNthCalledWith(5, 'banco:publicar', '/banco-preguntas/reactivos/reactivo-manual/publicar', {}, expect.any(String));
 
     // El enunciado se limpia tras guardar para la siguiente pregunta pero el tema permanece seleccionado
     await waitFor(() => {

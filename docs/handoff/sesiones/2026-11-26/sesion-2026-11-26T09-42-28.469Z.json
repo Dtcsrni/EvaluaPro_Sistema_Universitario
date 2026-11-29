@@ -1,0 +1,253 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "sesion-2026-11-26T09-42-28.469Z",
+  "status": "draft",
+  "generatedAt": "2026-11-26T10:39:56.000Z",
+  "validationProfile": "full",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "assistant",
+    "channel": "desktop"
+  },
+  "request": {
+    "summary": "Corregir Classroom OAuth, reducir consentimientos y enlaces repetidos, y verificar la integración."
+  },
+  "objective": "Corregir las causas verificables de fricción y fallos de OAuth Classroom, validar el código y continuar hasta completar la integración externa sin eludir el consentimiento de Google.",
+  "scope": [
+    "Diagnóstico del intercambio y renovación OAuth Desktop con PKCE",
+    "Reducción de consentimiento forzado y apertura OAuth en una acción con fallback accesible",
+    "Pruebas focales y gates del worktree"
+  ],
+  "constraints": [
+    "No aceptar por el usuario advertencias de seguridad de Google ni ampliar permisos silenciosamente",
+    "No inventar ni copiar client secrets; conservar client ID Desktop y scopes mínimos",
+    "Preservar los cambios ajenos que ya estaban en el worktree",
+    "No instalar ni publicar mientras el gate de huella OMR/cobertura no esté limpio"
+  ],
+  "actions": [
+    {
+      "type": "diagnosis",
+      "summary": "Logs instalados mostraron callback aceptado y error Google invalid_request/client_secret_missing durante canje/renovación; runtime instalado 1.2.25 y .env sin GOOGLE_CLASSROOM_CLIENT_SECRET.",
+      "timestamp": "2026-11-26T10:35:10.438Z",
+      "status": "ok"
+    },
+    {
+      "type": "implementation",
+      "summary": "Se retiró prompt=consent reiterado, se abre OAuth en la misma acción con enlace accesible de respaldo y se precisó que client_secret_missing es un rechazo observado cuya causa debe verificarse, no una prueba de cliente Web.",
+      "timestamp": "2026-11-26T10:39:56.000Z",
+      "status": "ok"
+    },
+    {
+      "type": "tests",
+      "summary": "Focales backend 18/18 y frontend 16/16; lint y typecheck pasaron. Tests de trazabilidad 7/7 y handoff 11/11. CI global previo: frontend 955/955, portal 32/32 y pipeline contract 76/76; cobertura/backend/perf siguen con bloqueos registrados.",
+      "timestamp": "2026-11-26T10:39:56.000Z",
+      "status": "falla"
+    }
+  ],
+  "files": {
+    "read": [
+      "README.md",
+      "docs/README.md",
+      "docs/IA_TRAZABILIDAD_AGENTES.md",
+      "docs/POLITICA_SDD.md",
+      "docs/POLITICA_ECONOMIA_TOKENS_CODEX.md",
+      "docs/IA_SKILLS_MCP_POLICY.md",
+      "docs/specs/SPEC-053_guardrails_google_oauth_runtime.spec.md",
+      "docs/specs/SPEC-100_resiliencia_integracion_classroom.spec.md",
+      "apps/backend/src/configuracion.ts",
+      "apps/backend/src/modulos/modulo_integraciones_classroom/servicioClassroomGoogle.ts",
+      "apps/frontend/src/apps/app_docente/SeccionClassroomSync.tsx",
+      "C:/Users/evega/AppData/Local/EvaluaPro/.env (nombres de claves únicamente)"
+    ],
+    "changed": [
+      "apps/backend/src/modulos/modulo_integraciones_classroom/servicioClassroomGoogle.ts",
+      "apps/backend/tests/servicioClassroomGoogle.test.ts",
+      "apps/frontend/src/apps/app_docente/SeccionClassroomSync.tsx",
+      "apps/frontend/tests/seccionClassroom.test.tsx",
+      "docs/specs/SPEC-100_resiliencia_integracion_classroom.spec.md"
+    ],
+    "artifacts": [
+      "docs/handoff/sesiones/2026-11-26/sesion-2026-11-26T09-42-28.469Z.json",
+      "docs/handoff/sesiones/2026-11-26/sesion-2026-11-26T09-42-28.469Z.md"
+    ]
+  },
+  "commands": [
+    {
+      "name": "focused-backend",
+      "command": "npx vitest run apps/backend/tests/servicioClassroomGoogle.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "18/18",
+      "timestamp": "2026-11-26T10:35:10.438Z"
+    },
+    {
+      "name": "focused-frontend",
+      "command": "npm -C apps/frontend run test -- --pool=forks tests/seccionClassroom.test.tsx",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "16/16",
+      "timestamp": "2026-11-26T10:35:10.438Z"
+    },
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "workspaces lint passed",
+      "timestamp": "2026-11-26T10:35:10.438Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "backend, frontend, portal passed",
+      "timestamp": "2026-11-26T10:35:10.438Z"
+    },
+    {
+      "name": "wcag",
+      "command": "npm run guard:wcag",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "103/103 contrast pairs passed",
+      "timestamp": "2026-11-26T10:35:10.438Z"
+    },
+    {
+      "name": "sdd",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "all specs valid",
+      "timestamp": "2026-11-26T10:35:10.438Z"
+    },
+    {
+      "name": "frontend-ci",
+      "command": "npm run test:frontend:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "110 files, 955 tests passed",
+      "timestamp": "2026-11-26T10:35:10.438Z"
+    },
+    {
+      "name": "coverage-ci",
+      "command": "npm run test:coverage:ci",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "backend-integracion-flujo-examen: 10/11 passed; one test exceeded 120000 ms; runner duration 179.73 s",
+      "timestamp": "2026-11-26T10:35:10.438Z"
+    },
+    {
+      "name": "tdd-enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "coverage exclusion debt: 7 entries verified",
+      "timestamp": "2026-11-26T10:35:10.438Z"
+    },
+    {
+      "name": "backend-ci",
+      "command": "npm run test:backend:ci",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "stopped at stale OMR evaluator fingerprint; test batches did not run",
+      "timestamp": "2026-11-26T10:35:10.438Z"
+    },
+    {
+      "name": "portal-ci",
+      "command": "npm run test:portal:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "11 files, 32 tests passed",
+      "timestamp": "2026-11-26T10:35:10.438Z"
+    },
+    {
+      "name": "perf-check",
+      "command": "npm run perf:check",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "JWT_SECRETO required in production; no secret invented",
+      "timestamp": "2026-11-26T10:35:10.438Z"
+    },
+    {
+      "name": "pipeline-contract",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "76/76",
+      "timestamp": "2026-11-26T10:35:10.438Z"
+    },
+    {
+      "name": "docs-check",
+      "command": "npm run docs:check",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "docs/AUTO_ENV.md stale; not touched by this change",
+      "timestamp": "2026-11-26T10:35:10.438Z"
+    },
+    {
+      "name": "runtime-health",
+      "command": "GET API /api/salud/live and UI /",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "HTTP 200/200; installed version 1.2.25",
+      "timestamp": "2026-11-26T10:35:10.438Z"
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check on five task files",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "clean",
+      "timestamp": "2026-11-26T10:35:10.438Z"
+    }
+  ],
+  "decisions": [
+    "Google documenta PKCE para Desktop y client_secret opcional en canje/refresh; client_secret_missing se presenta como rechazo observado y la discordancia de ID/tipo como hipótesis a verificar, no como causa confirmada.",
+    "Se conserva el consentimiento de Google y los scopes existentes; se elimina solamente el prompt=consent forzado en cada intento.",
+    "No se actualizó la instalación v1.2.25 desde el worktree sucio ni se generó una huella OMR nueva."
+  ],
+  "assumptions": [
+    "Los logs de OAuth sanitizados pertenecen al runtime local 1.2.25 observado; no prueban el tipo registrado del Client ID en Google Cloud."
+  ],
+  "risks": [
+    "No se pudo verificar el tipo del Client ID de Classroom en Google Cloud; client_secret_missing es compatible con una discordancia, pero no la confirma.",
+    "La advertencia de Google y el consentimiento humano siguen pendientes; no se aceptaron automáticamente.",
+    "La instalación activa sigue en 1.2.25 y no contiene los cambios validados del worktree.",
+    "Cobertura y backend CI tienen bloqueos ajenos al cambio inmediato: timeout de flujoExamen y huella OMR desactualizada; perf requiere un JWT_SECRETO válido."
+  ],
+  "nextStep": "Verificar en Google Cloud el Client ID/credencial Desktop que usa el runtime; después desplegar la versión candidata con gates limpios, completar el consentimiento de Google una vez y probar conexión, refresh y lectura Classroom. Resolver huella OMR y cobertura antes de instalar.",
+  "completion": {
+    "isComplete": false,
+    "pendingFields": [
+      "Client ID Desktop verificado en Google Cloud",
+      "consentimiento real completado",
+      "OAuth real validado en runtime actualizado",
+      "reconciliación Classroom de práctica/continua",
+      "gates bloqueados resueltos"
+    ]
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\update-flow-fix\\EvaluaPro",
+    "branch": "update-flow-fix",
+    "commit": "3f5fe9016a33b771be75169d0ee12c715f5a6c89",
+    "workingTreeStatus": "dirty; unrelated SPEC-152/question-bank changes preserved"
+  }
+}

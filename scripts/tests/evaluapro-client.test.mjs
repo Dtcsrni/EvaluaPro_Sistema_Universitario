@@ -316,6 +316,25 @@ test('cliente recupera historial de importaciones de reactivos y protege revisi�
   ]);
 });
 
+test('cliente registra verificaciones de reactivos y legacy con confirmación e idempotencia explícitas', async () => {
+  const calls = [];
+  const client = new EvaluaproClient({ baseUrl: 'http://localhost', token: 'token', fetchImpl: async (url, init = {}) => {
+    calls.push({ url: new URL(url), init });
+    return new Response(JSON.stringify({ verificacion: { id: 'verification-1' } }), { status: 201, headers: { 'content-type': 'application/json' } });
+  } });
+  const payload = { clientRequestId: '11111111-1111-4111-8111-111111111111', contentHash: 'a'.repeat(64), respuestaDerivada: 'A' };
+  await assert.rejects(client.registrarVerificacionReactivo('reactivo-1', payload), /confirmarEscritura/);
+  await assert.rejects(client.registrarVerificacionReactivo('reactivo-1', { ...payload, clientRequestId: undefined }, { confirmarEscritura: true }), /clientRequestId/);
+  assert.equal(calls.length, 0);
+  await client.registrarVerificacionReactivo('reactivo/1', payload, { confirmarEscritura: true });
+  await client.registrarVerificacionReactivoLegacy('pregunta/1', 2, payload, { confirmarEscritura: true });
+  assert.deepEqual(calls.map(({ url }) => url.pathname), [
+    '/api/banco-preguntas/reactivos/reactivo%2F1/verificaciones',
+    '/api/banco-preguntas/pregunta%2F1/versiones/2/verificaciones'
+  ]);
+  assert.deepEqual(calls.map(({ init }) => JSON.parse(init.body).clientRequestId), [payload.clientRequestId, payload.clientRequestId]);
+});
+
 test('cliente recorre todas las páginas del historial de importaciones sin repetir cursores', async () => {
   const calls = [];
   let page = 0;

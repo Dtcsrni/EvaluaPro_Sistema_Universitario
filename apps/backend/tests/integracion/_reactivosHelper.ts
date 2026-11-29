@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { Express } from 'express';
+import { verificarReactivoPrueba } from '../utils/verificarReactivoPrueba.js';
 
 export async function crearPreguntasPublicadas(params: {
   app: Express;
@@ -62,6 +63,7 @@ export async function crearPreguntasPublicadas(params: {
 
   const preguntasIds: string[] = [];
   for (const reactivoId of confirmacion.body.reactivoIds as string[]) {
+    await verificarReactivoPrueba(params.app, params.auth, String(reactivoId));
     await request(params.app)
       .post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`)
       .set(params.auth)

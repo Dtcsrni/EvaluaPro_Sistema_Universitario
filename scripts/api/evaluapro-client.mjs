@@ -659,6 +659,24 @@ export class EvaluaproClient {
     return (await this.request(`/banco-preguntas/reactivos/${encodeURIComponent(reactivoId)}/versiones`)).data;
   }
 
+  async registrarVerificacionReactivo(reactivoId, payload, { confirmarEscritura = false } = {}) {
+    if (!confirmarEscritura) throw new Error('Registrar una verificación de reactivo requiere confirmarEscritura: true');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(payload?.clientRequestId || ''))) {
+      throw new TypeError('La verificación requiere un clientRequestId UUID persistido antes del envío');
+    }
+    return (await this.request(`/banco-preguntas/reactivos/${encodeURIComponent(reactivoId)}/verificaciones`, { method: 'POST', body: payload })).data;
+  }
+
+  async registrarVerificacionReactivoLegacy(preguntaId, version, payload, { confirmarEscritura = false } = {}) {
+    if (!confirmarEscritura) throw new Error('Registrar la verificación de una pregunta histórica requiere confirmarEscritura: true');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(payload?.clientRequestId || ''))) {
+      throw new TypeError('La verificación requiere un clientRequestId UUID persistido antes del envío');
+    }
+    const numeroVersion = Number(version);
+    if (!Number.isSafeInteger(numeroVersion) || numeroVersion < 1) throw new TypeError('La versión legacy debe ser un entero positivo');
+    return (await this.request(`/banco-preguntas/${encodeURIComponent(preguntaId)}/versiones/${numeroVersion}/verificaciones`, { method: 'POST', body: payload })).data;
+  }
+
   async revisarReactivo(reactivoId, { confirmarEscritura = false } = {}) {
     if (!confirmarEscritura) throw new Error('Enviar un reactivo a revisión requiere confirmarEscritura: true');
     return (await this.request(`/banco-preguntas/reactivos/${encodeURIComponent(reactivoId)}/revisar`, { method: 'POST', body: {} })).data;

@@ -95,15 +95,28 @@ export function SeccionClassroom({
 
   async function prepararConexion() {
     if (preparandoAutorizacion) return;
+    // Abrir durante el gesto del usuario evita que el navegador bloquee el popup
+    // después de esperar la respuesta del API.
+    const ventana = window.open('about:blank', 'oauth_classroom', 'popup,width=980,height=760');
+    if (ventana) {
+      try { ventana.opener = null; } catch { /* El navegador puede hacer opener de solo lectura. */ }
+    }
     setPreparandoAutorizacion(true);
     setUrlAutorizacion(null);
     setMensaje('');
     setMensajeEsError(false);
     try {
       const respuesta = await clienteApi.obtener<{ url?: string }>('/evaluaciones/v2/classroom/oauth/iniciar');
-      setUrlAutorizacion(validarUrlAutorizacionClassroom(respuesta.url));
-      setMensaje('Enlace listo. Vence en 10 minutos. Continúa con Google. Si vence o cancelas, solicita otro enlace.');
+      const url = validarUrlAutorizacionClassroom(respuesta.url);
+      if (ventana && !ventana.closed) {
+        ventana.location.replace(url);
+        setMensaje('Google se abrió. Completa la autorización para conectar Classroom.');
+      } else {
+        setUrlAutorizacion(url);
+        setMensaje('El navegador bloqueó la ventana. Usa el enlace de respaldo; vence en 10 minutos.');
+      }
     } catch (error) {
+      if (ventana && !ventana.closed) ventana.close();
       setMensaje(mensajeDeError(error, 'No se pudo iniciar la conexión con Classroom.'));
       setMensajeEsError(true);
     } finally {
@@ -199,7 +212,7 @@ export function SeccionClassroom({
             {(errorConsultaEstado || puedeClassroomConectar) && <div className="classroom-conexion__acciones">
               {errorConsultaEstado && <Boton type="button" variante="secundario" disabled={cargandoEstado} cargando={cargandoEstado} onClick={() => void cargarEstado()}>Reintentar consulta</Boton>}
               {puedeClassroomConectar && <Boton type="button" className={urlAutorizacion ? 'classroom-sync__renew-action' : 'classroom-sync__primary-action'} variante={urlAutorizacion ? 'secundario' : 'primario'} disabled={!classroomDisponible || cargandoEstado} cargando={preparandoAutorizacion} onClick={() => void prepararConexion()}>
-                {preparandoAutorizacion ? 'Preparando conexión…' : urlAutorizacion ? 'Solicitar otro enlace' : 'Conectar Google Classroom'}
+                {preparandoAutorizacion ? 'Abriendo Google…' : urlAutorizacion ? 'Reintentar autorización' : 'Conectar Google Classroom'}
               </Boton>}
               {puedeClassroomConectar && enlaceAutorizacion}
             </div>}

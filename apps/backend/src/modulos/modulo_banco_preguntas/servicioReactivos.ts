@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../infraestructura/baseDatos/sqlite.js';
 import { ErrorAplicacion } from '../../compartido/errores/errorAplicacion.js';
@@ -627,13 +627,21 @@ export async function listarReactivos(params: {
     })
     : [];
   const versionPorReactivo = new Map(versiones.map((version) => [version.reactivoId, version]));
-
+  const verificaciones = versiones.length ? await prisma.reactivoVerificacion.findMany({
+    where: { reactivoVersionId: { in: versiones.map((version) => version.id) } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]
+  }) : [];
   return {
     reactivos: pagina.map((reactivo) => {
       const version = versionPorReactivo.get(reactivo.id);
+      const verificacionRaw = version ? verificaciones.find((item) => item.reactivoVersionId === version.id
+        && item.contentHash === version.contentHash && item.disposicion === 'verificada'
+        && item.respuestaDerivada === version.opciones.find((opcion) => opcion.esCorrecta)?.clave) : undefined;
+      const verificada = Boolean(verificacionRaw);
       return {
         ...reactivo,
         version: version ? presentarVersionReactivo(version) : null,
+        verificacion: { estado: verificada ? 'verificada' : verificaciones.some((item) => item.reactivoVersionId === version?.id && item.disposicion === 'clave_incorrecta') ? 'clave_incorrecta' : 'pendiente', contentHash: version?.contentHash ?? null, verificacionId: verificacionRaw?.id ?? null },
         asignaciones: reactivo.asignaciones
       };
     }),
@@ -665,15 +673,151 @@ export async function obtenerReactivo(docenteId: string, reactivoId: string) {
   });
   if (!version) throw new ErrorAplicacion('REACTIVO_SIN_VERSION', 'El reactivo no tiene una versión actual válida', 409);
   const presentada = presentarVersionReactivo(version);
+  const verificacion = await obtenerVerificacionReactivo(version.id, version.contentHash, version.opciones);
   const imagenDataUrl = await imagenDesdeMetadata(version.metadataJson, docenteId);
   return {
     reactivo: {
       ...reactivo,
       version: presentada,
+      verificacion,
       ...(imagenDataUrl ? { imagenDataUrl } : {}),
       asignaciones: reactivo.asignaciones
     }
   };
+}
+
+async function obtenerVerificacionReactivo(
+  reactivoVersionId: string,
+  contentHash: string,
+  opciones: Array<{ clave: string; esCorrecta: boolean }>
+) {
+  const clave = opciones.find((opcion) => opcion.esCorrecta)?.clave;
+  const verificacion = await prisma.reactivoVerificacion.findFirst({
+    where: { reactivoVersionId, contentHash, disposicion: 'verificada', respuestaDerivada: clave }
+  });
+  if (!verificacion) return { estado: 'pendiente', contentHash };
+  return {
+    estado: 'verificada',
+    id: verificacion.id,
+    contentHash: verificacion.contentHash,
+    respuestaDerivada: verificacion.respuestaDerivada,
+    revisorId: verificacion.revisorId,
+    createdAt: verificacion.createdAt
+  };
+}
+
+export async function registrarVerificacionReactivo(params: {
+  docenteId: string;
+  reactivoId: string;
+  revisorId: string;
+  clientRequestId: string;
+  verificacion: {
+    contentHash: string;
+    respuestaDerivada: string;
+    razonamiento: string;
+    opcionesRevision: Array<{ clave: string; evaluacion: string; misconception?: string }>;
+    fuentes: Array<{ titulo: string; referencia: string; url?: string }>;
+  };
+}) {
+  const reactivo = await prisma.reactivo.findFirst({ where: { id: params.reactivoId, docenteId: params.docenteId } });
+  if (!reactivo) throw new ErrorAplicacion('REACTIVO_NO_ENCONTRADO', 'Reactivo no encontrado', 404);
+  const version = await prisma.reactivoVersion.findFirst({
+    where: { reactivoId: reactivo.id, numeroVersion: reactivo.versionActual },
+    include: { opciones: true }
+  });
+  if (!version) throw new ErrorAplicacion('REACTIVO_SIN_VERSION', 'El reactivo no tiene una versión válida', 409);
+  const existente = await prisma.reactivoVerificacion.findUnique({ where: { revisorId_clientRequestId: { revisorId: params.revisorId, clientRequestId: params.clientRequestId } } });
+  if (existente) {
+    const mismoPayload = existente.reactivoVersionId === version.id
+      && existente.contentHash === params.verificacion.contentHash
+      && existente.respuestaDerivada === params.verificacion.respuestaDerivada
+      && existente.razonamiento === params.verificacion.razonamiento
+      && existente.opcionesRevisionJson === JSON.stringify(params.verificacion.opcionesRevision)
+      && existente.fuentesJson === JSON.stringify(params.verificacion.fuentes);
+    if (!mismoPayload) throw new ErrorAplicacion('VERIFICACION_IDEMPOTENCIA_CONFLICTO', 'clientRequestId ya fue utilizado con otro contenido', 409);
+    return { verificacion: existente };
+  }
+  if (params.verificacion.contentHash !== version.contentHash) {
+    throw new ErrorAplicacion('VERIFICACION_HASH_OBSOLETO', 'El contenido cambió; vuelve a revisar esta versión vigente', 409, { contentHashVigente: version.contentHash });
+  }
+  const clave = version.opciones.find((opcion) => opcion.esCorrecta)?.clave;
+  const disposicion = params.verificacion.respuestaDerivada === clave ? 'verificada' : 'clave_incorrecta';
+  const registro = await prisma.reactivoVerificacion.create({
+    data: {
+      reactivoVersionId: version.id,
+      contentHash: version.contentHash,
+      revisorId: params.revisorId,
+      clientRequestId: params.clientRequestId,
+      respuestaDerivada: params.verificacion.respuestaDerivada,
+      razonamiento: params.verificacion.razonamiento,
+      opcionesRevisionJson: JSON.stringify(params.verificacion.opcionesRevision),
+      fuentesJson: JSON.stringify(params.verificacion.fuentes),
+      disposicion
+    }
+  });
+  return {
+    verificacion: {
+      id: registro.id,
+      contentHash: registro.contentHash,
+      respuestaDerivada: registro.respuestaDerivada,
+      respuestaMarcada: clave,
+      disposicion: registro.disposicion,
+      revisorId: registro.revisorId,
+      createdAt: registro.createdAt
+    }
+  };
+}
+
+export async function registrarVerificacionReactivoLegacy(params: {
+  docenteId: string;
+  revisorId: string;
+  clientRequestId: string;
+  preguntaId: string;
+  version: number;
+  verificacion: {
+    contentHash: string;
+    respuestaDerivada: string;
+    razonamiento: string;
+    opcionesRevision: Array<{ clave: string; evaluacion: string; misconception?: string }>;
+    fuentes: Array<{ titulo: string; referencia: string; url?: string }>;
+  };
+}) {
+  const pregunta = await prisma.bancoPregunta.findFirst({ where: { id: params.preguntaId, docenteId: params.docenteId }, include: { versiones: { include: { opciones: true } } } });
+  if (!pregunta) throw new ErrorAplicacion('PREGUNTA_NO_ENCONTRADA', 'Pregunta histórica no encontrada', 404);
+  const version = pregunta.versiones.find((item) => item.numeroVersion === params.version);
+  if (!version) throw new ErrorAplicacion('VERSION_PREGUNTA_NO_ENCONTRADA', 'La versión histórica no existe', 404);
+  const contentHash = createHash('sha256').update(JSON.stringify({
+    id: pregunta.id,
+    version: version.numeroVersion,
+    enunciado: normalizarEnunciadoBanco(version.enunciado),
+    opciones: version.opciones.map((opcion) => ({ texto: opcion.texto, esCorrecta: opcion.esCorrecta }))
+  }), 'utf8').digest('hex');
+  if (params.verificacion.contentHash !== contentHash) throw new ErrorAplicacion('VERIFICACION_HASH_OBSOLETO', 'La pregunta o versión histórica cambió; actualiza y vuelve a revisar', 409, { contentHashVigente: contentHash });
+  const indiceClave = version.opciones.findIndex((opcion) => opcion.esCorrecta);
+  if (indiceClave < 0 || version.opciones.filter((opcion) => opcion.esCorrecta).length !== 1) throw new ErrorAplicacion('CLAVE_LEGACY_INVALIDA', 'La pregunta histórica no tiene una clave única verificable', 409);
+  const clave = String.fromCharCode(65 + indiceClave);
+  const existing = await prisma.reactivoVerificacion.findUnique({ where: { revisorId_clientRequestId: { revisorId: params.revisorId, clientRequestId: params.clientRequestId } } });
+  const optionsJson = JSON.stringify(params.verificacion.opcionesRevision);
+  const sourcesJson = JSON.stringify(params.verificacion.fuentes);
+  if (existing) {
+    if (existing.legacyPreguntaId === pregunta.id && existing.legacyVersion === version.numeroVersion && existing.contentHash === contentHash
+      && existing.respuestaDerivada === params.verificacion.respuestaDerivada && existing.razonamiento === params.verificacion.razonamiento
+      && existing.opcionesRevisionJson === optionsJson && existing.fuentesJson === sourcesJson) return { verificacion: existing };
+    throw new ErrorAplicacion('VERIFICACION_IDEMPOTENCIA_CONFLICTO', 'clientRequestId ya fue utilizado con otro contenido', 409);
+  }
+  const registro = await prisma.reactivoVerificacion.create({ data: {
+    legacyPreguntaId: pregunta.id,
+    legacyVersion: version.numeroVersion,
+    contentHash,
+    revisorId: params.revisorId,
+    clientRequestId: params.clientRequestId,
+    respuestaDerivada: params.verificacion.respuestaDerivada,
+    razonamiento: params.verificacion.razonamiento,
+    opcionesRevisionJson: optionsJson,
+    fuentesJson: sourcesJson,
+    disposicion: params.verificacion.respuestaDerivada === clave ? 'verificada' : 'clave_incorrecta'
+  } });
+  return { verificacion: registro };
 }
 
 export async function publicarReactivo(docenteId: string, reactivoId: string) {
@@ -696,6 +840,8 @@ export async function publicarReactivo(docenteId: string, reactivoId: string) {
   }
   const version = await prisma.reactivoVersion.findFirst({ where: { reactivoId, numeroVersion: reactivo.versionActual }, include: { opciones: true } });
   if (!version) throw new ErrorAplicacion('REACTIVO_SIN_VERSION', 'El reactivo no tiene una versión válida', 409);
+  const verificacion = await obtenerVerificacionReactivo(version.id, version.contentHash, version.opciones);
+  if (verificacion.estado !== 'verificada') throw new ErrorAplicacion('REACTIVO_SIN_VERIFICACION_SEMANTICA', 'La versión necesita revisión independiente de su respuesta y de las cinco opciones antes de publicarse', 409, { estadoVerificacion: verificacion.estado });
   const asignacion = await prisma.reactivoAsignacion.findFirst({ where: { reactivoId } });
   if (!asignacion) throw new ErrorAplicacion('REACTIVO_SIN_ASIGNACION', 'El reactivo no tiene materia y tema asignados', 409);
   const tema = await prisma.temaBanco.findFirst({ where: { id: asignacion.temaId, docenteId, periodoId: asignacion.periodoId, activo: true } });
@@ -719,12 +865,19 @@ export async function publicarReactivo(docenteId: string, reactivoId: string) {
       throw new ErrorAplicacion('REACTIVO_ESTADO_CAMBIO', 'El reactivo cambió mientras se publicaba; consulta su estado vigente', 409);
     }
 
+    const evidenciaCanonica = await tx.reactivoVerificacion.findUnique({ where: { id: verificacion.id } });
+    if (!evidenciaCanonica || evidenciaCanonica.reactivoVersionId !== version.id
+      || evidenciaCanonica.contentHash !== version.contentHash || evidenciaCanonica.disposicion !== 'verificada') {
+      throw new ErrorAplicacion('REACTIVO_SIN_VERIFICACION_SEMANTICA', 'La evidencia cambió durante la publicación; vuelve a revisar el reactivo', 409);
+    }
     let legacyId = reactivo.legacyPreguntaId;
+    let legacyVersionNumber: number;
     if (!legacyId) {
       const legacy = await tx.bancoPregunta.create({ data: { docenteId, periodoId: asignacion.periodoId, tema: tema.nombre, activo: true, versionActual: 1, recoverySource: JSON.stringify({ origen: 'reactivo_canonico', reactivoId }) } });
       const legacyVersion = await tx.versionPregunta.create({ data: { preguntaId: legacy.id, numeroVersion: 1, enunciado: version.enunciado, imagenUrl } });
       await tx.opcionPregunta.createMany({ data: version.opciones.map((option) => ({ versionPreguntaId: legacyVersion.id, texto: option.texto, esCorrecta: option.esCorrecta })) });
       legacyId = legacy.id;
+      legacyVersionNumber = legacyVersion.numeroVersion;
     } else {
       const legacy = await tx.bancoPregunta.findFirst({ where: { id: legacyId, docenteId }, include: { versiones: true } });
       if (!legacy) throw new ErrorAplicacion('BANCO_LEGADO_NO_ENCONTRADO', 'No se encontró la representación compatible del reactivo', 409);
@@ -732,7 +885,26 @@ export async function publicarReactivo(docenteId: string, reactivoId: string) {
       const legacyVersion = await tx.versionPregunta.create({ data: { preguntaId: legacy.id, numeroVersion: numero, enunciado: version.enunciado, imagenUrl } });
       await tx.opcionPregunta.createMany({ data: version.opciones.map((option) => ({ versionPreguntaId: legacyVersion.id, texto: option.texto, esCorrecta: option.esCorrecta })) });
       await tx.bancoPregunta.update({ where: { id: legacy.id }, data: { versionActual: numero, tema: tema.nombre, periodoId: asignacion.periodoId, activo: true, archivadoEn: null } });
+      legacyVersionNumber = legacyVersion.numeroVersion;
     }
+    const legacyContentHash = createHash('sha256').update(JSON.stringify({
+      id: legacyId,
+      version: legacyVersionNumber,
+      enunciado: normalizarEnunciadoBanco(version.enunciado),
+      opciones: version.opciones.map((opcion) => ({ texto: opcion.texto, esCorrecta: opcion.esCorrecta }))
+    }), 'utf8').digest('hex');
+    await tx.reactivoVerificacion.create({ data: {
+      legacyPreguntaId: legacyId,
+      legacyVersion: legacyVersionNumber,
+      contentHash: legacyContentHash,
+      revisorId: evidenciaCanonica.revisorId,
+      clientRequestId: randomUUID(),
+      respuestaDerivada: evidenciaCanonica.respuestaDerivada,
+      razonamiento: evidenciaCanonica.razonamiento,
+      opcionesRevisionJson: evidenciaCanonica.opcionesRevisionJson,
+      fuentesJson: evidenciaCanonica.fuentesJson,
+      disposicion: 'verificada'
+    } });
     const actualizado = await tx.reactivo.update({ where: { id: reactivoId }, data: { estado: 'published', legacyPreguntaId: legacyId } });
     return { actualizado, legacyId };
   });
@@ -744,7 +916,18 @@ export async function marcarReactivoParaRevision(docenteId: string, reactivoId: 
   if (!reactivo) throw new ErrorAplicacion('REACTIVO_NO_ENCONTRADO', 'Reactivo no encontrado', 404);
   if (reactivo.estado === 'retired') throw new ErrorAplicacion('REACTIVO_RETIRADO', 'Un reactivo retirado no puede volver a revisión', 409);
   if (reactivo.estado === 'published') return { reactivo };
-  return { reactivo: await prisma.reactivo.update({ where: { id: reactivoId }, data: { estado: 'review' } }) };
+  const version = await prisma.reactivoVersion.findFirst({ where: { reactivoId, numeroVersion: reactivo.versionActual }, include: { opciones: true } });
+  if (!version) throw new ErrorAplicacion('REACTIVO_SIN_VERSION', 'El reactivo no tiene una versión válida', 409);
+  const verificacion = await obtenerVerificacionReactivo(version.id, version.contentHash, version.opciones);
+  if (verificacion.estado !== 'verificada') throw new ErrorAplicacion('REACTIVO_SIN_VERIFICACION_SEMANTICA', 'La versión necesita verificación independiente antes de pasar a revisión', 409, { estadoVerificacion: verificacion.estado });
+  const actualizado = await prisma.reactivo.updateMany({
+    where: { id: reactivoId, docenteId, estado: 'draft', versionActual: version.numeroVersion },
+    data: { estado: 'review' }
+  });
+  if (actualizado.count !== 1) throw new ErrorAplicacion('REACTIVO_ESTADO_CAMBIO', 'El reactivo cambió mientras se verificaba; vuelve a consultar la versión vigente', 409);
+  const reactivoActualizado = await prisma.reactivo.findFirst({ where: { id: reactivoId, docenteId } });
+  if (!reactivoActualizado) throw new ErrorAplicacion('REACTIVO_NO_ENCONTRADO', 'Reactivo no encontrado', 404);
+  return { reactivo: reactivoActualizado };
 }
 
 export async function retirarReactivo(docenteId: string, reactivoId: string) {

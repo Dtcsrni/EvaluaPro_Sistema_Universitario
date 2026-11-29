@@ -4,6 +4,7 @@
  * Responsabilidad: Modulo interno del sistema.
  * Limites: Mantener contrato y comportamiento observable del modulo.
  */
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, it, expect } from 'vitest';
 import { crearApp } from '../../src/app.js';
@@ -86,6 +87,23 @@ describe('archivar examen generado', () => {
 
     const preguntasIds: string[] = [];
     for (const reactivoId of confirmado.body.reactivoIds as string[]) {
+      const detalle = await request(app)
+        .get(`/api/banco-preguntas/reactivos/${reactivoId}`)
+        .set(auth)
+        .expect(200);
+      const opciones = detalle.body.reactivo.version.opciones as Array<{ clave: string }>;
+      await request(app)
+        .post(`/api/banco-preguntas/reactivos/${reactivoId}/verificaciones`)
+        .set(auth)
+        .send({
+          clientRequestId: randomUUID(),
+          contentHash: detalle.body.reactivo.version.contentHash,
+          respuestaDerivada: 'A',
+          razonamiento: 'Aporta separación modular al escenario que describe la pregunta de control.',
+          opcionesRevision: opciones.map((opcion) => ({ clave: opcion.clave, evaluacion: `Evaluación de control de ${opcion.clave}.` })),
+          fuentes: [{ titulo: 'Referencia de fixture', referencia: 'La arquitectura modular separa responsabilidades y limita acoplamiento.' }]
+        })
+        .expect(201);
       await request(app)
         .post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`)
         .set(auth)

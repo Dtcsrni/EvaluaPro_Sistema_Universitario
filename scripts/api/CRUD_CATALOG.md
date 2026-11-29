@@ -1,6 +1,6 @@
 # Catálogo de rutas y operaciones API
 
-Generado desde los routers backend. 274 rutas documentadas; las operaciones CRUD y de dominio se muestran tal como existen. Este catálogo no inventa endpoints para modelos sin una ruta montada.
+Generado desde los routers backend. 276 rutas documentadas; las operaciones CRUD y de dominio se muestran tal como existen. Este catálogo no inventa endpoints para modelos sin una ruta montada.
 
 Los permisos y validadores se leen de los middlewares y llamadas `validarCuerpo` de cada router. Los schemas detallados de flujos críticos están en [`openapi.json`](./openapi.json); un validador `esquema...` apunta a la definición Zod del backend cuando el contrato amplio todavía no exporta campos en JSON Schema.
 
@@ -249,6 +249,7 @@ La concesión requiere consentimiento del docente y cada ruta conserva su permis
 | Reactivos | `/banco-preguntas/{preguntaId}/actualizar` | POST | Bearer | banco:gestionar | esquemaActualizarPregunta |
 | Reactivos | `/banco-preguntas/{preguntaId}/archivar` | POST | Bearer | banco:archivar | esquemaBodyVacioOpcional |
 | Reactivos | `/banco-preguntas/{preguntaId}/eliminar` | POST | Bearer | banco:archivar | esquemaBodyVacioOpcional |
+| Reactivos | `/banco-preguntas/{preguntaId}/versiones/{version}/verificaciones` | POST | Bearer | banco:revisar | esquemaRegistrarVerificacionReactivo |
 | Reactivos | `/banco-preguntas/importaciones` | GET | Bearer | banco:leer | — |
 | Reactivos | `/banco-preguntas/importaciones/{importId}` | GET | Bearer | banco:leer | — |
 | Reactivos | `/banco-preguntas/importaciones/{importId}/confirmar` | POST | Bearer | banco:ingestar | esquemaConfirmarReactivos |
@@ -263,6 +264,7 @@ La concesión requiere consentimiento del docente y cada ruta conserva su permis
 | Reactivos | `/banco-preguntas/reactivos/{reactivoId}/publicar` | POST | Bearer | banco:publicar | esquemaBodyVacioOpcional |
 | Reactivos | `/banco-preguntas/reactivos/{reactivoId}/retirar` | POST | Bearer | banco:publicar | esquemaBodyVacioOpcional |
 | Reactivos | `/banco-preguntas/reactivos/{reactivoId}/revisar` | POST | Bearer | banco:revisar | esquemaBodyVacioOpcional |
+| Reactivos | `/banco-preguntas/reactivos/{reactivoId}/verificaciones` | POST | Bearer | banco:revisar | esquemaRegistrarVerificacionReactivo |
 | Reactivos | `/banco-preguntas/reactivos/{reactivoId}/versiones` | GET | Bearer | banco:leer | — |
 | Reactivos | `/banco-preguntas/temas` | GET, POST | Bearer | banco:leer, banco:gestionar | esquemaCrearTemaBanco |
 | Reactivos | `/banco-preguntas/temas/{temaId}` | GET | Bearer | banco:leer | — |

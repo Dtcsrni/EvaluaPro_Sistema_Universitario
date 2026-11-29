@@ -300,6 +300,14 @@ extCursor` explícito. El SDK puede recorrer todas las páginas sin
   como respuesta nula y cuentan incorrectas solo si pasan los controles globales.
   La ingesta informa el resultado guardado y no sobrescribe una nota existente.
 
+- **REQ-039:** La API registra evidencia append-only de verificación independiente
+  por versión canónica o legacy: `contentHash`, respuesta derivada, evaluación de
+  las cinco opciones, fuente/derivación, revisor y `clientRequestId` idempotente.
+  Revisión, publicación y creación/revalidación de blueprints rechazan claves sin
+  evidencia vigente o discordantes. La escritura exige `banco:revisar`; la consulta
+  de estado conserva el permiso `banco:leer`. Importadores no pueden marcar un
+  reactivo como verificado ni omitir el servicio de dominio.
+
 ## Criterios de Aceptación
 
 - **AC-001:** Un validador de contrato verifica el OpenAPI y detecta divergencias
@@ -337,6 +345,11 @@ extCursor` explícito. El SDK puede recorrer todas las páginas sin
   Ningún error de renovación Classroom registra mensajes/cuerpos crudos, tokens,
   secretos OAuth o PII; los logs locales conservan únicamente códigos y estados
   saneados suficientes para clasificar errores del proveedor y de red.
+- **AC-038:** Una versión solo pasa a revisión/publicación si existe constancia
+  append-only que corresponde al hash y la clave exacta; un legacy sin evidencia
+  queda bloqueado para nuevos blueprints. La plantilla vuelve a validar evidencia
+  antes de generar. Reintentar con el mismo `clientRequestId` y payload devuelve
+  el mismo registro y otro payload devuelve conflicto.
 - **AC-008:** Las solicitudes sin bearer válido, permiso o lease requerido se
   rechazan de forma consistente y no producen escrituras. Los payloads
   desconocidos/malformados devuelven error de validación con campo identificable.
@@ -572,6 +585,7 @@ implica que ya satisfagan todos los criterios nuevos.
 | REQ-036 / AC-035 | Cohorte ordinaria por grupo, validación de pertenencia y hash de reanudación | `apps/backend/tests/integracion/plantillasCrudYPreview.test.ts`; `apps/frontend/tests/plantillas.refactor.test.tsx`; `scripts/api/check-openapi-contract.mjs` | Backend 8/8 y GUI 20/20 focales aprobadas; contrato pendiente de regenerar/auditar |
 | REQ-037 / AC-036 | Exportación protegida de dataset OMR con etiquetas humanas y fuentes verificadas | `apps/backend/tests/omrDatasetExport.test.ts`; `apps/backend/tests/integracion/omrDatasetExportApi.test.ts`; `apps/frontend/tests/plantillasOmrWorkflow.test.tsx`; `scripts/tests/evaluapro-client.test.mjs`; `scripts/api/check-openapi-contract.mjs` | Implementación y pruebas focales pendientes |
 | AC-037 | Scopes explícitos para clientes API, preflight no mutante y diagnóstico local de renovación Classroom sin secretos | `apps/backend/tests/autenticacionApiDelegado.test.ts`; `apps/backend/tests/integracion/autenticacionApiBootstrap.test.ts`; `apps/backend/tests/servicioClassroomGoogle.test.ts`; `scripts/tests/evaluapro-client.test.mjs`; `scripts/api/generate-openapi.mjs` | Implementado; validación focal pendiente |
+| REQ-039 / AC-038 | Evidencia semántica por hash, bloqueo de publicación/blueprint y acceso idempotente por API | `apps/backend/tests/integracion/reactivosIngesta.test.ts`; `scripts/tests/evaluapro-client.test.mjs`; `scripts/tests/migrate-reactivo-verificaciones-sqlite.test.mjs` | En implementación y validación |
 | REQ-040 / AC-039 | Vista previa y exportación manual de calificaciones persistidas a una copia XLSX institucional, luego de validar preguntas/clave y leer de vuelta la nota guardada | `SPEC-153_exportar_calificaciones_a_plantilla_existente.spec.md`; `apps/backend/tests/analiticas.xlsx.plantilla.test.ts`; `apps/frontend/tests/seccionCalificaciones.manualSelector.test.tsx`; `scripts/api/check-openapi-contract.mjs` | Flujo documentado y UI informada; pruebas focales aprobadas, gates globales con límites de entorno documentados |
 
 ## Análisis de cobertura del flujo de listas
