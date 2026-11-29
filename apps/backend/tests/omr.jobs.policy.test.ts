@@ -36,13 +36,27 @@ describe('clasificación de autocalificación en jobs OMR', () => {
   );
 
   it('acepta una página solo cuando todas las respuestas individuales cumplen la política', () => {
+    const marcaClara = ['A', 'B', 'C', 'D', 'E'].map((opcion) => opcion === 'A'
+      ? { opcion, score: 0.95, fillRatioCore: 0.9, nucleusFillRatio: 0.9, centroidOffsetRatio: 0.1, markConfidence: 0.95, shapeCompactness: 0.6, contraste: 0.3, estadoMarca: 'marcada' }
+      : { opcion, score: 0.02, fillRatioCore: 0.05, nucleusFillRatio: 0, centroidOffsetRatio: 0.2, markConfidence: 0.04, shapeCompactness: 0.02, contraste: 0.02, estadoMarca: 'no_marcada' });
+    const ausenciaConfirmada = ['A', 'B', 'C', 'D', 'E'].map((opcion) => ({
+      opcion,
+      score: 0.01,
+      fillRatioCore: 0.04,
+      nucleusFillRatio: 0,
+      centroidOffsetRatio: 0.2,
+      markConfidence: 0.02,
+      shapeCompactness: 0.02,
+      contraste: 0.01,
+      estadoMarca: 'no_marcada'
+    }));
     const pagina = convertirResultadoAPagina('folio', 1, {
       resultado: {
         ...metricasConfiables,
         qrTexto: qrValido,
         respuestasDetectadas: [
-          { numeroPregunta: 1, opcion: 'A', confianza: 0.99, estadoRespuesta: 'respondida' },
-          { numeroPregunta: 2, opcion: null, confianza: 0.99, estadoRespuesta: 'sin_marca' }
+          { numeroPregunta: 1, opcion: 'A', confianza: 0.99, estadoRespuesta: 'respondida', scoresPorOpcion: marcaClara },
+          { numeroPregunta: 2, opcion: null, confianza: 0.99, estadoRespuesta: 'sin_marca', scoresPorOpcion: ausenciaConfirmada }
         ]
       }
     }, undefined, false, [1, 2], [1, 2], true, qrValido);

@@ -6,6 +6,7 @@ Este archivo sigue el formato "Keep a Changelog" (alto nivel) y SemVer.
 
 ### Fixed
 - La validación OMR TV4 de CI comprueba siempre las 12 páginas y 120 reactivos del corpus vigente; las marcas débiles no inflan la cobertura autocalificable.
+- La autocalificación exige señales completas por opción: una sola marca clara para respuestas y ausencia confirmada para omisiones.
 - El banner compara releases `hub-vX.Y.Z` con la versión instalada del Hub, y el flujo GUI preselecciona actualización cuando la app o el Hub incluidos superan las versiones instaladas; una app más nueva nunca se degrada.
 - En el perfil `docente-local`, la raíz del supervisor redirige a la Web Docente para evitar mostrar un dashboard administrativo obsoleto; las rutas API requeridas por el host se conservan.
 - La salud local omite MongoDB cuando el perfil no usa Docker y ejecuta las sondas independientes en paralelo, evitando falsos avisos y esperas secuenciales.

@@ -319,6 +319,21 @@ describe('politicaAutoCalificacionOmr', () => {
     expect(resultado.motivos).toContain('respuesta_marca_no_clara');
   });
 
+  it('se abstiene si una respuesta reportada como respondida no incluye señales por opción', () => {
+    const resultado = evaluarAutoCalificableOmr({
+      estadoAnalisis: 'ok',
+      calidadPagina: 0.99,
+      confianzaPromedioPagina: 0.99,
+      ratioAmbiguas: 0,
+      coberturaDeteccion: 1,
+      respuestasDetectadas: [{ opcion: 'A', confianza: 0.99, estadoRespuesta: 'respondida' }]
+    });
+
+    expect(resultado.hardStop).toBe(true);
+    expect(resultado.autoCalificableOmr).toBe(false);
+    expect(resultado.motivos).toContain('respuesta_marca_no_clara');
+  });
+
   it('no acepta como omisión una fila con señales de tinta en opciones', () => {
     const resultado = evaluarAutoCalificableOmr({
       estadoAnalisis: 'ok',
@@ -853,6 +868,14 @@ describe('politicaAutoCalificacionOmr', () => {
   });
 
   it('deja la pregunta 19 como omisión ante ruido menor al piso y la cuenta incorrecta', () => {
+    const respuestaClara = (opcionMarcada: string) => ({
+      opcion: opcionMarcada,
+      confianza: 0.99,
+      estadoRespuesta: 'respondida' as const,
+      scoresPorOpcion: ['A', 'B', 'C', 'D', 'E'].map((opcion) => opcion === opcionMarcada
+        ? { opcion, score: 0.95, fillRatioCore: 0.9, nucleusFillRatio: 0.9, centroidOffsetRatio: 0.1, markConfidence: 0.95, shapeCompactness: 0.6, contraste: 0.3, estadoMarca: 'marcada' }
+        : { opcion, score: 0.02, fillRatioCore: 0.05, nucleusFillRatio: 0, centroidOffsetRatio: 0.2, markConfidence: 0.04, shapeCompactness: 0.02, contraste: 0.02, estadoMarca: 'no_marcada' })
+    });
     const sinMarca = {
       opcion: null,
       confianza: 0.45707,
@@ -873,10 +896,10 @@ describe('politicaAutoCalificacionOmr', () => {
       ratioAmbiguas: 0.2,
       coberturaDeteccion: 1,
       respuestasDetectadas: [
-        { opcion: 'A', confianza: 0.99, estadoRespuesta: 'respondida' },
-        { opcion: 'B', confianza: 0.99, estadoRespuesta: 'respondida' },
-        { opcion: 'C', confianza: 0.99, estadoRespuesta: 'respondida' },
-        { opcion: 'D', confianza: 0.99, estadoRespuesta: 'respondida' },
+        respuestaClara('A'),
+        respuestaClara('B'),
+        respuestaClara('C'),
+        respuestaClara('D'),
         sinMarca
       ]
     });

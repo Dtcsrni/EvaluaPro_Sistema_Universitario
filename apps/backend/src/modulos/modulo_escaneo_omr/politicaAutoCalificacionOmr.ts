@@ -624,8 +624,7 @@ export function evaluarAutoCalificableOmr(args: EntradaAutoCalificacionOmr) {
       motivos.add('respuesta_estado_no_calificable');
     }
     if (respuesta.estadoRespuesta === 'respondida' && respuesta.opcion === null) motivos.add('respondida_sin_opcion');
-    if (respuesta.estadoRespuesta === 'respondida' && Array.isArray(respuesta.scoresPorOpcion) &&
-      respuesta.scoresPorOpcion.length > 0 &&
+    if (respuesta.estadoRespuesta === 'respondida' &&
       !tieneUnaMarcaClaraParaOpcionSeleccionada(respuesta) &&
       !parcialDetectadaConFormaCircularFuerte(respuesta) &&
       opcionParcialDominanteRecuperable(respuesta) === null) {
