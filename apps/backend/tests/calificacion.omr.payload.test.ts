@@ -682,6 +682,7 @@ describe('calificación OMR payload estricto', () => {
       .expect(409);
 
     expect(respuesta.body.error.codigo).toBe('OMR_QR_FIRMA_INVALIDA');
+    expect(await prisma.calificacion.count({ where: { examenGeneradoId: base.examenGeneradoId } })).toBe(0);
   });
 
   it('valida el QR corto exacto, pero exige las capturas originales antes de calificar', async () => {
