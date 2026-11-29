@@ -294,6 +294,55 @@ describe('politicaAutoCalificacionOmr', () => {
     expect(resultado.motivos).toContain('respuesta_requiere_revision_humana');
   });
 
+  it('se abstiene si una respuesta candidata no tiene evidencia de marca clara', () => {
+    const resultado = evaluarAutoCalificableOmr({
+      estadoAnalisis: 'ok',
+      calidadPagina: 0.99,
+      confianzaPromedioPagina: 0.99,
+      ratioAmbiguas: 0,
+      coberturaDeteccion: 1,
+      respuestasDetectadas: [{
+        opcion: 'B',
+        confianza: 0.683,
+        estadoRespuesta: 'respondida',
+        flags: ['bajo_contraste'],
+        scoresPorOpcion: [
+          { opcion: 'B', score: 0.345, fillRatioCore: 0.46, nucleusFillRatio: 0.16, centroidOffsetRatio: 0.2, markConfidence: 0.68, shapeCompactness: 0.61, contraste: 0.12, estadoMarca: 'marcada' },
+          { opcion: 'A', score: 0.132, fillRatioCore: 0.46, nucleusFillRatio: 0.16, centroidOffsetRatio: 0.2, markConfidence: 0.32, shapeCompactness: 0.35, contraste: 0.01, estadoMarca: 'parcial' },
+          ...['C', 'D', 'E'].map((opcion) => ({ opcion, score: 0.03, fillRatioCore: 0.08, nucleusFillRatio: 0, centroidOffsetRatio: 0.2, markConfidence: 0.02, shapeCompactness: 0.02, contraste: 0, estadoMarca: 'no_marcada' }))
+        ]
+      }]
+    });
+
+    expect(resultado.hardStop).toBe(true);
+    expect(resultado.autoCalificableOmr).toBe(false);
+    expect(resultado.motivos).toContain('respuesta_marca_no_clara');
+  });
+
+  it('no acepta como omisión una fila con señales de tinta en opciones', () => {
+    const resultado = evaluarAutoCalificableOmr({
+      estadoAnalisis: 'ok',
+      calidadPagina: 0.99,
+      confianzaPromedioPagina: 0.99,
+      ratioAmbiguas: 0,
+      coberturaDeteccion: 1,
+      respuestasDetectadas: [{
+        opcion: null,
+        confianza: 0,
+        estadoRespuesta: 'sin_marca',
+        scoresPorOpcion: [
+          { opcion: 'E', score: 0.814, fillRatioCore: 0.92, nucleusFillRatio: 0.92, centroidOffsetRatio: 0.2, markConfidence: 1, shapeCompactness: 0.39, contraste: 0.33, estadoMarca: 'parcial' },
+          { opcion: 'A', score: 0.529, fillRatioCore: 0.85, nucleusFillRatio: 1, centroidOffsetRatio: 0.2, markConfidence: 1, shapeCompactness: 0.37, contraste: 0.21, estadoMarca: 'parcial' },
+          ...['B', 'C', 'D'].map((opcion) => ({ opcion, score: 0.13, fillRatioCore: 0.23, nucleusFillRatio: 0, centroidOffsetRatio: 0.2, markConfidence: 0.26, shapeCompactness: 0.05, contraste: 0.1, estadoMarca: 'no_marcada' }))
+        ]
+      }]
+    });
+
+    expect(resultado.hardStop).toBe(true);
+    expect(resultado.autoCalificableOmr).toBe(false);
+    expect(resultado.motivos).toContain('omision_sin_evidencia_de_ausencia');
+  });
+
   it('no interpreta ruido muy débil como una respuesta', () => {
     const respuesta = {
       opcion: null,

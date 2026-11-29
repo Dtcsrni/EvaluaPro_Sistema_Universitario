@@ -4,8 +4,6 @@
  * Responsabilidad: Modulo interno del sistema.
  * Limites: Mantener contrato y comportamiento observable del modulo.
  */
-import { generateSyntheticTv4Dataset } from './omr-tv4-synthetic-lib.js';
-
 type Args = {
   dataset: string;
   variants: number;
@@ -63,6 +61,14 @@ function parseArgs(argv: string[]): Args {
 
 async function main() {
   const args = parseArgs(process.argv);
+  // El constructor sintético es offline: evita cargar credenciales del
+  // runtime instalado y usa la configuración determinista de pruebas.
+  process.env.NODE_ENV = 'test';
+  for (const key of Object.keys(process.env)) {
+    if (key === 'JWT_SECRETO' || key.startsWith('OMR_QR_')) delete process.env[key];
+  }
+
+  const { generateSyntheticTv4Dataset } = await import('./omr-tv4-synthetic-lib.js');
   const result = await generateSyntheticTv4Dataset({
     datasetRoot: args.dataset,
     variants: args.variants,

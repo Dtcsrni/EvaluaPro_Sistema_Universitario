@@ -105,6 +105,7 @@
     "test:pdf-visual:ci": "npm run test:gui:pdf:e2e:ci",
     "test:ux-visual:ci": "node scripts/testing/run-gate-with-report.mjs --gate=ux-visual --report=reports/qa/latest/ux-visual.json --command=\"npm -C apps/frontend run test -- --reporter=verbose tests/ux.visual.test.tsx\"",
     "test:omr:canonical:gate:ci": "node scripts/testing/run-omr-canonical-gate.mjs --allow-empty-dataset",
+    "test:omr:tv4:synthetic:ci": "node --test scripts/tests/omr-canonical-gate-runner.test.mjs && npm -C apps/backend run omr:generate:synthetic -- --dataset ../../.tmp/omr-tv4-current-template && npm -C apps/backend run omr:eval:synthetic -- --dataset ../../.tmp/omr-tv4-current-template --report ../../reports/qa/latest/omr/canonical-synthetic-eval.json",
     "test:omr:canonical:gate:required": "node scripts/testing/run-omr-canonical-gate.mjs",
     "test:omr:version-policy": "node --test scripts/tests/omr-version-policy.test.mjs",
     "test:ux-quality:ci": "npm -C apps/frontend run test -- --reporter=verbose tests/ux.quality.test.tsx",

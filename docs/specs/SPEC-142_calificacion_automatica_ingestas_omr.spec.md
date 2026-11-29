@@ -1,8 +1,8 @@
 ---
 id: SPEC-142
 titulo: Calificación automática al completar una ingesta OMR
-version: 1.0.0
-fecha: 2026-11-08
+version: 1.1.0
+fecha: 2026-11-29
 autor: Codex
 modulo: modulo_escaneo_omr
 estado: implemented
@@ -61,6 +61,12 @@ docente de calificación.
   con opción nula cuentan cero cuando las verificaciones globales sí pasan.
 - **AC-005:** La autorización de ruta exige ambos permisos; los contratos API,
   pruebas y GUI describen la persistencia automática y los casos pendientes.
+- **AC-006:** CI evalúa las doce páginas y los 120 reactivos del corpus
+  sintético de la plantilla canónica TV4 vigente. Una captura solo cuenta como
+  claramente autocalificable si todas sus respuestas son marcas válidas o
+  omisiones confirmadas; una marca débil, doble o ambigua debe abstenerse. La
+  cobertura y confianza de autocalificación son 100%, sin discordancias. Si el
+  corpus desaparece, queda vacío o usa una plantilla anterior, CI falla.
 
 ## Matriz de Trazabilidad
 
@@ -71,3 +77,4 @@ docente de calificación.
 | REQ-004, AC-002 | La integración repite el paquete y comprueba `already_recorded`, mismo ID y una sola fila; el contrato existente de `/calificaciones/calificar` cubre conflicto de clave/payload | Aprobado en integración |
 | REQ-003, AC-003, AC-004 | `omr.politicaAutoCalificacion.test.ts`: cuatro estados sin opción cuentan cero; estados con opción o señal débil son hard-stop | Aprobado; 10/10 |
 | REQ-005, AC-005 | OpenAPI declara ambos permisos y campos automáticos; `plantillasOmrWorkflow.test.tsx` muestra guardado/revisión | Aprobado; contrato API y 24/24 GUI |
+| AC-006 | `omr-canonical-gate-runner.test.mjs` valida 12 páginas v4 y sus mapas; `omr:eval:synthetic` valida 120 reactivos y cero discordancias | CI obligatorio; el piloto real vacío permanece `not_applicable` |

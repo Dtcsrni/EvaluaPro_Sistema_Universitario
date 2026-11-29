@@ -260,8 +260,8 @@ const DEFAULT_THRESHOLDS: EvalThresholds = {
   falsePositiveMax: 0.02,
   invalidDetectionMin: 0.8,
   pagePassMin: 0.8,
-  autoGradeTrustMin: 0.95,
-  autoCoverageMin: 0.8
+  autoGradeTrustMin: 1,
+  autoCoverageMin: 1
 };
 
 class Rng {
@@ -861,7 +861,7 @@ export async function evaluateSyntheticTv4Dataset(options: EvaluateDatasetOption
       return false;
     });
     const claramenteElegible = groundTruthComplete && [...truthForCapture.values()].every((truth) =>
-      truth.markType === 'valid' || truth.markType === 'weak' || truth.markType === 'blank'
+      truth.markType === 'valid' || truth.markType === 'blank'
     );
     const calificacionCoincide = expectedGrade === detectedGrade;
     gradeConsistencyCaptures += 1;
