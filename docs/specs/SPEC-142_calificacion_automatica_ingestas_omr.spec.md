@@ -1,11 +1,11 @@
 ---
 id: SPEC-142
 titulo: Calificación automática al completar una ingesta OMR
-version: 1.1.0
+version: 1.2.0
 fecha: 2026-11-29
 autor: Codex
 modulo: modulo_escaneo_omr
-estado: implemented
+estado: approved
 ---
 
 ## Contexto
@@ -44,6 +44,13 @@ docente de calificación.
   geométrico se acepta si el motor normaliza la página y verifica el QR exacto,
   el conjunto completo de reactivos y los umbrales OMR; el rescate por sí solo
   no obliga a revisión ni rebaja los controles de identidad/calidad.
+- **REQ-007:** Una respuesta parcial solo puede recuperarse si exactamente una
+  opción cumple todos los umbrales vigentes de marca clara y las opciones restantes
+  no cumplen esos umbrales. Una señal débil dominante, score aislado, opción
+  circular que no satisfaga esos umbrales, o dos opciones claramente marcadas no
+  puede convertirse en respuesta calificable. Un indicador inicial de doble marca
+  puede descartarse solo cuando la lectura completa posterior demuestra una única
+  opción clara y ninguna competidora clara.
 
 ## Criterios de Aceptación
 
@@ -67,14 +74,19 @@ docente de calificación.
   omisiones confirmadas; una marca débil, doble o ambigua debe abstenerse. La
   cobertura y confianza de autocalificación son 100%, sin discordancias. Si el
   corpus desaparece, queda vacío o usa una plantilla anterior, CI falla.
+- **AC-007:** Pruebas unitarias y replay sintético TV4 demuestran que un score
+  dominante bajo el umbral de marca clara queda en revisión, una respuesta
+  parcial se recupera solo con una única marca clara y los indicadores de doble
+  marca o evidencia circular insuficiente bloquean la recuperación.
 
 ## Matriz de Trazabilidad
 
-| Requisito | Prueba | Estado |
-| --- | --- | --- |
-| REQ-001, REQ-003 | `omrJobsWorkflow.test.ts`: página incompleta no crea calificación; QR fuera de lote permanece revisión | Aprobado en integración sintética focalizada |
-| REQ-002, AC-001 | `omrJobsWorkflow.test.ts`: `calificarGrupoIngestaOmr` llama al calificador canónico, persiste una nota y devuelve el ID | Aprobado; 1/1 |
-| REQ-004, AC-002 | La integración repite el paquete y comprueba `already_recorded`, mismo ID y una sola fila; el contrato existente de `/calificaciones/calificar` cubre conflicto de clave/payload | Aprobado en integración |
-| REQ-003, AC-003, AC-004 | `omr.politicaAutoCalificacion.test.ts`: cuatro estados sin opción cuentan cero; estados con opción o señal débil son hard-stop | Aprobado; 10/10 |
-| REQ-005, AC-005 | OpenAPI declara ambos permisos y campos automáticos; `plantillasOmrWorkflow.test.tsx` muestra guardado/revisión | Aprobado; contrato API y 24/24 GUI |
-| AC-006 | `omr-canonical-gate-runner.test.mjs` valida 12 páginas v4 y sus mapas; `omr:eval:synthetic` valida 120 reactivos y cero discordancias | CI obligatorio; el piloto real vacío permanece `not_applicable` |
+| ID Requisito | Descripción del Caso | Archivo de Test Vinculado | Estado |
+| --- | --- | --- | --- |
+| REQ-001, REQ-003 | Página incompleta no crea calificación; QR fuera de lote permanece en revisión | `apps/backend/tests/integracion/omrJobsWorkflow.test.ts` | Aprobado en integración sintética focalizada |
+| REQ-002, AC-001 | `calificarGrupoIngestaOmr` invoca el calificador canónico, persiste una nota y devuelve el ID | `apps/backend/tests/integracion/omrJobsWorkflow.test.ts` | Aprobado; 1/1 |
+| REQ-004, AC-002 | Repetir paquete devuelve el mismo ID; clave/payload distintos producen conflicto | `apps/backend/tests/integracion/omrJobsWorkflow.test.ts` | Aprobado en integración |
+| REQ-003, AC-003, AC-004 | Estados inválidos o señales no claras quedan en hard-stop | `apps/backend/tests/omr.politicaAutoCalificacion.test.ts` | 59/59 pruebas OMR focales aprobadas |
+| REQ-007, AC-007 | Señales débiles dominantes, dos marcas claras y criterios circulares incompletos no recuperan opción; una única marca clara sobrevive al indicador inicial de doble marca | `apps/backend/tests/omr.politicaAutoCalificacion.test.ts`, `apps/backend/tests/omr.tv4.synthetic.metrics.test.ts`, `apps/backend/tests/omr.etapaScoring.fallback.test.ts` | 59/59 pruebas focales y replay TV4 15/15 aprobados; corpus vigente 12 páginas/120 reactivos |
+| REQ-005, AC-005 | OpenAPI declara ambos permisos y la GUI muestra guardado/revisión | `apps/frontend/tests/plantillasOmrWorkflow.test.tsx` | Contrato API aprobado; GUI OMR cubierta por la suite frontend completa 963/963 |
+| AC-006 | Runner valida las 12 páginas TV4; el evaluador sintético valida 120 reactivos sin discordancias | `scripts/tests/omr-canonical-gate-runner.test.mjs`, `apps/backend/tests/omr.tv4.synthetic.metrics.test.ts` | CI obligatorio; el piloto real vacío permanece `not_applicable` |

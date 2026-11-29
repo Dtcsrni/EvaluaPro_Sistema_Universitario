@@ -8,6 +8,7 @@ import type { ListaAcademicaFila } from './tiposListaAcademica.js';
 import { calcularBonoExtracurricular } from './servicioBonoExtracurricular.js';
 import { presentarCalificacionExtraordinaria } from '../modulo_calificacion/index.js';
 import {
+  calcularColumnasFisicasParcial1,
   calcularColumnasFisicasParcial2,
   type CalificacionManualLista,
   type EvidenciaListaParcial2,
@@ -212,6 +213,11 @@ export function construirListaAcademica(
       calificacionesManuales: opciones.calificacionesManuales ?? [],
       examenAutomatico: parcial2Registro?.calificacionExamenFinalTexto
     });
+    const columnasFisicasParcial1 = calcularColumnasFisicasParcial1({
+      alumnoId,
+      evidencias: opciones.evidencias ?? [],
+      mapeosClassroom: opciones.mapeosClassroom ?? []
+    });
     const promedioC3 = calcularPromedioClassroomC3({
       alumnoId,
       evidencias: opciones.evidencias ?? [],
@@ -319,12 +325,12 @@ export function construirListaAcademica(
       nombre: nombre.nombre,
       grupo: limpiarTexto(alumno.grupo),
       parcial1: totalP1ConBono === null ? parcial1 : String(totalP1ConBono),
-      tareasYEjerciciosPrimerParcial: '',
-      practicaPrimerParcial: '',
+      tareasYEjerciciosPrimerParcial: columnasFisicasParcial1.tareasYEjerciciosPrimerParcial,
+      practicaPrimerParcial: columnasFisicasParcial1.practicaPrimerParcial,
       examenPrimerParcialAutomatico: p1ExamenAutomatico === null ? '' : String(p1ExamenAutomatico),
       examenPrimerParcialLista: p1Examen === null ? '' : String(p1Examen),
       examenPrimerParcialListaVersion: numeroLista(examenPrimerParcialManual?.version),
-      continuaPrimerParcialLista: p1Continua === null ? '' : String(p1Continua),
+      continuaPrimerParcialLista: columnasFisicasParcial1.continuaPrimerParcial || (p1Continua === null ? '' : String(p1Continua)),
       calificacionPrimerParcialLista: totalP1ConBono === null ? parcial1 : String(totalP1ConBono),
       parcial2: totalP2ConBono === null ? parcial2 : String(totalP2ConBono),
       ...columnasFisicasParcial2,

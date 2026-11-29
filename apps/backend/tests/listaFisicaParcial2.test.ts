@@ -1,10 +1,42 @@
 import { describe, expect, it } from 'vitest';
 import {
+  calcularColumnasFisicasParcial1,
   calcularColumnasFisicasParcial2,
   COLUMNA_EXAMEN_PARCIAL_2,
+  COLUMNA_PRACTICA_PARCIAL_1,
   COLUMNA_PRACTICA_PARCIAL_2,
+  COLUMNA_TAREAS_PARCIAL_1,
   COLUMNA_TAREAS_PARCIAL_2
 } from '../src/modulos/modulo_analiticas/servicioListaFisicaParcial2.js';
+
+describe('proyección de actividades Classroom del Primer Parcial', () => {
+  it('calcula tareas por puntos, toma Integradora como práctica y deriva continua sobre 5', () => {
+    const resultado = calcularColumnasFisicasParcial1({
+      alumnoId: 'alumno-1',
+      mapeosClassroom: [
+        { courseId: 'curso', courseWorkId: 'tarea', corte: 1, destinoColumna: COLUMNA_TAREAS_PARCIAL_1 },
+        { courseId: 'curso', courseWorkId: 'integradora', corte: 1, destinoColumna: COLUMNA_PRACTICA_PARCIAL_1 },
+        { courseId: 'curso', courseWorkId: 'otro-corte', corte: 2, destinoColumna: COLUMNA_TAREAS_PARCIAL_1 }
+      ],
+      evidencias: [
+        { alumnoId: 'alumno-1', fuente: 'classroom', estadoCaptura: 'calificada', calificacionDecimal: 8, classroomData: { courseId: 'curso', courseWorkId: 'tarea', maxPoints: 20 } },
+        { alumnoId: 'alumno-1', fuente: 'classroom', estadoCaptura: 'calificada', calificacionDecimal: 9, classroomData: { courseId: 'curso', courseWorkId: 'integradora', maxPoints: 10 } },
+        { alumnoId: 'alumno-1', fuente: 'classroom', estadoCaptura: 'calificada', calificacionDecimal: 10, classroomData: { courseId: 'curso', courseWorkId: 'otro-corte', maxPoints: 10 } }
+      ]
+    });
+
+    expect(resultado).toEqual({ tareasYEjerciciosPrimerParcial: '8', practicaPrimerParcial: '9', continuaPrimerParcial: '4' });
+  });
+
+  it('no convierte evidencia pendiente ni falta no confirmada en cero', () => {
+    const resultado = calcularColumnasFisicasParcial1({
+      alumnoId: 'alumno-1',
+      mapeosClassroom: [{ courseId: 'curso', courseWorkId: 'tarea', corte: 1, destinoColumna: COLUMNA_TAREAS_PARCIAL_1 }],
+      evidencias: [{ alumnoId: 'alumno-1', fuente: 'classroom', estadoCaptura: 'pendiente', classroomData: { courseId: 'curso', courseWorkId: 'tarea', maxPoints: 10, submissionState: 'NEW' } }]
+    });
+    expect(resultado).toEqual({ tareasYEjerciciosPrimerParcial: '', practicaPrimerParcial: '', continuaPrimerParcial: '' });
+  });
+});
 
 describe('proyección de columnas físicas del Segundo Parcial', () => {
   it('pondera tareas por puntos, deriva 60/40 y suma examen en escalas del libro', () => {

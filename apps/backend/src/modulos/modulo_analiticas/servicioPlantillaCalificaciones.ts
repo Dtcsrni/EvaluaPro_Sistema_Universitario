@@ -5,6 +5,8 @@ export type FilaCalificacionesPlantilla = {
   matricula: string;
   examenPrimerParcialLista?: string;
   continuaPrimerParcialLista?: string;
+  tareasYEjerciciosPrimerParcial?: string;
+  practicaPrimerParcial?: string;
   tareasYEjercicios2doParcial?: string;
   practica2doParcial?: string;
   examen2doParcial?: string;
@@ -331,7 +333,7 @@ async function crearPlan(buffer: Buffer, filasPeriodo: FilaCalificacionesPlantil
       planificarEscritura(principal, fila, buscarColumna(columnasPrincipales, ...aliases)!, valor, maximo, escrituras, contadores);
     }
     const resumenCortes = [
-      { corte: 'primer parcial', tareas: undefined, practica: undefined },
+      { corte: 'primer parcial', tareas: resolverValorNumerico(filaDatos.tareasYEjerciciosPrimerParcial), practica: resolverValorNumerico(filaDatos.practicaPrimerParcial) },
       { corte: 'segundo parcial', tareas: resolverValorNumerico(filaDatos.tareasYEjercicios2doParcial), practica: resolverValorNumerico(filaDatos.practica2doParcial) }
     ];
     for (const resumen of resumenCortes) {

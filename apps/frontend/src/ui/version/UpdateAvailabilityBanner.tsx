@@ -23,8 +23,68 @@ type ReleaseManifest = {
   flavors?: Array<{ flavorId?: string; assetName?: string; sha256AssetName?: string }>;
 };
 
+type ReleaseDisponible = { appVersion: string; hubVersion: string; url: string };
+
+function tieneAssetsReleaseValidos(candidate: LatestRelease, manifest: ReleaseManifest, hubVersion: string) {
+  const assets = Array.isArray(candidate.assets) ? candidate.assets : [];
+  const assetName = `${ASSET_PREFIX}${hubVersion}.exe`;
+  const installerAsset = assets.find((asset) => asset.name === assetName);
+  const checksumAsset = assets.find((asset) => asset.name === `${assetName}.sha256`);
+  const flavor = manifest.flavors?.find((entry) => entry.flavorId === 'docente-local');
+
+  return Boolean(
+    installerAsset?.browser_download_url && checksumAsset?.browser_download_url &&
+    flavor?.assetName === assetName && flavor.sha256AssetName === `${assetName}.sha256`
+  );
+}
+
+function esReleaseCoordinadoValido(
+  candidate: LatestRelease,
+  manifest: ReleaseManifest,
+  appVersion: string,
+  hubVersion: string,
+  releaseUrl: string
+) {
+  const manifestHubVersion = String(manifest.hubVersion || '').trim();
+  const appComparison = compararVersiones(appVersion, obtenerVersionTecnicaApp());
+  const hubComparison = compararVersiones(hubVersion, obtenerVersionTecnicaHub());
+
+  if (candidate.draft === true || candidate.prerelease === true) return false;
+  if (!/^\d+\.\d+\.\d+$/.test(hubVersion) || !/^\d+\.\d+\.\d+$/.test(appVersion)) return false;
+  if (manifestHubVersion !== hubVersion || manifest.version !== hubVersion || manifest.build?.version !== hubVersion) return false;
+  if (!tieneAssetsReleaseValidos(candidate, manifest, hubVersion)) return false;
+  if (appComparison < 0 || hubComparison < 0 || (appComparison === 0 && hubComparison === 0)) return false;
+  return releaseUrl.startsWith(`https://github.com/${OWNER}/${REPOSITORY}/releases/tag/`);
+}
+
+async function consultarReleaseDisponible(signal: AbortSignal): Promise<ReleaseDisponible | null> {
+  const response = await fetch(
+    `https://api.github.com/repos/${OWNER}/${REPOSITORY}/releases/latest`,
+    { headers: { Accept: 'application/vnd.github+json' }, signal }
+  );
+  if (!response.ok) return null;
+
+  const candidate = await response.json() as LatestRelease;
+  const hubVersion = String(candidate.tag_name || '').replace(/^(?:hub-)?v/i, '').trim();
+  const assets = Array.isArray(candidate.assets) ? candidate.assets : [];
+  const manifestAsset = assets.find((asset) => asset.name === 'EvaluaPro-release-manifest.json');
+  if (!manifestAsset?.browser_download_url) return null;
+
+  const manifestResponse = await fetch(manifestAsset.browser_download_url, {
+    headers: { Accept: 'application/json' }, signal
+  });
+  if (!manifestResponse.ok) return null;
+
+  const manifest = await manifestResponse.json() as ReleaseManifest;
+  const appVersion = String(manifest.appVersion || '').trim();
+  const releaseUrl = String(candidate.html_url || '');
+  return esReleaseCoordinadoValido(candidate, manifest, appVersion, hubVersion, releaseUrl)
+    ? { appVersion, hubVersion, url: releaseUrl }
+    : null;
+}
+
 export function UpdateAvailabilityBanner() {
-  const [release, setRelease] = useState<{ appVersion: string; hubVersion: string; url: string } | null>(null);
+  const [release, setRelease] = useState<ReleaseDisponible | null>(null);
   const [postponed, setPostponed] = useState(false);
 
   useEffect(() => {
@@ -33,46 +93,10 @@ export function UpdateAvailabilityBanner() {
 
     void (async () => {
       try {
-        const response = await fetch(
-          `https://api.github.com/repos/${OWNER}/${REPOSITORY}/releases/latest`,
-          { headers: { Accept: 'application/vnd.github+json' }, signal: controller.signal }
-        );
-        if (!response.ok) return;
-        const candidate = await response.json() as LatestRelease;
-        const hubVersion = String(candidate.tag_name || '').replace(/^(?:hub-)?v/i, '').trim();
-        const assets = Array.isArray(candidate.assets) ? candidate.assets : [];
-        const assetName = `${ASSET_PREFIX}${hubVersion}.exe`;
-        const manifestAsset = assets.find((asset) => asset.name === 'EvaluaPro-release-manifest.json');
-        const releaseUrl = String(candidate.html_url || '');
-
-        if (!manifestAsset?.browser_download_url) return;
-        const manifestResponse = await fetch(manifestAsset.browser_download_url, {
-          headers: { Accept: 'application/json' }, signal: controller.signal
-        });
-        if (!manifestResponse.ok) return;
-        const manifest = await manifestResponse.json() as ReleaseManifest;
-        const appVersion = String(manifest.appVersion || '').trim();
-        const manifestHubVersion = String(manifest.hubVersion || '').trim();
-        const flavor = manifest.flavors?.find((entry) => entry.flavorId === 'docente-local');
-        const installerAsset = assets.find((asset) => asset.name === assetName);
-        const checksumAsset = assets.find((asset) => asset.name === `${assetName}.sha256`);
-        const appComparison = compararVersiones(appVersion, obtenerVersionTecnicaApp());
-        const hubComparison = compararVersiones(hubVersion, obtenerVersionTecnicaHub());
-
-        if (
-          candidate.draft === true || candidate.prerelease === true
-          || !installerAsset?.browser_download_url || !checksumAsset?.browser_download_url
-          || !/^\d+\.\d+\.\d+$/.test(hubVersion)
-          || !/^\d+\.\d+\.\d+$/.test(appVersion)
-          || manifestHubVersion !== hubVersion
-          || manifest.version !== hubVersion || manifest.build?.version !== hubVersion
-          || flavor?.assetName !== assetName || flavor?.sha256AssetName !== `${assetName}.sha256`
-          || appComparison < 0 || hubComparison < 0 || (appComparison === 0 && hubComparison === 0)
-          || !releaseUrl.startsWith(`https://github.com/${OWNER}/${REPOSITORY}/releases/tag/`)
-        ) return;
-
-        const postponedKey = `${appVersion}+${hubVersion}`;
-        setRelease({ appVersion, hubVersion, url: releaseUrl });
+        const availableRelease = await consultarReleaseDisponible(controller.signal);
+        if (!availableRelease) return;
+        const postponedKey = `${availableRelease.appVersion}+${availableRelease.hubVersion}`;
+        setRelease(availableRelease);
         try {
           setPostponed(window.sessionStorage.getItem(POSTPONED_VERSION_KEY) === postponedKey);
         } catch {

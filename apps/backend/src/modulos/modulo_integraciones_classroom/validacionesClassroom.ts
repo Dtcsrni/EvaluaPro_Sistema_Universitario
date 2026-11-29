@@ -66,13 +66,34 @@ export const esquemaActividadClassroomSeleccionada = z
     descripcionEvidencia: z.string().trim().max(600).optional(),
     ponderacion: z.number().min(0).max(100).optional(),
     corte: z.number().int().min(1).max(3).optional(),
-    destinoColumna: z.enum(['Tareas y Ejercicios 2do Parcial', 'Practica 2do Parcial', 'Excluir']).nullable().optional(),
+    destinoColumna: z.enum([
+      'Tareas y Ejercicios 1er Parcial', 'Practica 1er Parcial',
+      'Tareas y Ejercicios 2do Parcial', 'Practica 2do Parcial',
+      'Evaluación Continua Global', 'Excluir'
+    ]).nullable().optional(),
     activo: z.boolean().optional(),
     incluirEnPromedio: z.boolean().optional(),
     faltantesConfirmados: z.array(z.string().trim().min(1).max(128)).max(500).optional(),
     reentregasConfirmadas: z.array(z.string().trim().min(1).max(128)).max(500).optional()
   })
-  .strict();
+  .strict()
+  .superRefine((actividad, contexto) => {
+    const corteEsperado: Record<string, number> = {
+      'Tareas y Ejercicios 1er Parcial': 1,
+      'Practica 1er Parcial': 1,
+      'Tareas y Ejercicios 2do Parcial': 2,
+      'Practica 2do Parcial': 2,
+      'Evaluación Continua Global': 3
+    };
+    const corteDestino = actividad.destinoColumna ? corteEsperado[actividad.destinoColumna] : undefined;
+    if (corteDestino !== undefined && actividad.corte !== corteDestino) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['destinoColumna'],
+        message: `El destino ${actividad.destinoColumna} debe corresponder al corte ${corteDestino}.`
+      });
+    }
+  });
 
 export const esquemaPreviewImportacionClassroom = z
   .object({

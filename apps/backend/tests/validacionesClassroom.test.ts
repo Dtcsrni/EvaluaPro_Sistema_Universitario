@@ -64,4 +64,30 @@ describe('validaciones de importación Classroom', () => {
       expect(resultado.error.issues[0]?.code).toBe('unrecognized_keys');
     }
   });
+
+  it.each([
+    [1, 'Tareas y Ejercicios 1er Parcial'],
+    [1, 'Practica 1er Parcial'],
+    [2, 'Tareas y Ejercicios 2do Parcial'],
+    [2, 'Practica 2do Parcial'],
+    [3, 'Evaluación Continua Global'],
+    [3, 'Excluir']
+  ])('acepta destino %s: %s para importación por corte', (corte, destinoColumna) => {
+    expect(esquemaPreviewImportacionClassroom.safeParse({
+      periodoId,
+      actividades: [{ courseId: 'course', courseWorkId: 'cw', corte, destinoColumna }]
+    }).success).toBe(true);
+  });
+
+  it('rechaza un destino de calificación que no corresponde al corte', () => {
+    const resultado = esquemaPreviewImportacionClassroom.safeParse({
+      periodoId,
+      actividades: [{
+        courseId: 'course', courseWorkId: 'cw', corte: 3,
+        destinoColumna: 'Practica 1er Parcial'
+      }]
+    });
+
+    expect(resultado.success).toBe(false);
+  });
 });

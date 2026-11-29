@@ -602,6 +602,7 @@ export type ClassroomActividad = {
     descripcionEvidencia?: string;
     ponderacion?: number;
     corte?: number;
+    destinoColumna?: string | null;
     activo?: boolean;
   } | null;
 };
@@ -622,6 +623,16 @@ export type ClassroomActividadContenido = {
     error?: string;
   }>;
   adjuntosOmitidos: number;
+};
+
+export type ClassroomAnuncio = {
+  id: string;
+  text: string;
+  creationTime?: string | null;
+  updateTime?: string | null;
+  state?: string;
+  alternateLink?: string | null;
+  materials: Array<{ tipo: string; titulo?: string | null; url?: string | null }>;
 };
 
 export type ClassroomAlumnoLocal = {

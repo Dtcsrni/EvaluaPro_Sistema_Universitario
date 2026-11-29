@@ -155,9 +155,12 @@ describe('servicioClassroomGoogle', () => {
     }));
     expect(auth.searchParams.get('prompt')).toBeNull();
     expect(auth.searchParams.get('access_type')).toBe('offline');
-    expect(auth.searchParams.has('include_granted_scopes')).toBe(false);
+    expect(auth.searchParams.get('include_granted_scopes')).toBe('true');
+    expect(auth.searchParams.has('prompt')).toBe(false);
     const requestedScopes = oauth.generateAuthUrl.mock.calls[0]?.[0]?.scope as string[];
     expect(requestedScopes).toContain('https://www.googleapis.com/auth/classroom.student-submissions.students.readonly');
+    expect(requestedScopes).toContain('https://www.googleapis.com/auth/classroom.announcements.readonly');
+    expect(requestedScopes).toContain('https://www.googleapis.com/auth/documents.readonly');
     const callback = new URL(resultado.redirectUri);
     callback.searchParams.set('state', resultado.state);
     callback.searchParams.set('error', 'access_denied');

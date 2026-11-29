@@ -22,7 +22,9 @@ const CLASSROOM_SCOPES = [
   'https://www.googleapis.com/auth/classroom.topics.readonly',
   'https://www.googleapis.com/auth/classroom.coursework.students.readonly',
   'https://www.googleapis.com/auth/classroom.student-submissions.students.readonly',
-  'https://www.googleapis.com/auth/classroom.rosters.readonly'
+  'https://www.googleapis.com/auth/classroom.rosters.readonly',
+  'https://www.googleapis.com/auth/classroom.announcements.readonly',
+  'https://www.googleapis.com/auth/documents.readonly'
 ];
 
 const STATE_EXPIRA_SEGUNDOS = 10 * 60;
@@ -433,6 +435,7 @@ export async function construirUrlOauthClassroom(
   });
   const url = cliente.generateAuthUrl({
     access_type: 'offline',
+    include_granted_scopes: true,
     scope: CLASSROOM_SCOPES,
     login_hint: loginHint,
     state,

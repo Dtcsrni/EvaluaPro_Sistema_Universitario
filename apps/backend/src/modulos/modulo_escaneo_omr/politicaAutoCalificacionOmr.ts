@@ -418,9 +418,8 @@ export function parcialDetectadaNoCompetitivaConMarcaFuerte(respuesta: NonNullab
 }
 
 /**
- * Recupera una marca parcial si hay una única alternativa claramente marcada,
- * o la mejor señal supera el piso de ruido. Si dos alternativas son claras,
- * conserva la respuesta como doble/ambigua.
+ * Solo recupera una respuesta parcial cuando una única opción cumple todos los
+ * criterios de marca clara. Un score dominante por sí solo nunca es una marca.
  */
 export function opcionParcialDominanteRecuperable(
   respuesta: NonNullable<EntradaAutoCalificacionOmr['respuestasDetectadas']>[number]
@@ -478,25 +477,7 @@ export function opcionParcialDominanteRecuperable(
 
   const marcasClaras = orden.filter(esMarcaClaraOmr);
   if (marcasClaras.length === 1) return marcasClaras[0]!.opcion as 'A' | 'B' | 'C' | 'D' | 'E';
-  if (marcasClaras.length > 1) return null;
-
-  // Un indicador de doble marca sin una opción claramente rellena sigue
-  // siendo error ambiguo; no se elige entre dos señales dudosas.
-  if (respuesta.flags.includes('doble_marca') || respuesta.estadoRespuesta === 'doble_marca') return null;
-
-  if (!candidata || candidata.estadoMarca === 'tachada') return null;
-  const contraste = Math.max(Number(candidata.contraste), Number(candidata.softCoreContrast ?? 0));
-  const senalSobrePisoDeRuido =
-    candidata.score >= 0.1 &&
-    candidata.fillRatioCore >= 0.2 &&
-    Number(candidata.nucleusFillRatio) >= 0.07 &&
-    Number(candidata.centroidOffsetRatio) <= 0.45 &&
-    candidata.markConfidence >= 0.2 &&
-    Number(candidata.shapeCompactness) >= 0.15 &&
-    contraste >= 0.05;
-  return senalSobrePisoDeRuido
-    ? candidata.opcion as 'A' | 'B' | 'C' | 'D' | 'E'
-    : null;
+  return null;
 }
 
 /**
@@ -548,7 +529,7 @@ export function parcialDetectadaConFormaCircularFuerte(
     return false;
   }
   if (
-    seleccionada.estadoMarca !== 'marcada' ||
+    !esMarcaClaraOmr(seleccionada) ||
     score < MIN_SCORE_PARCIAL_CIRCULAR_FUERTE ||
     fillRatioCore < 0.65 ||
     centroidOffsetRatio > 0.35 ||

@@ -2,6 +2,8 @@
 export const COLUMNA_TAREAS_PARCIAL_2 = 'Tareas y Ejercicios 2do Parcial';
 export const COLUMNA_PRACTICA_PARCIAL_2 = 'Practica 2do Parcial';
 export const COLUMNA_EXAMEN_PARCIAL_2 = 'Exámen 2do Parcial';
+export const COLUMNA_TAREAS_PARCIAL_1 = 'Tareas y Ejercicios 1er Parcial';
+export const COLUMNA_PRACTICA_PARCIAL_1 = 'Practica 1er Parcial';
 
 export type EvidenciaListaParcial2 = {
   alumnoId?: unknown;
@@ -41,6 +43,12 @@ export type ColumnasFisicasParcial2 = {
   calificacionSegundoParcial: string;
   practica2doParcialVersion: number | null;
   examen2doParcialVersion: number | null;
+};
+
+export type ColumnasFisicasParcial1 = {
+  tareasYEjerciciosPrimerParcial: string;
+  practicaPrimerParcial: string;
+  continuaPrimerParcial: string;
 };
 
 function objetoJson(valor: unknown): Record<string, unknown> {
@@ -86,6 +94,56 @@ function mapearActividad(mapeo: MapeoListaClassroom) {
 
 function existeConfirmacionFaltante(metadata: Record<string, unknown>): boolean {
   return Boolean(metadata.faltanteClassroomConfirmado);
+}
+
+export function calcularColumnasFisicasParcial1(params: {
+  alumnoId: string;
+  evidencias: readonly EvidenciaListaParcial2[];
+  mapeosClassroom: readonly MapeoListaClassroom[];
+}): ColumnasFisicasParcial1 {
+  const actividades = new Map<string, ReturnType<typeof mapearActividad>>(params.mapeosClassroom.map((mapeo) => {
+    const actividad = mapearActividad(mapeo);
+    return [`${actividad.courseId}:${actividad.courseWorkId}`, actividad] as const;
+  }).filter(([, actividad]) => actividad.activo && actividad.corte === 1 &&
+    [COLUMNA_TAREAS_PARCIAL_1, COLUMNA_PRACTICA_PARCIAL_1].includes(actividad.destinoColumna)));
+  const evidenciaPorActividad = new Map<string, EvidenciaListaParcial2>();
+  for (const evidencia of params.evidencias) {
+    if (String(evidencia.alumnoId ?? '').trim() !== params.alumnoId || String(evidencia.fuente ?? '').trim().toLowerCase() !== 'classroom') continue;
+    const classroom = objetoJson(evidencia.classroomData);
+    const clave = `${String(classroom.courseId ?? '').trim()}:${String(classroom.courseWorkId ?? '').trim()}`;
+    if (!actividades.has(clave)) continue;
+    const anterior = evidenciaPorActividad.get(clave);
+    if (!anterior || fechaTiempo(evidencia.updatedAt) >= fechaTiempo(anterior.updatedAt)) evidenciaPorActividad.set(clave, evidencia);
+  }
+
+  let puntosObtenidos = 0;
+  let puntosPosibles = 0;
+  let practica: number | null = null;
+  for (const [clave, evidencia] of evidenciaPorActividad) {
+    const actividad = actividades.get(clave)!;
+    const classroom = objetoJson(evidencia.classroomData);
+    const metadata = objetoJson(evidencia.metadata);
+    const posibles = numero(classroom.maxPoints);
+    if (posibles === null || posibles <= 0) continue;
+    const estado = String(classroom.submissionState ?? '').trim().toUpperCase();
+    const faltaConfirmada = existeConfirmacionFaltante(metadata) && ['NEW', 'CREATED'].includes(estado);
+    const calificacion = numero(evidencia.calificacionDecimal);
+    const estadoCaptura = String(evidencia.estadoCaptura ?? '').trim().toLowerCase();
+    if (!faltaConfirmada && (estadoCaptura !== 'calificada' || calificacion === null)) continue;
+    const puntos = faltaConfirmada ? 0 : Math.max(0, Math.min(posibles, (calificacion as number) * posibles / 10));
+    if (actividad.destinoColumna === COLUMNA_PRACTICA_PARCIAL_1) {
+      practica = faltaConfirmada ? 0 : calificacion;
+    } else {
+      puntosObtenidos += puntos;
+      puntosPosibles += posibles;
+    }
+  }
+  const tareas = puntosPosibles > 0 ? round4(Math.max(0, Math.min(10, puntosObtenidos / puntosPosibles * 10))) : null;
+  return {
+    tareasYEjerciciosPrimerParcial: valorTexto(tareas),
+    practicaPrimerParcial: valorTexto(practica),
+    continuaPrimerParcial: valorTexto(tareas === null ? null : round4(tareas / 2))
+  };
 }
 
 export function calcularColumnasFisicasParcial2(params: {

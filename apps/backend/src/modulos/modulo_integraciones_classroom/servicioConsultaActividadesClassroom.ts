@@ -71,7 +71,7 @@ export function enlaceClassroomPermitido(valor: unknown, tipo: 'actividad' | 'ma
   }
 }
 
-function mapearMaterial(valor: unknown) {
+export function mapearMaterial(valor: unknown) {
   if (!valor || typeof valor !== 'object') return null;
   const material = valor as Record<string, unknown>;
   const driveContainer = material.driveFile as Record<string, unknown> | undefined;
@@ -171,5 +171,42 @@ export async function consultarActividadesClassroomPorTema(
     temas: temas.map((tema) => ({ id: texto(tema.topicId) || '', name: texto(tema.name) || '' })).filter((tema) => tema.id && tema.name),
     completa: errores.length === 0,
     errores
+  };
+}
+
+export async function obtenerDetalleActividadClassroom(
+  docenteId: string,
+  courseId: string,
+  courseWorkId: string,
+  accessToken?: string
+) {
+  const token = accessToken || await obtenerTokenAccesoClassroom(docenteId);
+  const [resultadoActividad, resultadoTemas] = await Promise.allSettled([
+    classroomGet(token, `courses/${encodeURIComponent(courseId)}/courseWork/${encodeURIComponent(courseWorkId)}`),
+    listarTemasClassroomConEstado(token, courseId)
+  ]);
+  if (resultadoActividad.status === 'rejected') throw resultadoActividad.reason;
+  const actividad = resultadoActividad.value;
+  if (texto(actividad.id) !== courseWorkId) {
+    throw new ErrorAplicacion('CLASSROOM_ACTIVIDAD_NO_ENCONTRADA', 'No se encontró la actividad solicitada en el curso.', 404);
+  }
+  const topicId = texto(actividad.topicId) || null;
+  const nombrePorTema = new Map(
+    (resultadoTemas.status === 'fulfilled' ? resultadoTemas.value.items : [])
+      .map((tema) => [String(tema.topicId || ''), String(tema.name || '')])
+  );
+  const materiales = Array.isArray(actividad.materials) ? actividad.materials : [];
+  return {
+    id: texto(actividad.id) || courseWorkId,
+    title: texto(actividad.title),
+    description: texto(actividad.description),
+    topicId,
+    topicName: topicId ? nombrePorTema.get(topicId) || null : 'Sin tema',
+    materials: materiales.map(mapearMaterial).filter((material) => material !== null),
+    ...(resultadoTemas.status === 'fulfilled' && resultadoTemas.value.completa
+      ? {}
+      : { advertenciaTemas: resultadoTemas.status === 'fulfilled'
+          ? resultadoTemas.value.errorCode || 'CLASSROOM_PAGINACION_PARCIAL'
+          : codigoError(resultadoTemas.reason) })
   };
 }

@@ -56,7 +56,7 @@
     "test:portal": "npm -C apps/portal_alumno_cloud run test",
     "test:portal:ci": "npm -C apps/portal_alumno_cloud run test",
     "test:frontend": "npm -C apps/frontend run test",
-    "test:frontend:ci": "npm -C apps/frontend run test -- --pool=forks --reporter=verbose",
+    "test:frontend:ci": "npm -C apps/frontend run test -- --pool=forks --reporter=verbose --maxWorkers=4",
     "test:gui:responsive:e2e:docente": "playwright test -c tests/gui-responsive/playwright.config.mjs",
     "test:smoke:live": "node scripts/testing/smoke-live-docente.mjs",
     "test:gui:responsive:e2e:alumno": "playwright test -c tests/gui-responsive/playwright.alumno.config.mjs",

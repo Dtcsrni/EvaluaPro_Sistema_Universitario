@@ -1,0 +1,334 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "df62475b-8e3a-4b14-92d2-c4b176c887bb",
+  "status": "final",
+  "generatedAt": "2026-11-29T13:27:13.890Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "unknown",
+    "channel": "desktop"
+  },
+  "request": {
+    "summary": "Integrar cambios pendientes de Classroom y OMR, validar autocalificación y preparar commit/push autorizado sin publicar release."
+  },
+  "objective": "Reconciliar cambios revisados entre worktrees, fortalecer criterio OMR de marca clara, validar contratos y dejar estado trazable.",
+  "scope": [
+    "Integración Classroom desde hilo Revisar lote contestado",
+    "Corrección y pruebas de recuperación OMR con la plantilla sintética vigente TV4",
+    "Contratos OpenAPI, changelog, specs y control de paralelismo frontend"
+  ],
+  "constraints": [
+    "No escribir calificaciones reales ni publicar a Classroom.",
+    "No integrar pruebas debilitadas ni documentación obsoleta del worktree fuente.",
+    "No publicar release estable.",
+    "No inventar JWT_SECRETO ni atribuir E2E real de Classroom."
+  ],
+  "actions": [
+    {
+      "type": "validation",
+      "summary": "Ejecucion de lint",
+      "timestamp": "2026-11-29T13:27:13.890Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de typecheck",
+      "timestamp": "2026-11-29T13:27:13.890Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de frontend_ci",
+      "timestamp": "2026-11-29T13:27:13.890Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de coverage_ci",
+      "timestamp": "2026-11-29T13:27:13.890Z",
+      "status": "falla"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de tdd_enforcement",
+      "timestamp": "2026-11-29T13:27:13.890Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de backend_ci",
+      "timestamp": "2026-11-29T13:27:13.890Z",
+      "status": "falla"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de portal_ci",
+      "timestamp": "2026-11-29T13:27:13.890Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de perf_check",
+      "timestamp": "2026-11-29T13:27:13.890Z",
+      "status": "falla"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de wcag",
+      "timestamp": "2026-11-29T13:27:13.890Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de api_contract",
+      "timestamp": "2026-11-29T13:27:13.890Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de pipeline_contract",
+      "timestamp": "2026-11-29T13:27:13.890Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de sdd_audit",
+      "timestamp": "2026-11-29T13:27:13.890Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de policy_audit",
+      "timestamp": "2026-11-29T13:27:13.890Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de docs_check",
+      "timestamp": "2026-11-29T13:27:13.890Z",
+      "status": "falla"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de classroom_omr_focal",
+      "timestamp": "2026-11-29T13:27:13.890Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "README.md",
+      "docs/README.md",
+      "AGENTS.md",
+      "docs/IA_TRAZABILIDAD_AGENTES.md",
+      "docs/POLITICA_SDD.md",
+      "docs/POLITICA_ECONOMIA_TOKENS_CODEX.md",
+      "docs/IA_SKILLS_MCP_POLICY.md",
+      "docs/handoff/CONTRATO_TRAZABILIDAD_IA.md"
+    ],
+    "changed": [
+      "CHANGELOG.md",
+      "package.json",
+      "apps/backend/src/modulos/modulo_analiticas/servicioListaAcademica.ts",
+      "apps/backend/src/modulos/modulo_analiticas/servicioListaFisicaParcial2.ts",
+      "apps/backend/src/modulos/modulo_analiticas/servicioPlantillaCalificaciones.ts",
+      "apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts",
+      "apps/backend/src/modulos/modulo_escaneo_omr/politicaAutoCalificacionOmr.ts",
+      "apps/backend/src/modulos/modulo_integraciones_classroom/controladorIntegracionesClassroom.ts",
+      "apps/backend/src/modulos/modulo_integraciones_classroom/rutasEvaluacionesClassroom.ts",
+      "apps/backend/src/modulos/modulo_integraciones_classroom/servicioClassroomGoogle.ts",
+      "apps/backend/src/modulos/modulo_integraciones_classroom/servicioConsultaActividadesClassroom.ts",
+      "apps/backend/src/modulos/modulo_integraciones_classroom/servicioSyncClassroom.ts",
+      "apps/backend/src/modulos/modulo_integraciones_classroom/validacionesClassroom.ts",
+      "apps/backend/src/modulos/modulo_integraciones_classroom/servicioContenidoClassroom.ts",
+      "apps/backend/src/modulos/modulo_integraciones_classroom/servicioMuroClassroom.ts",
+      "apps/backend/tests/integracion/classroom.v2.test.ts",
+      "apps/backend/tests/listaFisicaParcial2.test.ts",
+      "apps/backend/tests/omr.politicaAutoCalificacion.test.ts",
+      "apps/backend/tests/servicioClassroomGoogle.test.ts",
+      "apps/backend/tests/servicioConsultaActividadesClassroom.test.ts",
+      "apps/backend/tests/validacionesClassroom.test.ts",
+      "apps/backend/tests/classroomContenidoYMuro.test.ts",
+      "apps/frontend/src/apps/app_docente/CentroClassroom.tsx",
+      "apps/frontend/src/apps/app_docente/tipos.ts",
+      "apps/frontend/src/styles/cards.css",
+      "apps/frontend/src/ui/version/UpdateAvailabilityBanner.tsx",
+      "apps/frontend/tests/centroClassroom.test.tsx",
+      "docs/specs/SPEC-142_calificacion_automatica_ingestas_omr.spec.md",
+      "docs/specs/SPEC-154_classroom_importacion_completa.spec.md",
+      "docs/specs/SPEC-155_frontend_ci_worker_bound.spec.md",
+      "scripts/api/CRUD_CATALOG.md",
+      "scripts/api/openapi.json"
+    ],
+    "artifacts": [
+      "docs/handoff/sesiones/2026-11-29/df62475b-8e3a-4b14-92d2-c4b176c887bb.json",
+      "docs/handoff/sesiones/2026-11-29/df62475b-8e3a-4b14-92d2-c4b176c887bb.md"
+    ]
+  },
+  "commands": [
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Exit 0; duración no registrada.",
+      "timestamp": "2026-11-29T13:27:13.890Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Exit 0; backend, frontend y portal.",
+      "timestamp": "2026-11-29T13:27:13.890Z"
+    },
+    {
+      "name": "frontend_ci",
+      "command": "npm run test:frontend:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 236690,
+      "resultSummary": "111/111 archivos; 963/963 pruebas; maxWorkers=4.",
+      "timestamp": "2026-11-29T13:27:13.890Z"
+    },
+    {
+      "name": "coverage_ci",
+      "command": "npm run test:coverage:ci",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "Incompleto por timeouts bajo instrumentación; lote backend-integracion-n-z-05 excedió 90 s en plantillasCrudYPreview.test.ts; corrida anterior también excedió 120 s en OMR smoke.",
+      "timestamp": "2026-11-29T13:27:13.890Z"
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "7 entradas verificadas.",
+      "timestamp": "2026-11-29T13:27:13.890Z"
+    },
+    {
+      "name": "backend_ci",
+      "command": "npm run test:backend:ci",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "Se observaron 76/76 lotes sin fallos de test, pero el wrapper no devolvió resumen/código final; se interrumpió al no quedar proceso Node.",
+      "timestamp": "2026-11-29T13:27:13.890Z"
+    },
+    {
+      "name": "portal_ci",
+      "command": "npm run test:portal:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 9740,
+      "resultSummary": "11 archivos; 32 pruebas aprobadas.",
+      "timestamp": "2026-11-29T13:27:13.890Z"
+    },
+    {
+      "name": "perf_check",
+      "command": "npm run perf:check",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "Bloqueado por configuración: JWT_SECRETO es requerido en producción; no se inventó secreto.",
+      "timestamp": "2026-11-29T13:27:13.890Z"
+    },
+    {
+      "name": "wcag",
+      "command": "npm run guard:wcag",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "103/103 pares de contraste aprobados.",
+      "timestamp": "2026-11-29T13:27:13.890Z"
+    },
+    {
+      "name": "api_contract",
+      "command": "npm run api:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "277 rutas; 315 operaciones; ciclo de vida 82/82; 2 pruebas de lote aprobadas.",
+      "timestamp": "2026-11-29T13:27:13.890Z"
+    },
+    {
+      "name": "pipeline_contract",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "76/76 pruebas aprobadas.",
+      "timestamp": "2026-11-29T13:27:13.890Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit -- --quiet",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Todas las specs válidas; SPEC-154 con 7 tests vinculados, SPEC-155 con 1.",
+      "timestamp": "2026-11-29T13:27:13.890Z"
+    },
+    {
+      "name": "policy_audit",
+      "command": "npm run ci:policy:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Exit 0; auditoría consolidada aprobada.",
+      "timestamp": "2026-11-29T13:27:13.890Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "Indica docs/AUTO_ENV.md desactualizado; el generador no se ejecutó para evitar actualizar artefactos fuera de alcance.",
+      "timestamp": "2026-11-29T13:27:13.890Z"
+    },
+    {
+      "name": "classroom_omr_focal",
+      "command": "vitest (suite focal Classroom y OMR)",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "114/114 focales; política OMR 59/59; replay TV4 15/15; pruebas payload OMR 14/14.",
+      "timestamp": "2026-11-29T13:27:13.890Z"
+    }
+  ],
+  "decisions": [
+    "Mantener cerrado el gate de piloto real OMR; corpus sintético no abre autocalificación masiva.",
+    "Excluir cambios fuente que debilitan pruebas, artefactos de calificación y documentación que afirma auto-recuperación no implementada.",
+    "Mantener la spec OMR en approved porque gates completos aún tienen límites."
+  ],
+  "assumptions": [
+    "Cambios del worktree compartido son los únicos propuestos para integrar; checkout canónico conserva trabajo de terceros fuera del alcance."
+  ],
+  "risks": [
+    "Coverage CI quedó incompleta por timeouts de instrumentación en suites no asociadas a estos cambios.",
+    "Backend CI no entregó su código final aunque todos los lotes mostrados terminaron sin fallos visibles.",
+    "No se validó Classroom con cuenta Google real; sólo pruebas simuladas.",
+    "Perf gate requiere secreto JWT configurado en entorno autorizado.",
+    "docs:check requiere regenerar AUTO_ENV.md."
+  ],
+  "nextStep": "Revisar diff selectivo, crear commit y hacer push de la rama autorizada; luego consultar CI remoto antes de cualquier decisión de release.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\integrate-pending-20261129\\EvaluaPro",
+    "branch": "codex/integrate-export-main-20261129",
+    "commit": "6bf9e4ba",
+    "workingTreeStatus": "M CHANGELOG.md\n M apps/backend/src/modulos/modulo_analiticas/servicioListaAcademica.ts\n M apps/backend/src/modulos/modulo_analiticas/servicioListaFisicaParcial2.ts\n M apps/backend/src/modulos/modulo_analiticas/servicioPlantillaCalificaciones.ts\n M apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts\n M apps/backend/src/modulos/modulo_escaneo_omr/politicaAutoCalificacionOmr.ts\n M apps/backend/src/modulos/modulo_integraciones_classroom/controladorIntegracionesClassroom.ts\n M apps/backend/src/modulos/modulo_integraciones_classroom/rutasEvaluacionesClassroom.ts\n M apps/backend/src/modulos/modulo_integraciones_classroom/servicioClassroomGoogle.ts\n M apps/backend/src/modulos/modulo_integraciones_classroom/servicioConsultaActividadesClassroom.ts\n M apps/backend/src/modulos/modulo_integraciones_classroom/servicioSyncClassroom.ts\n M apps/backend/src/modulos/modulo_integraciones_classroom/validacionesClassroom.ts\n M apps/backend/tests/integracion/classroom.v2.test.ts\n M apps/backend/tests/listaFisicaParcial2.test.ts\n M apps/backend/tests/omr.politicaAutoCalificacion.test.ts\n M apps/backend/tests/servicioClassroomGoogle.test.ts\n M apps/backend/tests/servicioConsultaActividadesClassroom.test.ts\n M apps/backend/tests/validacionesClassroom.test.ts\n M apps/frontend/src/apps/app_docente/CentroClassroom.tsx\n M apps/frontend/src/apps/app_docente/tipos.ts\n M apps/frontend/src/styles/cards.css\n M apps/frontend/src/ui/version/UpdateAvailabilityBanner.tsx\n M docs/specs/SPEC-142_calificacion_automatica_ingestas_omr.spec.md\n M package.json\n M scripts/api/CRUD_CATALOG.md\n M scripts/api/openapi.json\n?? .tmp/\n?? apps/backend/src/modulos/modulo_integraciones_classroom/servicioContenidoClassroom.ts\n?? apps/backend/src/modulos/modulo_integraciones_classroom/servicioMuroClassroom.ts\n?? apps/backend/tests/classroomContenidoYMuro.test.ts\n?? apps/frontend/tests/centroClassroom.test.tsx\n?? docs/specs/SPEC-154_classroom_importacion_completa.spec.md\n?? docs/specs/SPEC-155_frontend_ci_worker_bound.spec.md"
+  }
+}
