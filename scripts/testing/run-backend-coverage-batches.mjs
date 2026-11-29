@@ -191,7 +191,23 @@ function buildChangedCoverageArgs(baseRef) {
   ];
 }
 
+const omrAutoGradePolicyTests = [
+  'tests/omr.politicaAutoCalificacion.test.ts',
+  'tests/calificacion.omr.local.test.ts',
+  'tests/omr.tv4.synthetic.metrics.test.ts',
+  'tests/omr.etapaScoring.fallback.test.ts',
+  'tests/integracion/evaluaciones.modulo.test.ts'
+];
+
 const focusedCoverageProfiles = new Map([
+  ['apps/backend/src/modulos/modulo_escaneo_omr/politicaAutoCalificacionOmr.ts', {
+    tests: omrAutoGradePolicyTests,
+    include: 'src/modulos/modulo_escaneo_omr/politicaAutoCalificacionOmr.ts'
+  }],
+  ['apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts', {
+    tests: omrAutoGradePolicyTests,
+    include: 'src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts'
+  }],
   ['apps/backend/src/modulos/modulo_escaneo_omr/controladorEscaneoOmr.ts', {
     tests: ['tests/omr.prevalidacion.test.ts'],
     include: 'src/modulos/modulo_escaneo_omr/controladorEscaneoOmr.ts'

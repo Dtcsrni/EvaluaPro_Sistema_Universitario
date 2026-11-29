@@ -1,6 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCoveragePlan } from '../testing/run-backend-coverage-batches.mjs';
+import {
+  buildCoveragePlan,
+  buildDifferentialCoveragePlan
+} from '../testing/run-backend-coverage-batches.mjs';
+
+test('la cobertura diferencial de la política de autocalificación OMR selecciona sus pruebas y mide solo archivos cambiados', () => {
+  const sourceFiles = [
+    'apps/backend/src/modulos/modulo_escaneo_omr/politicaAutoCalificacionOmr.ts',
+    'apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts'
+  ];
+  const plan = buildDifferentialCoveragePlan('HEAD^', sourceFiles);
+
+  assert.equal(plan.mode, 'diferencial enfocado');
+  assert.deepEqual(plan.args.slice(0, 6), [
+    'vitest',
+    'run',
+    '--coverage',
+    'tests/omr.politicaAutoCalificacion.test.ts',
+    'tests/calificacion.omr.local.test.ts',
+    'tests/omr.tv4.synthetic.metrics.test.ts'
+  ]);
+  assert.ok(plan.args.includes('tests/omr.etapaScoring.fallback.test.ts'));
+  assert.ok(plan.args.includes('tests/integracion/evaluaciones.modulo.test.ts'));
+  assert.ok(plan.args.includes('--coverage.include=src/modulos/modulo_escaneo_omr/politicaAutoCalificacionOmr.ts'));
+  assert.ok(plan.args.includes('--coverage.include=src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts'));
+  assert.ok(!plan.args.some((arg) => arg.startsWith('--changed=')), 'evita expandir la cobertura a todo el grafo de imports');
+});
 
 test('suites OMR costosas en cobertura corren aisladas con plazo suficiente', () => {
   const batches = buildCoveragePlan().batches;

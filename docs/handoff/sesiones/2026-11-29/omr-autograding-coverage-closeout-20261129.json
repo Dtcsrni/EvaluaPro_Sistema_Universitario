@@ -1,0 +1,198 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "omr-autograding-coverage-closeout-20261129",
+  "status": "final",
+  "generatedAt": "2026-11-29T19:03:29.005Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "unknown",
+    "channel": "desktop"
+  },
+  "request": {
+    "summary": "Corregir la expectativa de ambigüedad OMR y reforzar cobertura para evitar regresiones de autocalificación."
+  },
+  "objective": "Mantener la autocalificación OMR cerrada ante evidencia ambigua extrema y demostrar que la política vigente supera las pruebas focales y globales.",
+  "scope": [
+    "Expectativa de integración de la política OMR",
+    "Perfil de cobertura diferencial OMR",
+    "Cobertura backend, portal y frontend"
+  ],
+  "constraints": [
+    "No debilitar la regla de hard-stop ni eliminar casos de prueba.",
+    "No escribir calificaciones ni habilitar el gate de autocalificación real.",
+    "Preservar el dataset real y los artefactos locales preexistentes."
+  ],
+  "actions": [
+    {
+      "type": "diagnosis",
+      "summary": "La cobertura global detectó una prueba LISC antigua que permitía autocalificar con ratioAmbiguas 0.9, contrario al contrato vigente; corregir la expectativa conserva la regla fail-closed.",
+      "timestamp": "2026-11-29T19:03:29.005Z",
+      "status": "ok"
+    },
+    {
+      "type": "implementation",
+      "summary": "Se agregó la integración LISC al perfil diferencial y una aserción que exige hard-stop para ambigüedad global extrema.",
+      "timestamp": "2026-11-29T19:03:29.005Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Cobertura diferencial 5 archivos/86 pruebas, cobertura global 77 lotes backend sin fallos, portal 32/32, frontend coverage exit 0; omrJobsWorkflow 17/17 en ambos perfiles de cobertura y sin cobertura.",
+      "timestamp": "2026-11-29T19:03:29.005Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Prueba focal sin cobertura de política, integración LISC y calificación local: 67/67; ci:policy:audit pasó.",
+      "timestamp": "2026-11-29T19:03:29.005Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Lint, typecheck, TDD enforcement, auditoría de políticas, pipeline/documentación y perf:check aprobaron; perf verificó cuatro presupuestos.",
+      "timestamp": "2026-11-29T19:03:29.005Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "El dataset de piloto real no contiene capturas ni verdad terreno y referencia fuentes fuera del repositorio; la validación real queda bloqueada por falta de evidencia.",
+      "timestamp": "2026-11-29T19:03:29.005Z",
+      "status": "omitido"
+    }
+  ],
+  "files": {
+    "read": [
+      "AGENTS.md",
+      ".agents/skills/evaluapro-exam-grading/SKILL.md",
+      "omr_samples_tv4_pilot_real/README.md",
+      "omr_samples_tv4_pilot_real/manifest.json",
+      "omr_samples_tv4_pilot_real/source/latest-real-corpus.json"
+    ],
+    "changed": [
+      "apps/backend/tests/integracion/evaluaciones.modulo.test.ts",
+      "scripts/testing/run-backend-coverage-batches.mjs",
+      "scripts/tests/backend-coverage-batches.test.mjs",
+      "docs/specs/SPEC-142_calificacion_automatica_ingestas_omr.spec.md"
+    ],
+    "artifacts": [
+      "docs/handoff/sesiones/2026-11-29/omr-autograding-coverage-closeout-20261129.json",
+      "docs/handoff/sesiones/2026-11-29/omr-autograding-coverage-closeout-20261129.md"
+    ]
+  },
+  "commands": [
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-29T19:03:29.005Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-29T19:03:29.005Z"
+    },
+    {
+      "name": "test_frontend_ci",
+      "command": "npm run test:frontend:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-29T19:03:29.005Z"
+    },
+    {
+      "name": "test_coverage_ci",
+      "command": "npm run test:coverage:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-29T19:03:29.005Z"
+    },
+    {
+      "name": "test_tdd_enforcement_ci",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-29T19:03:29.005Z"
+    },
+    {
+      "name": "test_backend_ci",
+      "command": "npm run test:backend:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-29T19:03:29.005Z"
+    },
+    {
+      "name": "test_portal_ci",
+      "command": "npm run test:portal:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-29T19:03:29.005Z"
+    },
+    {
+      "name": "perf_check",
+      "command": "npm run perf:check",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-29T19:03:29.005Z"
+    },
+    {
+      "name": "pipeline_contract_check",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4309,
+      "resultSummary": "✔ Stable Gate invoca el mismo guard para checkout inicial, checkpoints y guard final (2.0174ms) | ▶ el guard del checkout candidato solo permite EOL sin cambios semánticos | ✔ acepta diferencias CRLF/LF sin contenido distinto (599.0996ms) | ✔ acepta EOL-only en JSON de evidencia fuera de la allowlist histórica (573.1085ms) | ... | npm notice run evaluapro@1.2.30 pipeline:contract:check | npm notice run node scripts/pipeline-contract-check.mjs",
+      "timestamp": "2026-11-29T19:03:29.005Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1735,
+      "resultSummary": "[docs] ok | npm notice run evaluapro@1.2.30 docs:check | npm notice run node scripts/docs.mjs --check",
+      "timestamp": "2026-11-29T19:03:29.005Z"
+    }
+  ],
+  "decisions": [
+    "Mantener hard-stop cuando ratioAmbiguas >= 0.85 aun con confianza y calidad altas.",
+    "Usar el perfil diferencial para iteración rápida y exigir que la cobertura global siga pasando por separado.",
+    "No tratar el replay sintético como evidencia de piloto real ni activar autocalificación general."
+  ],
+  "assumptions": [],
+  "risks": [
+    "La exactitud de extremo a extremo con escaneos reales no puede confirmarse hasta importar capturas fuente y verdad terreno revisada independientemente.",
+    "No se habilitó ni se probó escritura de calificaciones reales en este cierre."
+  ],
+  "nextStep": "Incorporar los PDF fuente del lote TV4 y verdad terreno adjudicada independientemente; entonces ejecutar el validador de piloto con el corte de 149 exámenes independientes y cero discordancias requerido para una decisión productiva.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\integrate-pending-20261129\\EvaluaPro",
+    "branch": "codex/integrate-export-main-20261129",
+    "commit": "f836855d",
+    "workingTreeStatus": "M apps/backend/tests/integracion/evaluaciones.modulo.test.ts\n M docs/specs/SPEC-142_calificacion_automatica_ingestas_omr.spec.md\n M scripts/testing/run-backend-coverage-batches.mjs\n M scripts/tests/backend-coverage-batches.test.mjs\n?? .tmp/\n?? apps/backend/spa.traineddata\n?? docs/handoff/sesiones/2026-11-29/omr-autograding-coverage-closeout-20261129.json\n?? docs/handoff/sesiones/2026-11-29/omr-autograding-coverage-closeout-20261129.md\n?? docs/handoff/sesiones/2026-11-29/omr-differential-coverage-20261129.json\n?? docs/handoff/sesiones/2026-11-29/omr-differential-coverage-20261129.md"
+  }
+}

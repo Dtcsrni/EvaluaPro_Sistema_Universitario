@@ -1,7 +1,7 @@
 ---
 id: SPEC-142
 titulo: Calificación automática al completar una ingesta OMR
-version: 1.3.0
+version: 1.4.0
 fecha: 2026-11-29
 autor: Codex
 modulo: modulo_escaneo_omr
@@ -84,6 +84,12 @@ docente de calificación.
   `autoHardStopAmbiguasMin` produce hard-stop con independencia de la ruta.
   Valores no finitos, fuera de rango o umbrales ambientales inválidos producen
   hard-stop. Sin respuestas detalladas no se permite autocalificar.
+- **AC-009:** La cobertura diferencial de `politicaAutoCalificacionOmr.ts` usa
+  pruebas focalizadas de política, calificación local, replay sintético TV4,
+  fallback de scoring e integración de evaluaciones; restringe la cobertura
+  instrumentada a la política OMR y la huella del evaluador, sin delegar a la
+  expansión global de dependencias de `--changed`. Este perfil no sustituye la
+  suite global.
 
 ## Matriz de Trazabilidad
 
@@ -95,5 +101,6 @@ docente de calificación.
 | REQ-003, AC-003, AC-004 | Estados inválidos o señales no claras quedan en hard-stop | `apps/backend/tests/omr.politicaAutoCalificacion.test.ts` | 46/46 pruebas de política aprobadas; grupo OMR focal 78/78 |
 | REQ-007, AC-007 | Señales débiles dominantes, dos marcas claras y criterios circulares incompletos no recuperan opción; una única marca clara sobrevive al indicador inicial de doble marca | `apps/backend/tests/omr.politicaAutoCalificacion.test.ts`, `apps/backend/tests/omr.tv4.synthetic.metrics.test.ts`, `apps/backend/tests/omr.etapaScoring.fallback.test.ts` | Grupo OMR focal 78/78; replay TV4 actual: 12 páginas/120 reactivos, cero discordancias |
 | REQ-003, AC-004, AC-008 | Solo omisión confirmada cuenta cero; ambigüedad inválida/global y falta de respuestas detalladas no autocalifican | `apps/backend/tests/omr.politicaAutoCalificacion.test.ts` | 46/46 pruebas de política aprobadas, incluidos NaN, límites y configuración inválida |
+| AC-009 | El cambio de política obtiene cobertura focal de cinco grupos OMR y acota las fuentes instrumentadas | `scripts/tests/backend-coverage-batches.test.mjs`, `apps/backend/tests/integracion/evaluaciones.modulo.test.ts` | Perfil diferencial: 86/86 pruebas; la política instrumentada obtuvo 76.8% líneas, 72.84% sentencias, 73.58% funciones y 56.93% ramas. Cobertura global `test:coverage:ci`: exit 0, 77 lotes backend sin fallos, portal 32/32 y frontend coverage completo; `omrJobsWorkflow` pasó en 29:18. La expansión genérica `--changed` de 87 archivos venció a 480 s; el perfil focal sigue siendo complementario al gate global. |
 | REQ-005, AC-005 | OpenAPI declara ambos permisos y la GUI muestra guardado/revisión | `apps/frontend/tests/plantillasOmrWorkflow.test.tsx` | Contrato API aprobado; GUI OMR cubierta por la suite frontend completa 963/963 |
-| AC-006 | Runner valida las 12 páginas TV4; el evaluador sintético valida 120 reactivos sin discordancias | `scripts/tests/omr-canonical-gate-runner.test.mjs`, `apps/backend/tests/omr.tv4.synthetic.metrics.test.ts` | CI obligatorio; el piloto real vacío permanece `not_applicable` |
+| AC-006 | Runner valida las 12 páginas TV4; el evaluador sintético valida 120 reactivos sin discordancias | `scripts/tests/omr-canonical-gate-runner.test.mjs`, `apps/backend/tests/omr.tv4.synthetic.metrics.test.ts` | Replay sintético TV4: 12 páginas/120 reactivos sin discordancias. El piloto real no tiene capturas ni verdad terreno importadas; las fuentes se indican fuera del repositorio, por lo que no se afirma validación real y el gate permanece cerrado. |
