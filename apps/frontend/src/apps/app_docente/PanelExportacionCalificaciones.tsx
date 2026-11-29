@@ -10,6 +10,15 @@ import { etiquetaMateriaParaSelector, mensajeDeError } from './utilidades';
 
 type FormatoReporte = 'csv' | 'xlsx' | 'html';
 type CredencialAlumnoReporte = { matricula: string; nombre: string; clave: string };
+type PreviewPlantilla = {
+  alumnosEnPlantilla: number;
+  alumnosEnPeriodo: number;
+  alumnosCoincidentes: number;
+  alumnosSinDatos: number;
+  calificacionesActualizables: number;
+  celdasProtegidasPorFormula: number;
+  camposSinDatoEnEvaluaPro: number;
+};
 
 const RETRASO_LIBERACION_URL_DESCARGA_MS = 1000;
 
@@ -56,6 +65,11 @@ export function PanelExportacionCalificaciones({
   const [mensajeReporte, setMensajeReporte] = useState('');
   const [mensajeReporteEsError, setMensajeReporteEsError] = useState(false);
   const [fechaGeneracionReporte, setFechaGeneracionReporte] = useState<string | null>(null);
+  const [archivoPlantilla, setArchivoPlantilla] = useState<File | null>(null);
+  const [previewPlantilla, setPreviewPlantilla] = useState<PreviewPlantilla | null>(null);
+  const [accionPlantilla, setAccionPlantilla] = useState<'preview' | 'descarga' | null>(null);
+  const [mensajePlantilla, setMensajePlantilla] = useState('');
+  const [errorPlantilla, setErrorPlantilla] = useState(false);
 
   useEffect(() => {
     const mensaje = mensajeCopiaClaveRef.current;
@@ -201,6 +215,80 @@ export function PanelExportacionCalificaciones({
       }
     }
   }, [modoReporteHtml, periodoId, secretoCicloHtml]);
+
+  const previsualizarPlantilla = useCallback(async () => {
+    if (!periodoId || !archivoPlantilla) return;
+    const token = obtenerTokenDocente();
+    if (!token) {
+      setMensajePlantilla('Sesión no válida. Vuelve a iniciar sesión.');
+      setErrorPlantilla(true);
+      return;
+    }
+    setAccionPlantilla('preview');
+    setMensajePlantilla('');
+    setErrorPlantilla(false);
+    setPreviewPlantilla(null);
+    try {
+      const formulario = new FormData();
+      formulario.append('archivo', archivoPlantilla);
+      const respuesta = await fetch(`${clienteApi.baseApi}/analiticas/calificaciones-xlsx/plantilla/preview?periodoId=${encodeURIComponent(periodoId)}`, {
+        method: 'POST', credentials: 'include', headers: { Authorization: `Bearer ${token}` }, body: formulario
+      });
+      if (!respuesta.ok) {
+        const body = await respuesta.json().catch(() => ({})) as { error?: { mensaje?: string } };
+        throw new Error(body.error?.mensaje || `No se pudo revisar la plantilla (HTTP ${respuesta.status}).`);
+      }
+      const resultado = await respuesta.json() as PreviewPlantilla;
+      setPreviewPlantilla(resultado);
+      setMensajePlantilla('La matrícula de la lista coincide con el periodo. Revisa los campos que se completarán antes de descargar.');
+    } catch (error) {
+      setMensajePlantilla(mensajeDeError(error, 'No se pudo revisar la plantilla'));
+      setErrorPlantilla(true);
+    } finally {
+      setAccionPlantilla(null);
+    }
+  }, [archivoPlantilla, periodoId]);
+
+  const descargarPlantillaCompletada = useCallback(async () => {
+    if (!periodoId || !archivoPlantilla || !previewPlantilla?.calificacionesActualizables) return;
+    const token = obtenerTokenDocente();
+    if (!token) {
+      setMensajePlantilla('Sesión no válida. Vuelve a iniciar sesión.');
+      setErrorPlantilla(true);
+      return;
+    }
+    setAccionPlantilla('descarga');
+    setMensajePlantilla('');
+    setErrorPlantilla(false);
+    try {
+      const formulario = new FormData();
+      formulario.append('archivo', archivoPlantilla);
+      const respuesta = await fetch(`${clienteApi.baseApi}/analiticas/calificaciones-xlsx/plantilla/descargar?periodoId=${encodeURIComponent(periodoId)}`, {
+        method: 'POST', credentials: 'include', headers: { Authorization: `Bearer ${token}` }, body: formulario
+      });
+      if (!respuesta.ok) {
+        const body = await respuesta.json().catch(() => ({})) as { error?: { mensaje?: string } };
+        throw new Error(body.error?.mensaje || `No se pudo completar la lista (HTTP ${respuesta.status}).`);
+      }
+      const archivo = await respuesta.blob();
+      const url = URL.createObjectURL(archivo);
+      const enlace = document.createElement('a');
+      enlace.href = url;
+      enlace.download = 'lista-calificaciones-actualizada.xlsx';
+      document.body.appendChild(enlace);
+      enlace.click();
+      enlace.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), RETRASO_LIBERACION_URL_DESCARGA_MS);
+      setMensajePlantilla('Lista completada y descargada. La plantilla original quedó intacta.');
+      registrarAccionDocente('exportar_calificaciones_a_plantilla_xlsx', true);
+    } catch (error) {
+      setMensajePlantilla(mensajeDeError(error, 'No se pudo completar la lista'));
+      setErrorPlantilla(true);
+      registrarAccionDocente('exportar_calificaciones_a_plantilla_xlsx', false);
+    } finally {
+      setAccionPlantilla(null);
+    }
+  }, [archivoPlantilla, periodoId, previewPlantilla]);
 
   const cambiarPeriodo = (nuevoPeriodoId: string) => {
     onPeriodoChange(nuevoPeriodoId);
@@ -416,6 +504,41 @@ export function PanelExportacionCalificaciones({
               </Boton>
             </div>
           </form>
+          <section className="calif-template-export" aria-labelledby="calificaciones-plantilla-heading">
+            <h4 id="calificaciones-plantilla-heading">Completar una lista existente</h4>
+            <p className="nota">Antes, revisa cada examen pregunta por pregunta y valida sus respuestas frente a la clave y variante. Guarda en EvaluaPro solo la calificación ya validada; esta exportación utiliza únicamente calificaciones persistidas en EvaluaPro. Si una respuesta o clave queda en duda, resuélvela antes de guardar y exportar.</p>
+            <p className="nota">Selecciona una lista con el formato académico de EvaluaPro. Se relaciona por matrícula exacta y solo se actualizan celdas de entrada; las fórmulas y la plantilla original se conservan.</p>
+            <label className="campo" htmlFor="calificaciones-plantilla-xlsx">Plantilla XLSX del curso</label>
+            <input
+              id="calificaciones-plantilla-xlsx"
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              disabled={!periodoId || accionPlantilla !== null || !puedeCalificar}
+              onChange={(event) => {
+                setArchivoPlantilla(event.currentTarget.files?.[0] ?? null);
+                setPreviewPlantilla(null);
+                setMensajePlantilla('');
+                setErrorPlantilla(false);
+              }}
+            />
+            <div className="calif-deck-card__btn-group">
+              <Boton type="button" variante="secundario" cargando={accionPlantilla === 'preview'} disabled={!periodoId || !archivoPlantilla || accionPlantilla !== null || !puedeCalificar} onClick={() => void previsualizarPlantilla()}>
+                Revisar lista
+              </Boton>
+              <Boton type="button" variante="primario" cargando={accionPlantilla === 'descarga'} disabled={!previewPlantilla?.calificacionesActualizables || accionPlantilla !== null || !puedeCalificar} onClick={() => void descargarPlantillaCompletada()}>
+                Descargar copia completada
+              </Boton>
+            </div>
+            {previewPlantilla && (
+              <dl aria-label="Vista previa de exportación de lista">
+                <div><dt>Alumnos coincidentes por matrícula</dt><dd>{previewPlantilla.alumnosCoincidentes} de {previewPlantilla.alumnosEnPeriodo}</dd></div>
+                <div><dt>Calificaciones disponibles para completar</dt><dd>{previewPlantilla.calificacionesActualizables}</dd></div>
+                <div><dt>Campos sin dato actual en EvaluaPro</dt><dd>{previewPlantilla.camposSinDatoEnEvaluaPro}</dd></div>
+                {previewPlantilla.celdasProtegidasPorFormula > 0 && <div><dt>Celdas calculadas protegidas</dt><dd>{previewPlantilla.celdasProtegidasPorFormula}</dd></div>}
+              </dl>
+            )}
+            {mensajePlantilla && <InlineMensaje tipo={errorPlantilla ? 'error' : 'info'}>{mensajePlantilla}</InlineMensaje>}
+          </section>
           <p className="nota">El HTML es autónomo: no se actualiza solo. Vuelve a generarlo aquí y reemplaza el archivo de OneDrive para publicar cambios. Compártelo desde OneDrive con permiso de lectura.</p>
           {mensajeReporte && (
             <InlineMensaje tipo={mensajeReporteEsError ? 'error' : 'info'}>

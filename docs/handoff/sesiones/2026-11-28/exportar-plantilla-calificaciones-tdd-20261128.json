@@ -1,0 +1,264 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "exportar-plantilla-calificaciones-tdd-20261128",
+  "status": "final",
+  "generatedAt": "2026-11-28T07:35:27.483Z",
+  "validationProfile": "full",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "assistant",
+    "channel": "desktop"
+  },
+  "request": {
+    "summary": "Agregar pruebas y verificar con TDD la exportación manual de calificaciones a listas XLSX de cursos."
+  },
+  "objective": "Implementar en EvaluaPro la selección de una plantilla académica compatible, vista previa y descarga de una copia con calificaciones canónicas preservando fórmulas y estructura.",
+  "scope": [
+    "UI manual en Calificaciones > Reportes y exportación",
+    "API de vista previa y descarga con permiso analiticas:leer",
+    "Asociación exacta por matrícula y escritura solo en celdas directas de calificación",
+    "Pruebas y documentación SDD/OpenAPI"
+  ],
+  "constraints": [
+    "No sobrescribir la plantilla fuente ni guardar notas en BD durante la exportación",
+    "No cambiar fórmulas, estilos, hojas ni campos no reconocidos",
+    "Dejar intactos datos que no existan en EvaluaPro y reportarlos en preview",
+    "No inferir identidades de alumnos por nombre u orden"
+  ],
+  "actions": [
+    {
+      "type": "implementation",
+      "summary": "Se agregó exportador XLSX sobre ZIP/XML existente, rutas protegidas y flujo manual de preview/descarga en Calificaciones.",
+      "timestamp": "2026-11-28T07:24:00.000Z",
+      "status": "ok"
+    },
+    {
+      "type": "tests",
+      "summary": "5 pruebas de servicio y 8 pruebas focales GUI aprobadas; suite frontend CI 110/110 archivos y 956/956 tests aprobada.",
+      "timestamp": "2026-11-28T07:24:00.000Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Lint, typecheck, WCAG, portal CI, contrato API, pipeline y auditoría de políticas aprobados; cobertura, backend CI y rendimiento limitados por EACCES local, huella OMR preexistente y JWT_SECRETO ausente.",
+      "timestamp": "2026-11-28T07:24:00.000Z",
+      "status": "ok"
+    },
+    {
+      "type": "implementation",
+      "summary": "Se explicitó el orden validar examen/reactivos y variante, guardar nota validada en EvaluaPro, leerla de vuelta y exportar solo valores persistidos; se actualizaron la UI, SPEC-153 y skills.",
+      "timestamp": "2026-11-28T07:35:27.482Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "AGENTS.md",
+      "docs/specs/SPEC-153_exportar_calificaciones_a_plantilla_existente.spec.md",
+      "docs/specs/SPEC-070_api_first_automatizacion_docente.spec.md",
+      "apps/backend/src/modulos/modulo_analiticas/servicioListaAcademica.ts",
+      "apps/backend/src/modulos/modulo_analiticas/servicioExportacionXlsxCalificaciones.ts",
+      "apps/frontend/src/apps/app_docente/SeccionCalificaciones.tsx",
+      "scripts/api/openapi.json"
+    ],
+    "changed": [
+      "apps/backend/package.json",
+      "apps/backend/package-lock.json",
+      "apps/backend/src/modulos/modulo_analiticas/controladorAnaliticas.ts",
+      "apps/backend/src/modulos/modulo_analiticas/rutasAnaliticas.ts",
+      "apps/backend/src/modulos/modulo_analiticas/validacionesAnaliticas.ts",
+      "apps/backend/src/modulos/modulo_analiticas/servicioPlantillaCalificaciones.ts",
+      "apps/backend/tests/analiticas.xlsx.plantilla.test.ts",
+      "apps/frontend/src/apps/app_docente/PanelExportacionCalificaciones.tsx",
+      "apps/frontend/tests/seccionCalificaciones.manualSelector.test.tsx",
+      "docs/specs/SPEC-070_api_first_automatizacion_docente.spec.md",
+      "docs/specs/SPEC-153_exportar_calificaciones_a_plantilla_existente.spec.md",
+      ".agents/skills/evaluapro-exam-grading/SKILL.md",
+      "~/.codex/skills/evaluapro-lista-academica/SKILL.md",
+      "scripts/api/CRUD_CATALOG.md",
+      "scripts/api/openapi.json"
+    ],
+    "artifacts": []
+  },
+  "commands": [
+    {
+      "name": "test_backend_template",
+      "command": "node vitest run tests/analiticas.xlsx.plantilla.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "5/5 aprobadas.",
+      "timestamp": "2026-11-28T07:23:29.106Z"
+    },
+    {
+      "name": "test_frontend_template",
+      "command": "node vitest run tests/seccionCalificaciones.manualSelector.test.tsx",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "8/8 aprobadas.",
+      "timestamp": "2026-11-28T07:23:29.106Z"
+    },
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Workspaces aprobados tras corregir parámetro sin uso.",
+      "timestamp": "2026-11-28T07:23:29.106Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Backend, frontend y portal aprobados.",
+      "timestamp": "2026-11-28T07:23:29.106Z"
+    },
+    {
+      "name": "test_frontend_ci",
+      "command": "npm run test:frontend:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "110 archivos, 956 pruebas aprobadas.",
+      "timestamp": "2026-11-28T07:23:29.106Z"
+    },
+    {
+      "name": "test_coverage_ci",
+      "command": "npm run test:coverage:ci",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "Detenido tras fallas de pruebas de contrato: connect EACCES 127.0.0.1 en puertos locales.",
+      "timestamp": "2026-11-28T07:23:29.106Z"
+    },
+    {
+      "name": "test_tdd_enforcement_ci",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Deuda de exclusiones de cobertura validada.",
+      "timestamp": "2026-11-28T07:23:29.106Z"
+    },
+    {
+      "name": "test_backend_ci",
+      "command": "npm run test:backend:ci",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "Bloqueado antes de correr suites por fingerprint OMR desactualizado en cambios preexistentes.",
+      "timestamp": "2026-11-28T07:23:29.106Z"
+    },
+    {
+      "name": "test_portal_ci",
+      "command": "npm run test:portal:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "11 archivos, 32 pruebas aprobadas.",
+      "timestamp": "2026-11-28T07:23:29.106Z"
+    },
+    {
+      "name": "perf_check",
+      "command": "npm run perf:check",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "No inicia: configuración de producción requiere JWT_SECRETO.",
+      "timestamp": "2026-11-28T07:23:29.106Z"
+    },
+    {
+      "name": "pipeline_contract_check",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "76/76 pruebas aprobadas.",
+      "timestamp": "2026-11-28T07:23:29.106Z"
+    },
+    {
+      "name": "api_contract_check",
+      "command": "npm run api:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "276 rutas, 314 declaraciones; modelos lifecycle 82/82.",
+      "timestamp": "2026-11-28T07:23:29.106Z"
+    },
+    {
+      "name": "ci_policy_audit",
+      "command": "npm run ci:policy:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Auditoría consolidada aprobada tras sincronizar lockfile.",
+      "timestamp": "2026-11-28T07:23:29.106Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "SPEC-153 vinculada a tres archivos de prueba; todas las specs válidas.",
+      "timestamp": "2026-11-28T07:23:29.106Z"
+    },
+    {
+      "name": "frontend_export_sequence_test",
+      "command": "vitest run tests/seccionCalificaciones.manualSelector.test.tsx",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "8/8 pruebas aprobadas; cubren el mensaje de orden y el flujo de vista previa/descarga.",
+      "timestamp": "2026-11-28T07:35:27.482Z"
+    },
+    {
+      "name": "frontend_lint",
+      "command": "npm -C apps/frontend run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Lint frontend aprobado.",
+      "timestamp": "2026-11-28T07:35:27.482Z"
+    },
+    {
+      "name": "sdd_audit_after_sequence_update",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "SPEC-153 implementada y matriz de trazabilidad válida.",
+      "timestamp": "2026-11-28T07:35:27.482Z"
+    }
+  ],
+  "decisions": [
+    "Se requiere una dependencia directa JSZip para modificar XML con prefijos y extensiones que ExcelJS no pudo leer del libro real.",
+    "No se habilita exportación parcial si las matrículas son duplicadas o no coinciden exactamente.",
+    "Una celda con fórmula jamás recibe una calificación directa."
+  ],
+  "assumptions": [
+    "Las listas objetivo mantienen la estructura común de la lista de Ingeniería en Software; no se ofrece un mapeo genérico para libros distintos."
+  ],
+  "risks": [
+    "La proyección canónica actual no contiene calificaciones de tareas/práctica del primer parcial: quedan intactas y aparecen como faltantes en preview.",
+    "La plantilla real se verificó estructuralmente en memoria, pero no se realizó inspección visual de la copia dentro de Excel.",
+    "Los gates integrales de cobertura/backend/performance no completaron por limitaciones de entorno ajenas al cambio."
+  ],
+  "nextStep": "Revisar una copia exportada en Excel y validar las celdas con el docente antes de distribuir la versión empaquetada de EvaluaPro.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\update-flow-fix\\EvaluaPro",
+    "branch": "codex/update-flow-integration-20261125",
+    "commit": "3f5fe901",
+    "workingTreeStatus": "M .agents/skills/evaluapro-exam-grading/SKILL.md\n M .agents/skills/evaluapro-exam-workflow/SKILL.md\n M .agents/skills/evaluapro-reactivo-review/SKILL.md\n M apps/backend/package-lock.json\n M apps/backend/package.json\n M apps/backend/prisma/schema.prisma\n M apps/backend/src/infraestructura/baseDatos/sqlite.ts\n M apps/backend/src/modulos/modulo_analiticas/controladorAnaliticas.ts\n M apps/backend/src/modulos/modulo_analiticas/rutasAnaliticas.ts\n M apps/backend/src/modulos/modulo_analiticas/validacionesAnaliticas.ts\n M apps/backend/src/modulos/modulo_banco_preguntas/controladorReactivos.ts\n M apps/backend/src/modulos/modulo_banco_preguntas/rutasBancoPreguntas.ts\n M apps/backend/src/modulos/modulo_banco_preguntas/servicioReactivos.ts\n M apps/backend/src/modulos/modulo_banco_preguntas/validacionesBancoPreguntas.ts\n M apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts\n M apps/backend/src/modulos/modulo_generacion_pdf/shared/controladorGeneracionPdfShared.ts\n M apps/backend/src/modulos/modulo_integraciones_classroom/servicioClassroomGoogle.ts\n M apps/backend/tests/calificacion.omr.payload.test.ts\n M apps/backend/tests/integracion/_flujoDocenteHelper.ts\n M apps/backend/tests/integracion/_reactivosHelper.ts\n M apps/backend/tests/integracion/archivarExamenGenerado.test.ts\n M apps/backend/tests/integracion/calificacionOmrPrioridad.test.ts\n M apps/backend/tests/integracion/examenesRetention.test.ts\n M apps/backend/tests/integracion/flujoExamen.test.ts\n M apps/backend/tests/integracion/omrJobsWorkflow.test.ts\n M apps/backend/tests/integracion/plantillasCrudYPreview.test.ts\n M apps/backend/tests/integracion/qrEscaneoOmr.test.ts\n M apps/backend/tests/integracion/reactivosIngesta.test.ts\n M apps/backend/tests/integracion/recoveryBundleGeneracion.test.ts\n M apps/backend/tests/reactivosContrato.test.ts\n M apps/backend/tests/reactivosPublicacionConcurrencia.test.ts\n M apps/backend/tests/servicioClassroomGoogle.test.ts\n M apps/backend/tests/utils/sqliteTestDatabase.ts\n M apps/frontend/src/apps/app_docente/PanelExportacionCalificaciones.tsx\n M apps/frontend/src/apps/app_docente/SeccionBanco.tsx\n M apps/frontend/src/apps/app_docente/SeccionClassroomSync.tsx\n M apps/frontend/tests/banco.refactor.test.tsx\n M apps/frontend/tests/seccionCalificaciones.manualSelector.test.tsx\n M apps/frontend/tests/seccionClassroom.test.tsx\n M docs/specs/SPEC-070_api_first_automatizacion_docente.spec.md\n M docs/specs/SPEC-100_resiliencia_integracion_classroom.spec.md\n M docs/specs/SPEC-139_installer_native_payload_upgrade_isolation.spec.md\n M package-lock.json\n M reports/qa/latest/global-grade.json\n M scripts/api/CRUD_CATALOG.md\n M scripts/api/README.md\n M scripts/api/RESOURCE_LIFECYCLE.md\n M scripts/api/evaluapro-client.mjs\n M scripts/api/openapi.json\n M scripts/tests/evaluapro-client.test.mjs\n M tests/gui-responsive/banco-reactivos.spec.ts\n?? apps/backend/spa.traineddata\n?? apps/backend/src/modulos/modulo_analiticas/servicioPlantillaCalificaciones.ts\n?? apps/backend/tests/analiticas.xlsx.plantilla.test.ts\n?? apps/backend/tests/utils/verificarReactivoPrueba.ts\n?? docs/handoff/sesiones/2026-11-26/\n?? docs/specs/SPEC-152_verificacion-semantica-claves-reactivos.spec.md\n?? docs/specs/SPEC-153_exportar_calificaciones_a_plantilla_existente.spec.md\n?? scripts/migrate-reactivo-verificaciones-sqlite.mjs\n?? scripts/tests/migrate-reactivo-verificaciones-sqlite.test.mjs"
+  }
+}
