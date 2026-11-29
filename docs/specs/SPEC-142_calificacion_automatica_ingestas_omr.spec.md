@@ -1,7 +1,7 @@
 ---
 id: SPEC-142
 titulo: Calificación automática al completar una ingesta OMR
-version: 1.2.0
+version: 1.3.0
 fecha: 2026-11-29
 autor: Codex
 modulo: modulo_escaneo_omr
@@ -27,12 +27,12 @@ docente de calificación.
   EvaluaPro, incluyendo la validación de clave, variante, reglas, auditoría y
   persistencia de respuestas. La operación de carga requiere los permisos
   `omr:analizar` y `calificaciones:calificar`.
-- **REQ-003:** Omisiones, marcas ambiguas, múltiples o tachadas se representan
-  con `opcion: null` y cuentan como incorrectas si se aprueban los controles
-  globales. Respuestas ambiguas con opción, respuestas sin estado verificable,
-  identidad conflictiva, baja calidad/confianza, cobertura incompleta, QR
-  ilegible tras rescates, duplicados o páginas faltantes bloquean la
-  escritura y quedan visibles para revisión.
+- **REQ-003:** Solo una omisión `sin_marca` con evidencia completa de ausencia
+  puede contarse como incorrecta sin revisión humana. Las respuestas ambiguas,
+  dobles o tachadas requieren revisión humana, aunque tengan `opcion: null` y
+  las métricas globales sean altas. Una proporción de respuestas ambiguas fuera
+  del umbral automático bloquea la escritura; valores no finitos o fuera de
+  rango se tratan como evidencia inválida.
 - **REQ-004:** Un examen que ya tenga calificación no se sobrescribe. Las
   escrituras automáticas usan una clave UUID estable por examen, con hash del
   payload, para recuperar resultados tras reintento y rechazar payloads distintos.
@@ -61,11 +61,12 @@ docente de calificación.
   la misma calificación; una clave reutilizada con respuestas distintas produce
   conflicto y no crea otra nota.
 - **AC-003:** Un lote incompleto, duplicado, con QR no exacto, sin alumno, fuera
-  de umbrales, con respuesta ambigua que conserva una opción o con estado/opción
-  inconsistente no escribe calificación y reporta el motivo. Los estados nulos
-  reconocidos de AC-004 sí son respuestas clasificables como incorrectas.
-- **AC-004:** Las respuestas `sin_marca`, `ambigua`, `doble_marca` y `tachada`
-  con opción nula cuentan cero cuando las verificaciones globales sí pasan.
+  de umbrales, con respuesta ambigua, doble, tachada, con opción en estado
+  inválido o con estado/opción inconsistente no escribe calificación y reporta
+  el motivo.
+- **AC-004:** Solo `sin_marca` con opción nula, cinco señales `no_marcada` y
+  evidencia individual de ausencia bajo los umbrales vigentes puede contar cero.
+  `ambigua`, `doble_marca` y `tachada` siempre exigen revisión humana.
 - **AC-005:** La autorización de ruta exige ambos permisos; los contratos API,
   pruebas y GUI describen la persistencia automática y los casos pendientes.
 - **AC-006:** CI evalúa las doce páginas y los 120 reactivos del corpus
@@ -78,6 +79,11 @@ docente de calificación.
   dominante bajo el umbral de marca clara queda en revisión, una respuesta
   parcial se recupera solo con una única marca clara y los indicadores de doble
   marca o evidencia circular insuficiente bloquean la recuperación.
+- **AC-008:** `ratioAmbiguas` participa en cada ruta: `autoAmbiguasMax` limita
+  la ruta base y `autoRescueAmbigMax` limita el rescate de alta precisión;
+  `autoHardStopAmbiguasMin` produce hard-stop con independencia de la ruta.
+  Valores no finitos, fuera de rango o umbrales ambientales inválidos producen
+  hard-stop. Sin respuestas detalladas no se permite autocalificar.
 
 ## Matriz de Trazabilidad
 
@@ -86,7 +92,8 @@ docente de calificación.
 | REQ-001, REQ-003 | Página incompleta no crea calificación; QR fuera de lote permanece en revisión | `apps/backend/tests/integracion/omrJobsWorkflow.test.ts` | Aprobado en integración sintética focalizada |
 | REQ-002, AC-001 | `calificarGrupoIngestaOmr` invoca el calificador canónico, persiste una nota y devuelve el ID | `apps/backend/tests/integracion/omrJobsWorkflow.test.ts` | Aprobado; 1/1 |
 | REQ-004, AC-002 | Repetir paquete devuelve el mismo ID; clave/payload distintos producen conflicto | `apps/backend/tests/integracion/omrJobsWorkflow.test.ts` | Aprobado en integración |
-| REQ-003, AC-003, AC-004 | Estados inválidos o señales no claras quedan en hard-stop | `apps/backend/tests/omr.politicaAutoCalificacion.test.ts` | 59/59 pruebas OMR focales aprobadas |
-| REQ-007, AC-007 | Señales débiles dominantes, dos marcas claras y criterios circulares incompletos no recuperan opción; una única marca clara sobrevive al indicador inicial de doble marca | `apps/backend/tests/omr.politicaAutoCalificacion.test.ts`, `apps/backend/tests/omr.tv4.synthetic.metrics.test.ts`, `apps/backend/tests/omr.etapaScoring.fallback.test.ts` | 59/59 pruebas focales y replay TV4 15/15 aprobados; corpus vigente 12 páginas/120 reactivos |
+| REQ-003, AC-003, AC-004 | Estados inválidos o señales no claras quedan en hard-stop | `apps/backend/tests/omr.politicaAutoCalificacion.test.ts` | 46/46 pruebas de política aprobadas; grupo OMR focal 78/78 |
+| REQ-007, AC-007 | Señales débiles dominantes, dos marcas claras y criterios circulares incompletos no recuperan opción; una única marca clara sobrevive al indicador inicial de doble marca | `apps/backend/tests/omr.politicaAutoCalificacion.test.ts`, `apps/backend/tests/omr.tv4.synthetic.metrics.test.ts`, `apps/backend/tests/omr.etapaScoring.fallback.test.ts` | Grupo OMR focal 78/78; replay TV4 actual: 12 páginas/120 reactivos, cero discordancias |
+| REQ-003, AC-004, AC-008 | Solo omisión confirmada cuenta cero; ambigüedad inválida/global y falta de respuestas detalladas no autocalifican | `apps/backend/tests/omr.politicaAutoCalificacion.test.ts` | 46/46 pruebas de política aprobadas, incluidos NaN, límites y configuración inválida |
 | REQ-005, AC-005 | OpenAPI declara ambos permisos y la GUI muestra guardado/revisión | `apps/frontend/tests/plantillasOmrWorkflow.test.tsx` | Contrato API aprobado; GUI OMR cubierta por la suite frontend completa 963/963 |
 | AC-006 | Runner valida las 12 páginas TV4; el evaluador sintético valida 120 reactivos sin discordancias | `scripts/tests/omr-canonical-gate-runner.test.mjs`, `apps/backend/tests/omr.tv4.synthetic.metrics.test.ts` | CI obligatorio; el piloto real vacío permanece `not_applicable` |

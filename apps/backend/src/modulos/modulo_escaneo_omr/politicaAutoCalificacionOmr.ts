@@ -597,9 +597,28 @@ export function evaluarAutoCalificableOmr(args: EntradaAutoCalificacionOmr) {
     confianzaPromedioPagina,
     coberturaDeteccion
   } = args;
-  const rescateAltaPrecision = evaluarRescateAltaPrecisionOmr({ calidadPagina, confianzaPromedioPagina });
+  const respuestas = args.respuestasDetectadas;
+  const ratioAmbiguasValido = Number.isFinite(args.ratioAmbiguas) && args.ratioAmbiguas >= 0 && args.ratioAmbiguas <= 1;
+  const umbralesAmbiguedad = [
+    UMBRALES_OMR_AUTO.autoAmbiguasMax,
+    UMBRALES_OMR_AUTO.autoRescueAmbigMax,
+    UMBRALES_OMR_AUTO.autoHardStopAmbiguasMin
+  ];
+  const umbralesAmbiguedadValidos = umbralesAmbiguedad.every((valor) => Number.isFinite(valor) && valor >= 0 && valor <= 1);
+  const ratioAmbiguas = ratioAmbiguasValido ? args.ratioAmbiguas : 1;
+  const rescateAltaPrecision = ratioAmbiguasValido && umbralesAmbiguedadValidos &&
+    ratioAmbiguas <= UMBRALES_OMR_AUTO.autoRescueAmbigMax &&
+    evaluarRescateAltaPrecisionOmr({ calidadPagina, confianzaPromedioPagina });
   const motivos = new Set<string>();
-  for (const respuesta of args.respuestasDetectadas ?? []) {
+  if (estadoAnalisis !== 'ok') motivos.add('estado_analisis_no_ok');
+  if (!ratioAmbiguasValido) motivos.add('ratio_ambiguas_invalido');
+  if (!umbralesAmbiguedadValidos) motivos.add('umbrales_ambiguedad_invalidos');
+  else if (ratioAmbiguasValido && ratioAmbiguas >= UMBRALES_OMR_AUTO.autoHardStopAmbiguasMin) motivos.add('ratio_ambiguas_hard_stop');
+  else if (ratioAmbiguas > UMBRALES_OMR_AUTO.autoAmbiguasMax && ratioAmbiguas > UMBRALES_OMR_AUTO.autoRescueAmbigMax) {
+    motivos.add('ratio_ambiguas_supera_umbral');
+  }
+  if (!respuestas?.length) motivos.add('respuestas_detalladas_ausentes');
+  for (const respuesta of respuestas ?? []) {
     if (!respuesta.estadoRespuesta) motivos.add('respuesta_estado_ausente');
     else if (!['respondida', 'sin_marca', 'ambigua', 'doble_marca', 'tachada'].includes(respuesta.estadoRespuesta)) {
       motivos.add('respuesta_estado_no_calificable');
@@ -647,7 +666,8 @@ export function evaluarAutoCalificableOmr(args: EntradaAutoCalificacionOmr) {
   const cumpleBase =
     clamp01(calidadPagina) >= UMBRALES_OMR_AUTO.qualityReviewMin &&
     clamp01(confianzaPromedioPagina) >= UMBRALES_OMR_AUTO.autoConfMin &&
-    clamp01(coberturaDeteccion) >= UMBRALES_OMR_AUTO.autoDeteccionMin;
+    clamp01(coberturaDeteccion) >= UMBRALES_OMR_AUTO.autoDeteccionMin &&
+    ratioAmbiguasValido && umbralesAmbiguedadValidos && ratioAmbiguas <= UMBRALES_OMR_AUTO.autoAmbiguasMax;
   const autoCalificableOmr = !hardStop && estadoAnalisis === 'ok' && (cumpleBase || rescateAltaPrecision);
 
   if (!autoCalificableOmr && !hardStop) {
