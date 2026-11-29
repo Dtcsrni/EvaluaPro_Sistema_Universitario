@@ -126,6 +126,7 @@ const integrationFilesNZ = [
 ];
 const regenerarExamenCoverageTest = 'tests/integracion/regenerarExamenGenerado.test.ts';
 const recoveryBundleCoverageTest = 'tests/integracion/recoveryBundleGeneracion.test.ts';
+const plantillasPreviewCoverageTest = 'tests/integracion/plantillasCrudYPreview.test.ts';
 
 // En cobertura, esta suite OMR tardó 1,433.58 s aislada; concurrente agotó
 // los 480 s. Se ejecuta tras drenar workers y conserva el límite global para
@@ -513,6 +514,11 @@ function buildExclusiveCoverageBatches() {
       name: 'backend-integracion-regenerar-examen',
       exclusive: true,
       args: [...batchArgs('backend-integracion-regenerar-examen', [regenerarExamenCoverageTest]), '--maxWorkers=1']
+    },
+    {
+      name: 'backend-integracion-plantillas-preview',
+      exclusive: true,
+      args: [...batchArgs('backend-integracion-plantillas-preview', [plantillasPreviewCoverageTest]), '--maxWorkers=1']
     }
   ];
 }
@@ -527,7 +533,7 @@ function buildCoveragePlan() {
       },
       ...chunkFiles('backend-integracion-a-m', integrationFilesAM),
       ...chunkFiles('backend-integracion-n-z', integrationFilesNZ.filter((file) => (
-        !integrationFilesNZExclusive.includes(file) && file !== regenerarExamenCoverageTest
+        !integrationFilesNZExclusive.includes(file) && file !== regenerarExamenCoverageTest && file !== plantillasPreviewCoverageTest
       ))),
       ...buildExclusiveCoverageBatches(),
       {
