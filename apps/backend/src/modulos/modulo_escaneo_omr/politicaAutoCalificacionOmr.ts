@@ -68,10 +68,10 @@ const MIN_DESPLAZAMIENTO_CONTORNO = 0.35;
 const MAX_COMPACTNESS_CONTORNO = 0.25;
 const MAX_CONFIANZA_CONTORNO = 0.8;
 const MAX_CONTRASTE_CONTORNO = 0.16;
-const MAX_SCORE_SIN_MARCA_SEGURA = 0.02;
+const MAX_SCORE_SIN_MARCA_SEGURA = 0.1;
 const MAX_FILL_SIN_MARCA_SEGURA = 0.2;
-const MAX_NUCLEUS_SIN_MARCA_SEGURA = 0.1;
-const MAX_CONFIANZA_SIN_MARCA_SEGURA = 0.1;
+const MAX_NUCLEUS_SIN_MARCA_SEGURA = 0.15;
+const MAX_CONFIANZA_SIN_MARCA_SEGURA = 0.2;
 const MIN_SCORE_PARCIAL_CIRCULAR_FUERTE = 0.6;
 
 type SenalMarcaLocalOmr = {
@@ -571,6 +571,17 @@ function tieneSegundaMarcaConEvidencia(respuesta: NonNullable<EntradaAutoCalific
   );
 }
 
+function tieneUnaMarcaClaraParaOpcionSeleccionada(
+  respuesta: NonNullable<EntradaAutoCalificacionOmr['respuestasDetectadas']>[number]
+) {
+  const scores = respuesta.scoresPorOpcion;
+  if (!respuesta.opcion || !scores || scores.length !== OPCIONES_OMR.size ||
+    new Set(scores.map((score) => score.opcion)).size !== OPCIONES_OMR.size ||
+    scores.some((score) => !OPCIONES_OMR.has(score.opcion))) return false;
+  const marcasClaras = scores.filter(esMarcaClaraOmr);
+  return marcasClaras.length === 1 && marcasClaras[0]?.opcion === respuesta.opcion;
+}
+
 function sinMarcaConEvidenciaDeAusencia(respuesta: NonNullable<EntradaAutoCalificacionOmr['respuestasDetectadas']>[number]) {
   const scores = respuesta.scoresPorOpcion;
   if (respuesta.estadoRespuesta !== 'sin_marca' || respuesta.opcion !== null || !scores || scores.length !== OPCIONES_OMR.size) {
@@ -613,6 +624,12 @@ export function evaluarAutoCalificableOmr(args: EntradaAutoCalificacionOmr) {
       motivos.add('respuesta_estado_no_calificable');
     }
     if (respuesta.estadoRespuesta === 'respondida' && respuesta.opcion === null) motivos.add('respondida_sin_opcion');
+    if (respuesta.estadoRespuesta === 'respondida' &&
+      !tieneUnaMarcaClaraParaOpcionSeleccionada(respuesta) &&
+      !parcialDetectadaConFormaCircularFuerte(respuesta) &&
+      opcionParcialDominanteRecuperable(respuesta) === null) {
+      motivos.add('respuesta_marca_no_clara');
+    }
     if (respuesta.estadoRespuesta === 'sin_marca' && respuesta.opcion !== null) motivos.add('sin_marca_con_opcion');
     if (['ambigua', 'doble_marca', 'tachada'].includes(String(respuesta.estadoRespuesta)) && respuesta.opcion !== null) {
       motivos.add('respuesta_estado_no_calificable');
@@ -634,6 +651,9 @@ export function evaluarAutoCalificableOmr(args: EntradaAutoCalificacionOmr) {
     // Solo una omisión confirmada puede contarse como incorrecta sin revisión.
     // Ambigüedades, dobles marcas y tachaduras requieren decisión humana.
     const omisionConAusenciaConfirmada = sinMarcaConEvidenciaDeAusencia(respuesta);
+    if (respuesta.estadoRespuesta === 'sin_marca' && !omisionConAusenciaConfirmada) {
+      motivos.add('omision_sin_evidencia_de_ausencia');
+    }
     if (!respuestaInvalidadaPorMarca && (!Number.isFinite(respuesta.confianza) ||
         (!omisionConAusenciaConfirmada && !parcialRecuperable && clamp01(Number(respuesta.confianza)) < UMBRALES_OMR_AUTO.autoConfMin))) {
       motivos.add('confianza_reactivo_insuficiente');

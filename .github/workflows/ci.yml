@@ -438,6 +438,12 @@ jobs:
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_dataset_prodlike_check == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
         run: npm run test:dataset-prodlike:ci
 
+      - name: Etapa autocalificación con plantilla TV4 vigente
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_omr_tv_extended_gate == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
+        run: npm run test:omr:tv4:synthetic:ci
+        env:
+          NODE_ENV: test
+
       - name: Etapa omr-canonical-real-gate
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_omr_tv_extended_gate == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
         run: npm run test:omr:canonical:gate:ci

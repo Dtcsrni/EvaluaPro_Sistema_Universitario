@@ -70,6 +70,9 @@ jobs:
       - name: Etapa tests OMR criticos
         run: npm -C apps/backend run test -- --reporter=verbose tests/omr.cv.engine.test.ts tests/omr.etapaScoring.fallback.test.ts tests/omr.prevalidacion.test.ts tests/omr.contrato.test.ts tests/integracion/qrEscaneoOmr.test.ts tests/omr.test.ts
 
+      - name: Etapa autocalificación con plantilla TV4 vigente
+        run: npm run test:omr:tv4:synthetic:ci
+
       - name: Etapa gate OMR canónico
         if: github.event_name == 'workflow_dispatch'
         run: npm run test:omr:canonical:gate:ci

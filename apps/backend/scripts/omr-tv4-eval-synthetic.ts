@@ -58,6 +58,13 @@ function parseArgs(argv: string[]): Args {
 }
 
 async function main() {
+  // Esta evaluación es offline: no inicia API ni accede a SQLite. Usa entorno
+  // de pruebas y no hereda secretos JWT/OMR del runtime del escritorio.
+  process.env.NODE_ENV = 'test';
+  for (const key of Object.keys(process.env)) {
+    if (key === 'JWT_SECRETO' || key.startsWith('OMR_QR_')) delete process.env[key];
+  }
+
   const args = parseArgs(process.argv);
   const datasetRoot = path.resolve(process.cwd(), args.dataset);
   const manifest = JSON.parse(await fs.readFile(path.join(datasetRoot, 'manifest.json'), 'utf8')) as {
