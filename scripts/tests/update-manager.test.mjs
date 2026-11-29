@@ -12,6 +12,23 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { compareSemver, createUpdateManager, selectLatestRelease } from '../update-manager.mjs';
 
+function releaseManifest(version, flavorId = 'docente-local', assetName = `EvaluaPro-InstallerHub-${flavorId}-v${version}.exe`) {
+  return {
+    version, hubVersion: version, appVersion: version, build: { version },
+    flavors: [{ flavorId, assetName, sha256AssetName: `${assetName}.sha256` }]
+  };
+}
+
+function release(tag, assets, version = tag.replace(/^(?:hub-)?v/i, '')) {
+  const installer = assets.find((asset) => /^EvaluaPro-InstallerHub-docente-local.*\.exe$/i.test(asset.name || ''));
+  const manifest = releaseManifest(version, 'docente-local', installer?.name || `EvaluaPro-InstallerHub-docente-local-v${version}.exe`);
+  return {
+    tag_name: tag, prerelease: /-/.test(version), assets: [...assets,
+      { name: 'EvaluaPro-release-manifest.json', browser_download_url: 'https://example/manifest.json' }],
+    __manifest: manifest
+  };
+}
+
 test('compareSemver respeta precedence con prerelease', () => {
   assert.equal(compareSemver('1.0.0', '1.0.0-beta.1') > 0, true);
   assert.equal(compareSemver('1.2.0', '1.10.0') < 0, true);
@@ -25,14 +42,10 @@ test('selectLatestRelease acepta tags hub-v y omite tags app-v', () => {
       prerelease: false,
       assets: [{ name: 'EvaluaPro-InstallerHub-docente-local-v1.2.11.exe', browser_download_url: 'https://example/app.exe' }]
     },
-    {
-      tag_name: 'hub-v1.2.10',
-      prerelease: false,
-      assets: [
+    release('hub-v1.2.10', [
         { name: 'EvaluaPro-InstallerHub-docente-local-v1.2.10.exe', browser_download_url: 'https://example/hub.exe' },
         { name: 'EvaluaPro-InstallerHub-docente-local-v1.2.10.exe.sha256', browser_download_url: 'https://example/hub.exe.sha256' }
-      ]
-    }
+      ])
   ], '1.2.8', { channel: 'stable', includePrerelease: false, flavorId: 'docente-local' });
 
   assert.equal(pick.found, true);
@@ -41,25 +54,43 @@ test('selectLatestRelease acepta tags hub-v y omite tags app-v', () => {
 });
 
 test('selectLatestRelease detecta error por asset faltante', () => {
-  const pick = selectLatestRelease([{
-    tag_name: 'v1.1.0',
-    prerelease: false,
-    assets: [{ name: 'otro.exe', browser_download_url: 'http://example/otro.exe' }]
-  }], '1.0.0', { assetName: 'EvaluaPro-InstallerHub-docente-local.exe', flavorId: 'docente-local' });
+  const pick = selectLatestRelease([release('v1.1.0', [{ name: 'otro.exe', browser_download_url: 'http://example/otro.exe' }])], '1.0.0', { assetName: 'EvaluaPro-InstallerHub-docente-local.exe', flavorId: 'docente-local' });
 
   assert.equal(pick.found, false);
   assert.match(String(pick.error || ''), /no incluye asset requerido/i);
 });
 
 test('selectLatestRelease reporta local-ahead-of-official y nunca propone downgrade', () => {
-  const pick = selectLatestRelease([{
-    tag_name: 'v1.1.1',
-    prerelease: false,
-    assets: [{ name: 'EvaluaPro-InstallerHub-docente-local.exe', browser_download_url: 'http://example/installer.exe' }]
-  }], '1.1.6', { channel: 'stable', includePrerelease: false });
+  const pick = selectLatestRelease([release('v1.1.1', [{ name: 'EvaluaPro-InstallerHub-docente-local.exe', browser_download_url: 'http://example/installer.exe' }])], '1.1.6', { channel: 'stable', includePrerelease: false });
 
   assert.equal(pick.found, false);
   assert.equal(pick.assessment, 'local-ahead-of-official');
+});
+
+test('selectLatestRelease conserva app y Hub independientes y bloquea downgrade de app aunque el Hub avance', () => {
+  const candidate = release('hub-v1.4.0', [{
+    name: 'EvaluaPro-InstallerHub-docente-local-v1.4.0.exe', browser_download_url: 'https://example/hub.exe'
+  }]);
+  candidate.__manifest.appVersion = '1.2.0';
+  const pick = selectLatestRelease([candidate], '1.3.0', {
+    currentAppVersion: '1.3.0', currentHubVersion: '1.3.0', flavorId: 'docente-local'
+  });
+  assert.equal(pick.found, false);
+  assert.equal(pick.assessment, 'local-ahead-of-official');
+});
+
+test('selectLatestRelease presenta appVersion y hubVersion del manifiesto por separado', () => {
+  const candidate = release('hub-v2.0.0', [{
+    name: 'EvaluaPro-InstallerHub-docente-local-v2.0.0.exe', browser_download_url: 'https://example/hub.exe'
+  }]);
+  candidate.__manifest.appVersion = '1.5.0';
+  const pick = selectLatestRelease([candidate], '1.4.0', {
+    currentAppVersion: '1.4.0', currentHubVersion: '1.9.0', flavorId: 'docente-local'
+  });
+  assert.equal(pick.found, true);
+  assert.equal(pick.candidate.appVersion, '1.5.0');
+  assert.equal(pick.candidate.version, '1.5.0');
+  assert.equal(pick.candidate.hubVersion, '2.0.0');
 });
 
 test('check falla cerrado si no puede determinar la versión local del Hub', async () => {
@@ -75,14 +106,10 @@ test('check falla cerrado si no puede determinar la versión local del Hub', asy
 });
 
 test('selectLatestRelease resuelve asset versionado por flavor cuando falta nombre legacy', () => {
-  const pick = selectLatestRelease([{
-    tag_name: 'v1.1.0',
-    prerelease: false,
-    assets: [
+  const pick = selectLatestRelease([release('v1.1.0', [
       { name: 'EvaluaPro-InstallerHub-docente-local-v1.1.0.exe', browser_download_url: 'http://example/versioned.exe' },
       { name: 'EvaluaPro-InstallerHub-docente-local-v1.1.0.exe.sha256', browser_download_url: 'http://example/versioned.exe.sha256' }
-    ]
-  }], '1.0.0', { assetName: 'EvaluaPro-InstallerHub-docente-local.exe', flavorId: 'docente-local' });
+    ])], '1.0.0', { assetName: 'EvaluaPro-InstallerHub-docente-local.exe', flavorId: 'docente-local' });
 
   assert.equal(pick.found, true);
   assert.equal(String(pick.candidate?.installerUrl || '').includes('versioned.exe'), true);
@@ -91,21 +118,15 @@ test('selectLatestRelease resuelve asset versionado por flavor cuando falta nomb
 
 test('selectLatestRelease en canal beta solo acepta tags beta', () => {
   const releases = [
-    {
-      tag_name: 'v1.2.0-rc.1',
-      prerelease: true,
-      assets: [{ name: 'EvaluaPro-InstallerHub-docente-local.exe', browser_download_url: 'http://example/rc.exe' }]
-    },
-    {
-      tag_name: 'v1.1.0-beta.3',
-      prerelease: true,
-      assets: [{ name: 'EvaluaPro-InstallerHub-docente-local.exe', browser_download_url: 'http://example/beta.exe' }]
-    },
-    {
-      tag_name: 'v1.0.1',
-      prerelease: false,
-      assets: [{ name: 'EvaluaPro-InstallerHub-docente-local.exe', browser_download_url: 'http://example/stable.exe' }]
-    }
+    release('v1.2.0-rc.1', [
+      { name: 'EvaluaPro-InstallerHub-docente-local.exe', browser_download_url: 'http://example/rc.exe' }
+    ]),
+    release('v1.1.0-beta.3', [
+      { name: 'EvaluaPro-InstallerHub-docente-local.exe', browser_download_url: 'http://example/beta.exe' }
+    ]),
+    release('v1.0.1', [
+      { name: 'EvaluaPro-InstallerHub-docente-local.exe', browser_download_url: 'http://example/stable.exe' }
+    ])
   ];
 
   const pickBeta = selectLatestRelease(releases, '1.0.0', {
@@ -150,6 +171,10 @@ test('check carga diff-summary.json cuando existe en assets de release', async (
       }
       if (u.includes('manifest.json')) {
         return new Response(JSON.stringify({
+          version: '1.1.0-beta.1',
+          hubVersion: '1.1.0-beta.1',
+          appVersion: '1.1.0-beta.1',
+          build: { version: '1.1.0-beta.1' },
           flavors: [{
             flavorId: 'docente-local',
             assetName: 'EvaluaPro-InstallerHub-docente-local.exe',
@@ -171,6 +196,52 @@ test('check carga diff-summary.json cuando existe en assets de release', async (
   assert.equal(status.state, 'available');
   assert.equal(status.diffSummary?.schemaVersion, 1);
   assert.equal(status.diffSummary?.counts?.releaseRelevantFiles, 3);
+});
+
+test('check acepta /releases/latest y no ofrece una actualización solo por aumentar el tag del Hub', async () => {
+  const hubVersion = '2.0.0';
+  const manifest = {
+    version: hubVersion, hubVersion, appVersion: '1.0.0', build: { version: hubVersion },
+    flavors: [{ flavorId: 'docente-local', assetName: `EvaluaPro-InstallerHub-docente-local-v${hubVersion}.exe`, sha256AssetName: `EvaluaPro-InstallerHub-docente-local-v${hubVersion}.exe.sha256` }]
+  };
+  const manager = createUpdateManager({
+    owner: 'demo', repo: 'repo', flavorId: 'docente-local',
+    getCurrentVersion: () => hubVersion, getCurrentAppVersion: () => '1.0.0',
+    feedUrl: 'https://example/releases/latest',
+    fetchImpl: async (url) => String(url).includes('manifest')
+      ? new Response(JSON.stringify(manifest), { status: 200 })
+      : new Response(JSON.stringify({
+        tag_name: `hub-v${hubVersion}`, prerelease: false, html_url: 'https://example/release',
+        assets: [
+          { name: `EvaluaPro-InstallerHub-docente-local-v${hubVersion}.exe`, browser_download_url: 'https://example/hub.exe' },
+          { name: `EvaluaPro-InstallerHub-docente-local-v${hubVersion}.exe.sha256`, browser_download_url: 'https://example/hub.sha256' },
+          { name: 'EvaluaPro-release-manifest.json', browser_download_url: 'https://example/manifest.json' }
+        ]
+      }), { status: 200 })
+  });
+  const status = await manager.check();
+  assert.equal(status.state, 'idle');
+  assert.equal(status.releaseAssessment, 'current');
+});
+
+test('check falla cerrado si el manifiesto falta o contradice el tag', async (t) => {
+  for (const manifest of [null, { version: '1.0.0', hubVersion: '1.0.0', appVersion: '1.0.0', build: { version: '1.0.0' }, flavors: [] }]) {
+    await t.test(manifest ? 'tag contradictorio' : 'manifiesto ausente', async () => {
+      const manager = createUpdateManager({
+        owner: 'demo', repo: 'repo', flavorId: 'docente-local', getCurrentVersion: () => '1.0.0',
+        feedUrl: 'https://example/releases',
+        fetchImpl: async (url) => String(url).includes('manifest')
+          ? new Response(JSON.stringify(manifest), { status: 200 })
+          : new Response(JSON.stringify([{
+            tag_name: 'hub-v1.2.0', prerelease: false,
+            assets: [{ name: 'EvaluaPro-release-manifest.json', browser_download_url: 'https://example/manifest.json' }]
+          }]), { status: 200 })
+      });
+      const status = await manager.check();
+      assert.equal(status.state, 'error');
+      assert.equal(status.releaseAssessment, 'release-invalid');
+    });
+  }
 });
 
 test('download soporta reintentos y valida sha256', async () => {

@@ -3254,6 +3254,8 @@ test('script de release manifest incluye contrato extendido de build/deployment/
   const script = fs.readFileSync(path.join(root, 'scripts', 'generate-installer-release-manifest.ps1'), 'utf8');
   assert.match(script, /build\s*=\s*\[ordered\]@{/);
   assert.match(script, /commit\s*=\s*\$commit/);
+  assert.match(script, /hubVersion\s*=\s*\$Version/);
+  assert.match(script, /appVersion\s*=\s*\$AppVersion/);
   assert.match(script, /artifacts\s*=\s*\$artifacts/);
   assert.match(script, /flavors\s*=\s*\$flavors/);
   assert.match(script, /\[string\]\$FlavorId/);

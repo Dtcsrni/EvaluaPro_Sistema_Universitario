@@ -1846,6 +1846,7 @@ const updateManager = createUpdateManager({
   downloadRoot: path.join(logDir, 'updates'),
   logger: (message) => logSystem(`[update] ${message}`, 'system'),
   getCurrentVersion: readHubVersion,
+  getCurrentAppVersion: () => readAppVersionMetadata().version,
   preflightSync: runSyncPreflightForUpdate,
   stopTasks: stopTasksForUpdate,
   startTasks: startTasksAfterUpdate,

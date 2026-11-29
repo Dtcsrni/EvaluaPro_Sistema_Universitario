@@ -1,8 +1,8 @@
 ---
 id: SPEC-139
 titulo: Aislamiento del payload nativo durante actualizaciones del Installer Hub
-version: 1.3.0
-fecha: 2026-10-30
+version: 1.4.0
+fecha: 2026-11-29
 autor: Ingeniería / Codex
 modulo: installer_hub
 estado: approved
@@ -23,6 +23,8 @@ En una actualización local de EvaluaPro, el MSI reportó éxito, pero el helper
 - **REQ-007:** Si el usuario selecciona reparar y Burn detecta un bundle relacionado de la misma versión, permite la reparación y conserva dicho bundle como `Present`; las instalaciones nuevas o actualizaciones de misma versión continúan bloqueadas antes de Apply.
 - **REQ-008:** Durante instalar o reparar, Burn conserva como `Present` todos los bundles relacionados que de otro modo retiraría; así evita ejecutar sus helpers de limpieza del directorio compartido antes de completar el helper de payload candidato. Una desinstalación explícita conserva su flujo habitual.
 - **REQ-009:** Si se abre un Installer Hub anterior al bundle relacionado instalado, la detección comunica las dos versiones y bloquea instalar/reparar antes de `Apply`; indica abrir el Hub más reciente. La desinstalación conserva su flujo explícito.
+- **REQ-010:** El actualizador determina la versión de EvaluaPro exclusivamente desde `appVersion` y la versión del Installer Hub desde `hubVersion`; nunca interpreta el tag de release como versión de la app. El manifiesto debe mantener `version`, `hubVersion` y `build.version` coherentes con el tag del Hub.
+- **REQ-011:** El chequeo admite tanto el objeto de `/releases/latest` como el arreglo de `/releases`; rechaza manifiestos ausentes, inválidos o incoherentes y paquetes que rebajen cualquiera de las versiones locales. La interfaz muestra las versiones de app y Hub por separado y solo ofrece el bundle coordinado del flavor solicitado.
 
 ## Criterios de Aceptación
 
@@ -32,6 +34,9 @@ En una actualización local de EvaluaPro, el MSI reportó éxito, pero el helper
 - El bundle de recuperación es posterior a 1.2.11 y el nombre del payload combina las versiones de app y Hub.
 - La instalación local de recuperación verifica archivos, manifiesto, versión y salud de UI/API sin abrir ni modificar la base de datos.
 - Un Hub anterior nunca intenta ejecutar el MSI contra un bundle relacionado de mayor versión; la interfaz bloquea la acción y presenta instrucciones de recuperación antes de iniciar Burn `Apply`.
+- Si `appVersion` local coincide con el manifiesto y `hubVersion` coincide con `hub-vX.Y.Z`, el banner no anuncia actualización aunque el tag sea numéricamente mayor que la versión de la app.
+- Con `/releases/latest` y `/releases`, el actualizador extrae `appVersion` y `hubVersion` del manifiesto, presenta ambas y nunca propone una rebaja de una de ellas.
+- La falta de manifiesto, la discrepancia entre tag, `version`, `hubVersion` y `build.version`, o la falta del flavor/asset requerido deja el candidato en estado inválido sin descargarlo ni ejecutarlo.
 
 ## Matriz de Trazabilidad
 
@@ -44,6 +49,7 @@ En una actualización local de EvaluaPro, el MSI reportó éxito, pero el helper
 | REQ-007 | Reparación de misma versión conserva el bundle relacionado hasta terminar | `scripts/tests/installer-upgrade-e2e-contract.test.mjs` | Contrato aprobado; reparación runtime app 1.2.10 / Hub 1.2.13 completada |
 | REQ-008 | Instalar/reparar preserva bundles relacionados antes de cualquier helper de limpieza | `scripts/tests/installer-upgrade-e2e-contract.test.mjs` | Contrato, instalación y reparación runtime aprobados |
 | REQ-009 | Un bundle antiguo se bloquea antes de Apply con versiones y acción recomendada | `scripts/tests/installer-upgrade-e2e-contract.test.mjs` | Implementado; contrato focal y build WPF pasan; bundle/runtime nuevos pendientes |
+| REQ-010, REQ-011 | App y Hub se resuelven desde manifiesto y feed compatible; release incoherente falla cerrado | `scripts/tests/update-manager.test.mjs`, `scripts/tests/update-api.test.mjs`, `apps/frontend/tests/updateAvailabilityBanner.test.tsx` | Implementación y pruebas focalizadas aprobadas; gate de release no ejecutado |
 
 ## Evidencia de Validación Local
 

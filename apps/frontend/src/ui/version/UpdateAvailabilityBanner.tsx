@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Icono } from '../iconos';
-import { compararVersiones, obtenerVersionTecnicaHub } from './versionInfo';
+import { compararVersiones, obtenerVersionTecnicaApp, obtenerVersionTecnicaHub } from './versionInfo';
 
 const OWNER = 'Dtcsrni';
 const REPOSITORY = 'EvaluaPro_Sistema_Universitario';
@@ -15,8 +15,16 @@ type LatestRelease = {
   assets?: Array<{ name?: string; browser_download_url?: string }>;
 };
 
+type ReleaseManifest = {
+  version?: string;
+  hubVersion?: string;
+  appVersion?: string;
+  build?: { version?: string };
+  flavors?: Array<{ flavorId?: string; assetName?: string; sha256AssetName?: string }>;
+};
+
 export function UpdateAvailabilityBanner() {
-  const [release, setRelease] = useState<{ version: string; url: string } | null>(null);
+  const [release, setRelease] = useState<{ appVersion: string; hubVersion: string; url: string } | null>(null);
   const [postponed, setPostponed] = useState(false);
 
   useEffect(() => {
@@ -31,23 +39,42 @@ export function UpdateAvailabilityBanner() {
         );
         if (!response.ok) return;
         const candidate = await response.json() as LatestRelease;
-        const version = String(candidate.tag_name || '').replace(/^(?:hub-)?v/i, '').trim();
+        const hubVersion = String(candidate.tag_name || '').replace(/^(?:hub-)?v/i, '').trim();
         const assets = Array.isArray(candidate.assets) ? candidate.assets : [];
-        const assetName = `${ASSET_PREFIX}${version}.exe`;
-        const hasInstaller = assets.some((asset) => asset.name === assetName);
-        const hasChecksum = assets.some((asset) => asset.name === `${assetName}.sha256`);
+        const assetName = `${ASSET_PREFIX}${hubVersion}.exe`;
+        const manifestAsset = assets.find((asset) => asset.name === 'EvaluaPro-release-manifest.json');
         const releaseUrl = String(candidate.html_url || '');
 
+        if (!manifestAsset?.browser_download_url) return;
+        const manifestResponse = await fetch(manifestAsset.browser_download_url, {
+          headers: { Accept: 'application/json' }, signal: controller.signal
+        });
+        if (!manifestResponse.ok) return;
+        const manifest = await manifestResponse.json() as ReleaseManifest;
+        const appVersion = String(manifest.appVersion || '').trim();
+        const manifestHubVersion = String(manifest.hubVersion || '').trim();
+        const flavor = manifest.flavors?.find((entry) => entry.flavorId === 'docente-local');
+        const installerAsset = assets.find((asset) => asset.name === assetName);
+        const checksumAsset = assets.find((asset) => asset.name === `${assetName}.sha256`);
+        const appComparison = compararVersiones(appVersion, obtenerVersionTecnicaApp());
+        const hubComparison = compararVersiones(hubVersion, obtenerVersionTecnicaHub());
+
         if (
-          candidate.draft === true || candidate.prerelease === true || !hasInstaller || !hasChecksum
-          || !/^\d+\.\d+\.\d+$/.test(version)
-          || compararVersiones(version, obtenerVersionTecnicaHub()) <= 0
+          candidate.draft === true || candidate.prerelease === true
+          || !installerAsset?.browser_download_url || !checksumAsset?.browser_download_url
+          || !/^\d+\.\d+\.\d+$/.test(hubVersion)
+          || !/^\d+\.\d+\.\d+$/.test(appVersion)
+          || manifestHubVersion !== hubVersion
+          || manifest.version !== hubVersion || manifest.build?.version !== hubVersion
+          || flavor?.assetName !== assetName || flavor?.sha256AssetName !== `${assetName}.sha256`
+          || appComparison < 0 || hubComparison < 0 || (appComparison === 0 && hubComparison === 0)
           || !releaseUrl.startsWith(`https://github.com/${OWNER}/${REPOSITORY}/releases/tag/`)
         ) return;
 
-        setRelease({ version, url: releaseUrl });
+        const postponedKey = `${appVersion}+${hubVersion}`;
+        setRelease({ appVersion, hubVersion, url: releaseUrl });
         try {
-          setPostponed(window.sessionStorage.getItem(POSTPONED_VERSION_KEY) === version);
+          setPostponed(window.sessionStorage.getItem(POSTPONED_VERSION_KEY) === postponedKey);
         } catch {
           setPostponed(false);
         }
@@ -78,10 +105,10 @@ export function UpdateAvailabilityBanner() {
     <div className="mensaje update-availability-banner" role="status" aria-live="polite">
       <span className="mensaje__icono" aria-hidden="true"><Icono nombre="info" /></span>
       <span className="mensaje__contenido">
-        Hay una nueva versión del Installer Hub disponible: <strong>v{release.version}</strong>.
+        Hay una actualización coordinada de EvaluaPro disponible: <strong>App v{release.appVersion} · Hub v{release.hubVersion}</strong>.
       </span>
       <button type="button" className="btn btn-secundario" onClick={openHub}>
-        Actualizar Hub a v{release.version}
+        Actualizar EvaluaPro
       </button>
       <a href={release.url} target="_blank" rel="noopener noreferrer">
         Ver novedades
@@ -89,9 +116,9 @@ export function UpdateAvailabilityBanner() {
       <button
         type="button"
         className="btn btn-secundario"
-        aria-label={`Posponer el aviso del Installer Hub v${release.version}`}
+        aria-label={`Posponer la actualización App v${release.appVersion}, Hub v${release.hubVersion}`}
         onClick={() => {
-          try { window.sessionStorage.setItem(POSTPONED_VERSION_KEY, release.version); } catch {
+          try { window.sessionStorage.setItem(POSTPONED_VERSION_KEY, `${release.appVersion}+${release.hubVersion}`); } catch {
             // El posponer en memoria sigue funcionando si el storage esta bloqueado.
           }
           setPostponed(true);
