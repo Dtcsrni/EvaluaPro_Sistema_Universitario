@@ -742,4 +742,79 @@ describe('SeccionCalificaciones manual selector', () => {
     await user.click(screen.getByRole('button', { name: /Descargar CSV/i }));
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Sesión no válida/i));
   });
+
+  it('previsualiza y descarga una copia de la plantilla existente desde la GUI', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('tokenDocente', 'token-test');
+    const preview = {
+      ok: true,
+      alumnosEnPlantilla: 1,
+      alumnosEnPeriodo: 1,
+      alumnosCoincidentes: 1,
+      alumnosSinDatos: 0,
+      calificacionesActualizables: 6,
+      celdasProtegidasPorFormula: 1,
+      camposSinDatoEnEvaluaPro: 2
+    };
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => url.includes('/preview')
+      ? { ok: true, status: 200, json: async () => preview }
+      : { ok: true, status: 200, blob: async () => new Blob(['xlsx']) });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:plantilla');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const clickDescarga = vi.spyOn(HTMLAnchorElement.prototype, 'click');
+
+    render(
+      <SeccionCalificaciones
+        periodos={[{ _id: 'per-1', nombre: 'Periodo 1' } as never]}
+        alumnos={[alumno]}
+        onAnalizar={async () => ({})}
+        onPrevisualizar={async () => ({ preview: { aciertos: 0, totalReactivos: 0 } as never })}
+        resultado={null}
+        onActualizar={() => {}}
+        onActualizarPregunta={() => {}}
+        revisionOmrConfirmada={false}
+        onConfirmarRevisionOmr={() => {}}
+        revisionesOmr={[]}
+        examenIdActivo={null}
+        paginaActiva={null}
+        onSeleccionarRevision={() => {}}
+        claveCorrectaPorNumero={{}}
+        ordenPreguntasClave={[]}
+        examenId={null}
+        alumnoId={null}
+        resultadoParaCalificar={null}
+        respuestasParaCalificar={[]}
+        onCalificar={async () => ({})}
+        permisos={permisos}
+        avisarSinPermiso={() => {}}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /Reportes y exportación/i }));
+    expect(screen.getByText(/revisa cada examen pregunta por pregunta.*clave y variante/i)).toBeInTheDocument();
+    expect(screen.getByText(/esta exportación utiliza únicamente calificaciones persistidas en EvaluaPro/i)).toBeInTheDocument();
+    const entrada = screen.getByLabelText(/Plantilla XLSX del curso/i) as HTMLInputElement;
+    await user.upload(entrada, new File(['plantilla'], 'lista.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    await user.click(screen.getByRole('button', { name: /Revisar lista/i }));
+
+    await waitFor(() => expect(screen.getByText(/Calificaciones disponibles para completar/i)).toBeInTheDocument());
+    expect(screen.getByText('6')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/analiticas/calificaciones-xlsx/plantilla/preview?periodoId=per-1',
+      expect.objectContaining({ method: 'POST', headers: { Authorization: 'Bearer token-test' }, body: expect.any(FormData) })
+    );
+
+    await user.click(screen.getByRole('button', { name: /Descargar copia completada/i }));
+    await waitFor(() => expect(screen.getByText(/La plantilla original quedó intacta/i)).toBeInTheDocument());
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/analiticas/calificaciones-xlsx/plantilla/descargar?periodoId=per-1',
+      expect.objectContaining({ method: 'POST', headers: { Authorization: 'Bearer token-test' }, body: expect.any(FormData) })
+    );
+    expect(clickDescarga).toHaveBeenCalledTimes(1);
+    expect((clickDescarga.mock.contexts[0] as HTMLAnchorElement).download).toBe('lista-calificaciones-actualizada.xlsx');
+    localStorage.removeItem('tokenDocente');
+  });
 });

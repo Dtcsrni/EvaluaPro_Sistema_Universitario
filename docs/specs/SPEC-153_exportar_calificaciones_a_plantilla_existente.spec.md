@@ -1,0 +1,85 @@
+---
+id: SPEC-153
+titulo: Exportar calificaciones a plantilla XLSX existente desde EvaluaPro
+version: 1.0.0
+fecha: 2026-11-28
+autor: Codex
+modulo: modulo_analiticas
+estado: implemented
+---
+
+## Contexto
+
+La vista `Calificaciones > Reportes y exportación` permite descargar CSV/XLSX/HTML,
+pero el XLSX se genera desde una plantilla interna fija. No ofrece cargar la lista
+oficial del curso ni completar una copia de ese libro. Por ello no garantiza conservar
+las hojas, fórmulas y formato de la lista que el docente ya utiliza.
+
+La operación debe poder completarse manualmente desde EvaluaPro y conservar el libro
+seleccionado como plantilla. EvaluaPro sigue siendo la fuente de las calificaciones;
+el archivo fuente no se modifica ni se guarda en la base de datos.
+
+## Requisitos Funcionales
+
+- **REQ-001:** Agregar en `Calificaciones > Reportes y exportación` una acción para
+  seleccionar una plantilla `.xlsx` y generar una copia completada desde la interfaz.
+- **REQ-002:** Leer las calificaciones del periodo seleccionado usando los mismos
+  servicios y datos canónicos persistidos que usa el reporte XLSX actual; no aceptar
+  borradores ni valores de calificación enviados desde el cliente, duplicar cálculos,
+  ni escribir en la base de datos durante la exportación.
+- **REQ-003:** Relacionar filas únicamente por matrícula exacta. No usar nombre,
+  posición ni semejanza. Detener la exportación si hay matrículas duplicadas,
+  filas ambiguas o una estructura no reconocida.
+- **REQ-004:** Detectar la estructura común de las listas académicas aunque cambien
+  materia, periodo, nombres y matrícula del alumnado; presentar una vista previa de
+  filas/campos actualizados y sin dato antes de descargar.
+- **REQ-005:** Modificar solamente celdas de entrada de calificación reconocidas;
+  conservar fórmulas, campos, estilos, hojas, tablas, merges y demás contenido de la
+  plantilla. Nunca escribir sobre una celda con fórmula.
+- **REQ-006:** No sustituir valores existentes por vacíos si EvaluaPro no tiene un dato
+  para ese campo. Mostrar en la vista previa los campos sin dato y dejarlos sin cambio.
+- **REQ-007:** Descargar un archivo nuevo con nombre identificable del periodo, sin
+  sobrescribir ni alterar la plantilla seleccionada.
+- **REQ-008:** Validar antes de habilitar descarga que fórmulas, campos/hojas y estilos
+  estructurales se conservan; si la biblioteca XLSX no puede preservar alguna
+  estructura detectada, detenerse con un error claro y mantener el original intacto.
+- **REQ-009:** Proteger la función con el permiso de lectura de analíticas/calificaciones
+  ya requerido para el reporte actual y mantener la generación en sesión docente.
+- **REQ-010:** Para calificaciones derivadas de exámenes, completar el flujo en orden:
+  revisar cada respuesta y reactivo contra la clave y variante exactas; resolver cualquier
+  discrepancia; guardar la calificación validada en la base de datos de EvaluaPro; leerla
+  nuevamente y conciliarla por examen/alumno; después exportar desde la proyección
+  persistida. No exportar valores temporales ni notas con validación pendiente.
+
+## Criterios de Aceptación
+
+- El recorrido completo (selección, vista previa, descarga y mensajes de error) se
+  realiza en la GUI de EvaluaPro; no requiere comandos ni edición externa.
+- La matrícula es la única clave de asociación y errores de identidad bloquean la salida.
+- Una plantilla de prueba con estilos, fórmulas, tablas, celdas combinadas y más de una
+  hoja conserva esas estructuras tras completar valores.
+- Ninguna fórmula cambia y ninguna celda con fórmula recibe un valor de calificación.
+- Las calificaciones presentes en EvaluaPro aparecen en las celdas correspondientes;
+  los datos ausentes quedan intactos y son visibles en el resumen previo.
+- El archivo plantilla original conserva su hash; se entrega una copia XLSX que abre sin
+  reparación en Excel.
+- La interfaz explica el orden revisión→guardado verificado en EvaluaPro→exportación; la
+  exportación consume datos persistidos y no acepta calificaciones suministradas por el
+  navegador.
+
+## Matriz de Trazabilidad
+
+| ID Requisito | Descripción del Caso | Archivo de Test Vinculado | Estado |
+| --- | --- | --- | --- |
+| REQ-001, REQ-004, REQ-007 | Flujo GUI de selección, vista previa y descarga | `apps/frontend/tests/seccionCalificaciones.manualSelector.test.tsx` | Implementado; test focal aprobado |
+| REQ-002, REQ-003, REQ-005, REQ-006, REQ-008 | Completar plantilla sin cambiar identidad, fórmulas o estructura | `apps/backend/tests/analiticas.xlsx.plantilla.test.ts` | Implementado; tests focales aprobados y verificación con libro real en memoria |
+| REQ-009 | Acceso con permisos de la sección de reportes | `apps/frontend/tests/seccionCalificaciones.manualSelector.test.tsx`; `scripts/api/check-openapi-contract.mjs` | Implementado con `analiticas:leer`; contrato por verificar |
+| REQ-010 | Orden de validación del examen, persistencia/read-back y exportación de datos guardados | `apps/frontend/tests/seccionCalificaciones.manualSelector.test.tsx`; `apps/backend/tests/analiticas.xlsx.plantilla.test.ts`; `apps/backend/src/modulos/modulo_analiticas/controladorAnaliticas.ts` | Fuente canónica en BD verificada en controlador; mensaje de secuencia cubierto por prueba |
+
+## Alcance aprobado
+
+- Aceptar cualquier lista del curso que conserve la misma estructura de Ingeniería en
+  Software; los nombres de materia/periodo y las filas de alumnos pueden variar.
+- No ofrecer un mapeo genérico para libros con estructura distinta.
+- Preservar la fidelidad visual y las fórmulas/estructura; el contenedor ZIP XLSX puede
+  reserializarse, así que no se promete identidad binaria del archivo final.

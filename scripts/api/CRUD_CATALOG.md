@@ -1,6 +1,6 @@
 # Catálogo de rutas y operaciones API
 
-Generado desde los routers backend. 272 rutas documentadas; las operaciones CRUD y de dominio se muestran tal como existen. Este catálogo no inventa endpoints para modelos sin una ruta montada.
+Generado desde los routers backend. 274 rutas documentadas; las operaciones CRUD y de dominio se muestran tal como existen. Este catálogo no inventa endpoints para modelos sin una ruta montada.
 
 Los permisos y validadores se leen de los middlewares y llamadas `validarCuerpo` de cada router. Los schemas detallados de flujos críticos están en [`openapi.json`](./openapi.json); un validador `esquema...` apunta a la definición Zod del backend cuando el contrato amplio todavía no exporta campos en JSON Schema.
 
@@ -76,6 +76,8 @@ La concesión requiere consentimiento del docente y cada ruta conserva su permis
 | Analíticas | `/analiticas/calificaciones-csv` | GET | Bearer | analiticas:leer | — |
 | Analíticas | `/analiticas/calificaciones-html` | GET, POST | Bearer | analiticas:leer | esquemaExportarHtmlCalificaciones |
 | Analíticas | `/analiticas/calificaciones-xlsx` | GET | Bearer | analiticas:leer | — |
+| Analíticas | `/analiticas/calificaciones-xlsx/plantilla/descargar` | POST | Bearer | analiticas:leer | esquemaPeriodoPlantillaXlsxQuery |
+| Analíticas | `/analiticas/calificaciones-xlsx/plantilla/preview` | POST | Bearer | analiticas:leer | esquemaPeriodoPlantillaXlsxQuery |
 | Analíticas | `/analiticas/eventos-uso` | POST | Bearer | analiticas:leer | esquemaRegistrarEventosUso |
 | Analíticas | `/analiticas/exportar-csv` | POST | Bearer | analiticas:leer | esquemaExportarCsv |
 | Analíticas | `/analiticas/lista-academica-csv` | GET | Bearer | analiticas:leer | — |

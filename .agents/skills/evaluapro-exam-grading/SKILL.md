@@ -59,6 +59,7 @@ Usa EvaluaPro como sistema de registro. Mantén separadas la lectura OMR, la cal
 - Para una escritura autorizada, sigue el contrato de la ruta: permisos, `{ confirmarEscritura: true }`, `clientRequestId` UUID persistido antes del POST y estable para reintentos del mismo payload; envía `X-EvaluaPro-Equipo`/lease cuando esté configurado. Presenta el alcance exacto, resultados finales, pendientes y destino. Si la respuesta queda incierta, consulta por ID/historial antes de repetir; nunca reuses una clave con payload distinto.
 - Usa Classroom solo a través de la UI/API de EvaluaPro. Si la integración no está disponible, detente antes de importar o modificar calificaciones.
 - No cambies la clave, las respuestas ni las puntuaciones almacenadas para hacerlas coincidir con una expectativa. Conserva auditoría y resultado original; una corrección debe pasar por el flujo autorizado y trazable.
+- Orden obligatorio antes de exportar una lista: valida cada respuesta frente al reactivo, clave vigente y variante exacta; resuelve discrepancias y verifica las preguntas correctas/incorrectas. Solo entonces guarda la nota final en EvaluaPro con autorización y contrato vigentes, vuelve a leerla y concilia identidad, folio, aciertos, bono y valor. Después deriva a `evaluapro-lista-academica`; exporta únicamente esa calificación persistida y verificada. Si hay una pregunta, clave o lectura sin resolver, no cierres ni exportes esa nota como final.
 
 ## Bono manuscrito de guía de estudio
 
