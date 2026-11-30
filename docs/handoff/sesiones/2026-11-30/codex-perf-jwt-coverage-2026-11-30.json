@@ -2,7 +2,7 @@
   "traceSchemaVersion": "1.0.0",
   "sessionId": "codex-perf-jwt-coverage-2026-11-30",
   "status": "final",
-  "generatedAt": "2026-11-30T14:20:19.931Z",
+  "generatedAt": "2026-11-30T14:23:27.482Z",
   "validationProfile": "quick",
   "agent": {
     "name": "Codex",
@@ -31,31 +31,37 @@
     {
       "type": "diagnóstico",
       "summary": "El runtime instalado tenía JWT no vacío; el fallo ocurría porque collectors lanzados desde el checkout cargaban configuración de producción sin el entorno del launcher.",
-      "timestamp": "2026-11-30T14:20:19.931Z",
+      "timestamp": "2026-11-30T14:23:27.482Z",
       "status": "ok"
     },
     {
       "type": "implementación",
       "summary": "Se aisló NODE_ENV/flavor de prueba y DBs temporales, se eliminó el JWT estático del perfil business y se sustituyó prisma db push por DDL temporal no destructivo.",
-      "timestamp": "2026-11-30T14:20:19.931Z",
+      "timestamp": "2026-11-30T14:23:27.482Z",
       "status": "ok"
     },
     {
       "type": "decisión de alcance",
       "summary": "Se conservó perf:check:business porque mide rutas autenticadas del mismo producto Docente y está declarado en el pipeline; no es un módulo Business separado.",
-      "timestamp": "2026-11-30T14:20:19.931Z",
+      "timestamp": "2026-11-30T14:23:27.482Z",
       "status": "ok"
     },
     {
       "type": "TDD",
       "summary": "El test del reporter falló antes del cambio (3/4); pasó después (4/4), exigiendo verbose, blob, exclusividad y el mismo timeout.",
-      "timestamp": "2026-11-30T14:20:19.931Z",
+      "timestamp": "2026-11-30T14:23:27.482Z",
+      "status": "ok"
+    },
+    {
+      "type": "validación del reporter",
+      "summary": "Smoke Vitest real con reporter verbose más blob pasó 1/1; la configuración confirmó salida por caso y artefacto de cobertura.",
+      "timestamp": "2026-11-30T14:23:27.482Z",
       "status": "ok"
     },
     {
       "type": "validación",
       "summary": "Cobertura local final exit 0: 77/77 lotes backend y merge; portal 11/11 archivos y 32/32 pruebas; cobertura mínima frontend. Los dos gates perf también pasaron.",
-      "timestamp": "2026-11-30T14:20:19.931Z",
+      "timestamp": "2026-11-30T14:23:27.482Z",
       "status": "ok"
     }
   ],
@@ -99,7 +105,7 @@
       "exitCode": null,
       "durationMs": 0,
       "resultSummary": "omitido por perfil quick",
-      "timestamp": "2026-11-30T14:20:19.931Z"
+      "timestamp": "2026-11-30T14:23:27.482Z"
     },
     {
       "name": "typecheck",
@@ -108,7 +114,7 @@
       "exitCode": null,
       "durationMs": 0,
       "resultSummary": "omitido por perfil quick",
-      "timestamp": "2026-11-30T14:20:19.931Z"
+      "timestamp": "2026-11-30T14:23:27.482Z"
     },
     {
       "name": "test_frontend_ci",
@@ -117,7 +123,7 @@
       "exitCode": null,
       "durationMs": 0,
       "resultSummary": "omitido por perfil quick",
-      "timestamp": "2026-11-30T14:20:19.931Z"
+      "timestamp": "2026-11-30T14:23:27.482Z"
     },
     {
       "name": "test_coverage_ci",
@@ -126,7 +132,7 @@
       "exitCode": null,
       "durationMs": 0,
       "resultSummary": "omitido por perfil quick",
-      "timestamp": "2026-11-30T14:20:19.931Z"
+      "timestamp": "2026-11-30T14:23:27.482Z"
     },
     {
       "name": "test_tdd_enforcement_ci",
@@ -135,7 +141,7 @@
       "exitCode": null,
       "durationMs": 0,
       "resultSummary": "omitido por perfil quick",
-      "timestamp": "2026-11-30T14:20:19.931Z"
+      "timestamp": "2026-11-30T14:23:27.482Z"
     },
     {
       "name": "test_backend_ci",
@@ -144,7 +150,7 @@
       "exitCode": null,
       "durationMs": 0,
       "resultSummary": "omitido por perfil quick",
-      "timestamp": "2026-11-30T14:20:19.931Z"
+      "timestamp": "2026-11-30T14:23:27.482Z"
     },
     {
       "name": "test_portal_ci",
@@ -153,7 +159,7 @@
       "exitCode": null,
       "durationMs": 0,
       "resultSummary": "omitido por perfil quick",
-      "timestamp": "2026-11-30T14:20:19.931Z"
+      "timestamp": "2026-11-30T14:23:27.482Z"
     },
     {
       "name": "perf_check",
@@ -162,25 +168,25 @@
       "exitCode": null,
       "durationMs": 0,
       "resultSummary": "omitido por perfil quick",
-      "timestamp": "2026-11-30T14:20:19.931Z"
+      "timestamp": "2026-11-30T14:23:27.482Z"
     },
     {
       "name": "pipeline_contract_check",
       "command": "npm run pipeline:contract:check",
       "status": "ok",
       "exitCode": 0,
-      "durationMs": 4003,
-      "resultSummary": "✔ Stable Gate invoca el mismo guard para checkout inicial, checkpoints y guard final (2.4523ms) | ▶ el guard del checkout candidato solo permite EOL sin cambios semánticos | ✔ acepta diferencias CRLF/LF sin contenido distinto (561.6241ms) | ✔ acepta EOL-only en JSON de evidencia fuera de la allowlist histórica (517.8166ms) | ... | npm notice run evaluapro@1.2.32 pipeline:contract:check | npm notice run node scripts/pipeline-contract-check.mjs",
-      "timestamp": "2026-11-30T14:20:19.931Z"
+      "durationMs": 3929,
+      "resultSummary": "✔ Stable Gate invoca el mismo guard para checkout inicial, checkpoints y guard final (2.252ms) | ▶ el guard del checkout candidato solo permite EOL sin cambios semánticos | ✔ acepta diferencias CRLF/LF sin contenido distinto (556.1777ms) | ✔ acepta EOL-only en JSON de evidencia fuera de la allowlist histórica (507.9336ms) | ... | npm notice run evaluapro@1.2.32 pipeline:contract:check | npm notice run node scripts/pipeline-contract-check.mjs",
+      "timestamp": "2026-11-30T14:23:27.482Z"
     },
     {
       "name": "docs_check",
       "command": "npm run docs:check",
       "status": "ok",
       "exitCode": 0,
-      "durationMs": 1543,
+      "durationMs": 1471,
       "resultSummary": "[docs] ok | npm notice run evaluapro@1.2.32 docs:check | npm notice run node scripts/docs.mjs --check",
-      "timestamp": "2026-11-30T14:20:19.931Z"
+      "timestamp": "2026-11-30T14:23:27.482Z"
     }
   ],
   "decisions": [
@@ -191,7 +197,8 @@
   "assumptions": [],
   "risks": [
     "La release estable sigue No-Go: la sesión Classroom respondió 401 y faltan artefacto firmado y E2E aislada de instalación/actualización.",
-    "La cobertura integral terminó con el plan anterior al cambio de reporter; el ajuste verbose ya validado aplica a futuras corridas."
+    "La cobertura integral terminó con el plan anterior al cambio de reporter; el ajuste verbose ya validado aplica a futuras corridas.",
+    "La verificación npm del workspace backend no llegó a Vitest porque pretest:omr:fingerprint:check detectó una huella OMR generada desactualizada; se dejó intacta por ser un cambio OMR ajeno al arreglo."
   ],
   "nextStep": "Continuar la promoción estable solo después de obtener evidencia autorizada de Classroom y completar los gates de instalador firmado y actualización aislada; conservar la versión 1.2.32.",
   "completion": {
@@ -201,7 +208,7 @@
   "repo": {
     "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\integrate-pending-20261129\\EvaluaPro",
     "branch": "codex/integrate-export-main-20261129",
-    "commit": "0a5d2504",
-    "workingTreeStatus": "M reports/qa/latest/global-grade.json\n?? .tmp/\n?? apps/backend/spa.traineddata"
+    "commit": "e429bd25",
+    "workingTreeStatus": "M docs/RELEASE_STATUS.md\n M docs/specs/SPEC-158_pruebas_locales_concurrencia.spec.md\n M reports/qa/latest/global-grade.json\n?? .tmp/\n?? apps/backend/spa.traineddata"
   }
 }

@@ -20,6 +20,10 @@
   fuerzan configuración de prueba y bases efímeras, sin leer ni copiar secretos
   de producción. La sesión Classroom respondió 401; y aún faltan CI/Installer
   Windows, artefacto firmado y E2E de instalación/actualización para este SHA.
+  La verificación backend vía workspace también detectó un bloqueo anterior a
+  Vitest: `pretest:omr:fingerprint:check` encuentra desalineada la huella generada
+  del evaluador. No se regeneró en este cambio porque ese ajuste pertenecería al
+  alcance OMR, no al aislamiento de los collectors.
   Por ello esta candidata sigue No-Go. Las correcciones de su alcance conservarán
   `1.2.32`; no se elevará otra versión para cada arreglo. En la consulta previa a
   GitHub no se encontraron tags/releases `1.2.31` o `1.2.32`; verificar el estado

@@ -4,7 +4,7 @@
 - sessionId: codex-perf-jwt-coverage-2026-11-30
 - parentSessionId: -
 - status: final
-- generatedAt: 2026-11-30T14:20:19.931Z
+- generatedAt: 2026-11-30T14:23:27.482Z
 - validationProfile: quick
 
 ## Agente
@@ -33,11 +33,12 @@
 - No publicar mientras Classroom y los gates de instalador estable sigan bloqueados
 
 ## Acciones
-- [ok] diagnóstico: El runtime instalado tenía JWT no vacío; el fallo ocurría porque collectors lanzados desde el checkout cargaban configuración de producción sin el entorno del launcher. (2026-11-30T14:20:19.931Z)
-- [ok] implementación: Se aisló NODE_ENV/flavor de prueba y DBs temporales, se eliminó el JWT estático del perfil business y se sustituyó prisma db push por DDL temporal no destructivo. (2026-11-30T14:20:19.931Z)
-- [ok] decisión de alcance: Se conservó perf:check:business porque mide rutas autenticadas del mismo producto Docente y está declarado en el pipeline; no es un módulo Business separado. (2026-11-30T14:20:19.931Z)
-- [ok] TDD: El test del reporter falló antes del cambio (3/4); pasó después (4/4), exigiendo verbose, blob, exclusividad y el mismo timeout. (2026-11-30T14:20:19.931Z)
-- [ok] validación: Cobertura local final exit 0: 77/77 lotes backend y merge; portal 11/11 archivos y 32/32 pruebas; cobertura mínima frontend. Los dos gates perf también pasaron. (2026-11-30T14:20:19.931Z)
+- [ok] diagnóstico: El runtime instalado tenía JWT no vacío; el fallo ocurría porque collectors lanzados desde el checkout cargaban configuración de producción sin el entorno del launcher. (2026-11-30T14:23:27.482Z)
+- [ok] implementación: Se aisló NODE_ENV/flavor de prueba y DBs temporales, se eliminó el JWT estático del perfil business y se sustituyó prisma db push por DDL temporal no destructivo. (2026-11-30T14:23:27.482Z)
+- [ok] decisión de alcance: Se conservó perf:check:business porque mide rutas autenticadas del mismo producto Docente y está declarado en el pipeline; no es un módulo Business separado. (2026-11-30T14:23:27.482Z)
+- [ok] TDD: El test del reporter falló antes del cambio (3/4); pasó después (4/4), exigiendo verbose, blob, exclusividad y el mismo timeout. (2026-11-30T14:23:27.482Z)
+- [ok] validación del reporter: Smoke Vitest real con reporter verbose más blob pasó 1/1; la configuración confirmó salida por caso y artefacto de cobertura. (2026-11-30T14:23:27.482Z)
+- [ok] validación: Cobertura local final exit 0: 77/77 lotes backend y merge; portal 11/11 archivos y 32/32 pruebas; cobertura mínima frontend. Los dos gates perf también pasaron. (2026-11-30T14:23:27.482Z)
 
 ## Archivos leidos
 - AGENTS.md
@@ -82,9 +83,9 @@
   resultado: omitido por perfil quick
 - perf_check: `npm run perf:check` -> omitido (exitCode=-, duracionMs=0)
   resultado: omitido por perfil quick
-- pipeline_contract_check: `npm run pipeline:contract:check` -> ok (exitCode=0, duracionMs=4003)
-  resultado: ✔ Stable Gate invoca el mismo guard para checkout inicial, checkpoints y guard final (2.4523ms) | ▶ el guard del checkout candidato solo permite EOL sin cambios semánticos | ✔ acepta diferencias CRLF/LF sin contenido distinto (561.6241ms) | ✔ acepta EOL-only en JSON de evidencia fuera de la allowlist histórica (517.8166ms) | ... | npm notice run evaluapro@1.2.32 pipeline:contract:check | npm notice run node scripts/pipeline-contract-check.mjs
-- docs_check: `npm run docs:check` -> ok (exitCode=0, duracionMs=1543)
+- pipeline_contract_check: `npm run pipeline:contract:check` -> ok (exitCode=0, duracionMs=3929)
+  resultado: ✔ Stable Gate invoca el mismo guard para checkout inicial, checkpoints y guard final (2.252ms) | ▶ el guard del checkout candidato solo permite EOL sin cambios semánticos | ✔ acepta diferencias CRLF/LF sin contenido distinto (556.1777ms) | ✔ acepta EOL-only en JSON de evidencia fuera de la allowlist histórica (507.9336ms) | ... | npm notice run evaluapro@1.2.32 pipeline:contract:check | npm notice run node scripts/pipeline-contract-check.mjs
+- docs_check: `npm run docs:check` -> ok (exitCode=0, duracionMs=1471)
   resultado: [docs] ok | npm notice run evaluapro@1.2.32 docs:check | npm notice run node scripts/docs.mjs --check
 
 ## Decisiones
@@ -98,10 +99,13 @@
 ## Riesgos abiertos
 - La release estable sigue No-Go: la sesión Classroom respondió 401 y faltan artefacto firmado y E2E aislada de instalación/actualización.
 - La cobertura integral terminó con el plan anterior al cambio de reporter; el ajuste verbose ya validado aplica a futuras corridas.
+- La verificación npm del workspace backend no llegó a Vitest porque pretest:omr:fingerprint:check detectó una huella OMR generada desactualizada; se dejó intacta por ser un cambio OMR ajeno al arreglo.
 
 ## Estado del arbol
 ```txt
-M reports/qa/latest/global-grade.json
+M docs/RELEASE_STATUS.md
+ M docs/specs/SPEC-158_pruebas_locales_concurrencia.spec.md
+ M reports/qa/latest/global-grade.json
 ?? .tmp/
 ?? apps/backend/spa.traineddata
 ```
