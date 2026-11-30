@@ -5,10 +5,13 @@
  * Limites: Mantener contrato y comportamiento observable del modulo.
  */
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import request from 'supertest';
-import { crearApp as crearAppBackend } from '../apps/backend/src/app';
-import { crearApp as crearAppPortal } from '../apps/portal_alumno_cloud/src/app';
+import type { crearApp as crearAppBackend } from '../apps/backend/src/app';
+import { prepararEntornoPerfAislado } from './perf-test-env';
+
+type BackendApp = ReturnType<typeof crearAppBackend>;
 
 type Medicion = {
   service: 'backend' | 'portal';
@@ -60,7 +63,7 @@ function percentil(valores: number[], q: number): number {
 }
 
 async function medirRuta(
-  app: ReturnType<typeof crearAppBackend>,
+  app: BackendApp,
   def: DefRuta,
   iterations: number,
   warmup: number
@@ -104,32 +107,53 @@ async function medirRuta(
 }
 
 async function run() {
+  prepararEntornoPerfAislado(process.env);
+
   const iterations = Math.max(10, Number.parseInt(process.env.PERF_ITERATIONS || '80', 10));
   const warmup = Math.max(1, Number.parseInt(process.env.PERF_WARMUP || '10', 10));
   const output = path.resolve(process.cwd(), process.env.PERF_REPORT_PATH || 'reports/perf/latest.json');
-  process.env.EVALUAPRO_LOG_SILENT = '1';
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'evaluapro-perf-'));
+  const backendDbPath = path.join(dataDir, 'backend.db').replace(/\\/g, '/');
+  const portalDbPath = path.join(dataDir, 'portal.db').replace(/\\/g, '/');
+  process.env.BACKEND_DATABASE_URL = `file:${backendDbPath}`;
+  process.env.DATABASE_URL = `file:${backendDbPath}`;
+  process.env.PORTAL_DATABASE_URL = `file:${portalDbPath}`;
 
-  const resultados: Medicion[] = [];
-  const backendApp = crearAppBackend();
-  const portalApp = crearAppPortal();
+  let disconnectBackend: (() => Promise<void>) | undefined;
+  let disconnectPortal: (() => Promise<void>) | undefined;
+  try {
+    const backendStore = await import('../apps/backend/src/infraestructura/baseDatos/sqlite');
+    const portalStore = await import('../apps/portal_alumno_cloud/src/infraestructura/baseDatos/sqlite');
+    const { crearApp: crearAppBackendRuntime } = await import('../apps/backend/src/app');
+    const { crearApp: crearAppPortal } = await import('../apps/portal_alumno_cloud/src/app');
+    disconnectBackend = backendStore.desconectarSqlite;
+    disconnectPortal = portalStore.desconectarSqlite;
 
-  for (const ruta of rutas) {
-    const app = ruta.service === 'backend' ? backendApp : portalApp;
-    const medicion = await medirRuta(app, ruta, iterations, warmup);
-    resultados.push(medicion);
+    const resultados: Medicion[] = [];
+    const backendApp = crearAppBackendRuntime();
+    const portalApp = crearAppPortal();
+
+    for (const ruta of rutas) {
+      const app = ruta.service === 'backend' ? backendApp : portalApp;
+      const medicion = await medirRuta(app, ruta, iterations, warmup);
+      resultados.push(medicion);
+    }
+
+    const payload: Resultado = {
+      generatedAt: new Date().toISOString(),
+      node: process.version,
+      iterations,
+      warmup,
+      results: resultados
+    };
+
+    await fs.mkdir(path.dirname(output), { recursive: true });
+    await fs.writeFile(output, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+    process.stdout.write(`[perf-collect] Reporte generado en ${output}\n`);
+  } finally {
+    await Promise.allSettled([disconnectBackend?.(), disconnectPortal?.()]);
+    await fs.rm(dataDir, { recursive: true, force: true });
   }
-
-  const payload: Resultado = {
-    generatedAt: new Date().toISOString(),
-    node: process.version,
-    iterations,
-    warmup,
-    results: resultados
-  };
-
-  await fs.mkdir(path.dirname(output), { recursive: true });
-  await fs.writeFile(output, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
-  process.stdout.write(`[perf-collect] Reporte generado en ${output}\n`);
 }
 
 run().catch((error) => {

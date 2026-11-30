@@ -10,9 +10,15 @@
 - La rama `main` consultada apunta a `6b838fdba199b094596c6093a0125d38369b3c1d`.
 - El checkout declara `1.2.32` como candidata para un conjunto significativo de
   estabilidad, identidad de build, versión única app/Hub y compatibilidad OMR.
-  Aún no está promovida, publicada ni verificada como instalación. Los gates
-  locales disponibles pasaron, pero el gate `perf:check` carece de
-  `JWT_SECRETO`; la sesión Classroom respondió 401; y aún faltan CI/Installer
+  Aún no está promovida, publicada ni verificada como instalación. La cobertura
+  local integral pasó: 77/77 lotes backend con merge exitoso, portal 11/11 archivos
+  y 32/32 pruebas, más la cobertura mínima frontend. Los dos gates locales de
+  rendimiento pasan: `perf:check` verifica 4 presupuestos y
+  `perf:check:business` verifica 6. El aviso previo de `JWT_SECRETO` provenía
+  del proceso de benchmark iniciado fuera del launcher; el secreto sí está
+  presente en la configuración de la instalación activa. Los collectors ahora
+  fuerzan configuración de prueba y bases efímeras, sin leer ni copiar secretos
+  de producción. La sesión Classroom respondió 401; y aún faltan CI/Installer
   Windows, artefacto firmado y E2E de instalación/actualización para este SHA.
   Por ello esta candidata sigue No-Go. Las correcciones de su alcance conservarán
   `1.2.32`; no se elevará otra versión para cada arreglo. En la consulta previa a

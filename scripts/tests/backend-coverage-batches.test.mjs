@@ -44,6 +44,17 @@ test('suites OMR costosas en cobertura corren aisladas con plazo suficiente', ()
   }
 });
 
+test('omrJobsWorkflow publica progreso por caso y conserva el artefacto blob de cobertura', () => {
+  const batch = buildCoveragePlan().batches.find(({ args }) => args.includes('tests/integracion/omrJobsWorkflow.test.ts'));
+
+  assert.ok(batch, 'falta el lote de cobertura de omrJobsWorkflow');
+  assert.equal(batch.exclusive, true, 'la suite OMR debe seguir ejecutándose aislada');
+  assert.equal(batch.timeoutMs, 35 * 60 * 1000, 'se conserva el límite existente sin ampliarlo');
+  assert.ok(batch.args.includes('--reporter=verbose'), 'cada caso debe reportarse al completarse');
+  assert.ok(batch.args.includes('--reporter=blob'), 'se conserva el artefacto para merge de cobertura');
+  assert.ok(!batch.args.includes('--reporter=default'), 'evita duplicar reportes de suite');
+});
+
 test('plantillas CRUD y preview corren aisladas sin ampliar el timeout de sus pruebas', () => {
   const batches = buildCoveragePlan().batches;
   const file = 'tests/integracion/plantillasCrudYPreview.test.ts';

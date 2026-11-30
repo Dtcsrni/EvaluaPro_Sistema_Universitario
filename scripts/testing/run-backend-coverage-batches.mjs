@@ -352,13 +352,14 @@ function batchArgs(name, filters) {
   const pool = filters.some((filter) => String(filter).includes('sincronizacion.dos-equipos.e2e.test.ts'))
     ? '--pool=threads'
     : '--pool=forks';
+  const reporter = filters.includes('tests/integracion/omrJobsWorkflow.test.ts') ? 'verbose' : 'default';
   return [
     'vitest',
     'run',
     '--coverage',
     ...filters,
     pool,
-    '--reporter=default',
+    `--reporter=${reporter}`,
     '--reporter=blob',
     `--outputFile.blob=${path.join('.vitest-reports', 'backend-coverage-batches', `${name}.blob.json`)}`,
     ...zeroThresholdArgs,
