@@ -86,6 +86,16 @@
   el SHA del arreglo; la candidata permanece No-Go y conserva `1.2.32`.
 - El preflight Classroom disponible respondió 401; por tanto no existe evidencia
   de E2E real para esta candidata. Los tests y mocks no satisfacen ese requisito.
+- En CI para `1d4c65a1d9ab0b7e6fc839a54d874c93f80fd0c0`, el gate backend falló en
+  `omrJobsWorkflow.test.ts`: la prueba de copias compartidas esperaba que dos
+  exámenes siempre tuvieran variantes incompatibles. La política `shared` conserva
+  el orden de opciones de reactivos comunes, pero la selección/orden/cantidad de
+  preguntas puede variar y dos mapas pueden coincidir. Se actualizó SPEC-128 y los
+  avisos UI para reflejar el contrato aprobado por SPEC-068/156. El test ahora
+  invalida explícitamente la evidencia firmada del destino para verificar el
+  rechazo seguro sin depender de una colisión aleatoria. Prueba backend focal
+  1/1, pruebas UI 37/37 y WCAG 103/103 pasan localmente; falta CI del nuevo SHA.
+  Esta corrección conserva `1.2.32`; no se publicó ni promovió una release.
 
 ## Qué cuenta como release completa
 

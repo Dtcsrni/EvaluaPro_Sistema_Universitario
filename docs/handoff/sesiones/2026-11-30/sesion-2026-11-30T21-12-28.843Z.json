@@ -1,0 +1,264 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "sesion-2026-11-30T21-12-28.843Z",
+  "status": "final",
+  "generatedAt": "2026-11-30T21:17:29.765Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "OpenAI",
+    "kind": "assistant",
+    "channel": "Codex desktop"
+  },
+  "request": {
+    "summary": "Corregir el fallo intermitente de CI en la prueba OMR de copias compartidas y alinear su contrato visible."
+  },
+  "objective": "Eliminar la expectativa aleatoria sobre variantes shared, aclarar el contrato y dejar la candidata 1.2.32 lista para validar en CI del SHA corregido.",
+  "scope": [
+    "Prueba de integración OMR de copias compartidas",
+    "Avisos de generación de lotes",
+    "SPEC-128 y estado de release"
+  ],
+  "constraints": [
+    "No cambiar el algoritmo de generación OMR",
+    "No elevar versión por este arreglo",
+    "Conservar cambios preexistentes en reports/qa/latest/global-grade.json, .tmp/ y apps/backend/spa.traineddata",
+    "No publicar release hasta gates exactos y evidencia externa requeridos"
+  ],
+  "actions": [
+    {
+      "type": "validation",
+      "summary": "Ejecucion de backend_omr_focal",
+      "timestamp": "2026-11-30T21:17:29.765Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de frontend_focal",
+      "timestamp": "2026-11-30T21:17:29.765Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de guard_wcag",
+      "timestamp": "2026-11-30T21:17:29.765Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de lint",
+      "timestamp": "2026-11-30T21:17:29.765Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de typecheck",
+      "timestamp": "2026-11-30T21:17:29.765Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de docs_check",
+      "timestamp": "2026-11-30T21:17:29.765Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de sdd_audit",
+      "timestamp": "2026-11-30T21:17:29.765Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de tdd_enforcement",
+      "timestamp": "2026-11-30T21:17:29.765Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de ci_policy_audit",
+      "timestamp": "2026-11-30T21:17:29.765Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de version_check",
+      "timestamp": "2026-11-30T21:17:29.765Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de git_diff_check",
+      "timestamp": "2026-11-30T21:17:29.765Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de github_ci_previous_sha",
+      "timestamp": "2026-11-30T21:17:29.765Z",
+      "status": "falla"
+    }
+  ],
+  "files": {
+    "read": [
+      "AGENTS.md",
+      "apps/backend/src/modulos/modulo_generacion_pdf/application/usecases/generacionPlantillas.ts",
+      "apps/backend/src/modulos/modulo_escaneo_omr/controladorIngestaPdfOmr.ts",
+      "apps/backend/tests/integracion/omrJobsWorkflow.test.ts",
+      "apps/frontend/src/apps/app_docente/features/plantillas/confirmacionGeneracionLote.ts",
+      "apps/frontend/src/apps/app_docente/features/plantillas/components/PlantillasConsolaGeneracion.tsx",
+      "apps/frontend/tests/confirmacionGeneracionLote.test.ts",
+      "apps/frontend/tests/plantillas.refactor.test.tsx",
+      "docs/specs/SPEC-068_generacion_lotes_pdf_integridad.spec.md",
+      "docs/specs/SPEC-128_omr_copias_multiples_mismo_formulario.spec.md",
+      "docs/specs/SPEC-156_aislamiento_preview_plantillas_cobertura.spec.md",
+      "docs/RELEASE_STATUS.md"
+    ],
+    "changed": [
+      "apps/backend/tests/integracion/omrJobsWorkflow.test.ts",
+      "apps/frontend/src/apps/app_docente/features/plantillas/components/PlantillasConsolaGeneracion.tsx",
+      "apps/frontend/src/apps/app_docente/features/plantillas/confirmacionGeneracionLote.ts",
+      "apps/frontend/tests/confirmacionGeneracionLote.test.ts",
+      "apps/frontend/tests/plantillas.refactor.test.tsx",
+      "docs/RELEASE_STATUS.md",
+      "docs/specs/SPEC-128_omr_copias_multiples_mismo_formulario.spec.md"
+    ],
+    "artifacts": [
+      "docs/handoff/sesiones/2026-11-30/sesion-2026-11-30T21-12-28.843Z.json",
+      "docs/handoff/sesiones/2026-11-30/sesion-2026-11-30T21-12-28.843Z.md"
+    ]
+  },
+  "commands": [
+    {
+      "name": "backend_omr_focal",
+      "command": "npm -C apps/backend run test -- tests/integracion/omrJobsWorkflow.test.ts -t 'exige variante compatible al reasignar copias y evita calificar otro examen'",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 68330,
+      "resultSummary": "1 passed, 16 skipped; isolated SQLite; required local loopback authorization.",
+      "timestamp": "2026-11-30T21:17:29.765Z"
+    },
+    {
+      "name": "frontend_focal",
+      "command": "npm -C apps/frontend run test -- tests/confirmacionGeneracionLote.test.ts tests/plantillas.refactor.test.tsx",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 9047,
+      "resultSummary": "2 files passed, 37 tests passed.",
+      "timestamp": "2026-11-30T21:17:29.765Z"
+    },
+    {
+      "name": "guard_wcag",
+      "command": "npm run guard:wcag",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 10000,
+      "resultSummary": "103/103 contrast pairs passed; policy, semantic base and CSS diff passed.",
+      "timestamp": "2026-11-30T21:17:29.765Z"
+    },
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 20000,
+      "resultSummary": "All workspace ESLint checks passed with zero warnings.",
+      "timestamp": "2026-11-30T21:17:29.765Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 10000,
+      "resultSummary": "Backend, frontend and portal typechecks passed.",
+      "timestamp": "2026-11-30T21:17:29.765Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3878,
+      "resultSummary": "[docs] ok.",
+      "timestamp": "2026-11-30T21:17:29.765Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit -- --strict",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3701,
+      "resultSummary": "All project specifications valid.",
+      "timestamp": "2026-11-30T21:17:29.765Z"
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 5157,
+      "resultSummary": "Coverage exclusion debt gate passed; 7 entries checked.",
+      "timestamp": "2026-11-30T21:17:29.765Z"
+    },
+    {
+      "name": "ci_policy_audit",
+      "command": "npm run ci:policy:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 25000,
+      "resultSummary": "Policy suite passed, including pipeline contract, release/security policy, traceability/handoff and strict SDD audit.",
+      "timestamp": "2026-11-30T21:17:29.765Z"
+    },
+    {
+      "name": "version_check",
+      "command": "npm run version:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3796,
+      "resultSummary": "All projections remain aligned at 1.2.32.",
+      "timestamp": "2026-11-30T21:17:29.765Z"
+    },
+    {
+      "name": "git_diff_check",
+      "command": "git diff --check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 900,
+      "resultSummary": "No whitespace errors.",
+      "timestamp": "2026-11-30T21:17:29.765Z"
+    },
+    {
+      "name": "github_ci_previous_sha",
+      "command": "GitHub Actions Core Backend/Portal for 1d4c65a1d9ab0b7e6fc839a54d874c93f80fd0c0",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "omrJobsWorkflow expected guaranteed incompatibility between shared variants; test assumption conflicted with approved shared-policy behavior.",
+      "timestamp": "2026-11-30T21:17:29.765Z"
+    }
+  ],
+  "decisions": [
+    "Preserve shared generation semantics from SPEC-068/SPEC-156: common option order, with question selection/order/count allowed to vary for page capacity.",
+    "Make the OMR safety test deterministic by explicitly invalidating the target recovery manifest; incompatible or untrusted target remains ungradable.",
+    "Align SPEC-128 and UI warning with actual contract; keep release version 1.2.32."
+  ],
+  "assumptions": [],
+  "risks": [
+    "The corrected changes still need CI on their exact pushed SHA.",
+    "Stable promotion remains No-Go: Classroom preflight returned 401 and signed artifact/install-update/data-preservation/rollback evidence is still pending.",
+    "Local focused tests do not replace complete release gates or real-scanned OMR validation."
+  ],
+  "nextStep": "Create a selective commit and push; validate all required GitHub checks against the exact SHA. Keep the release unpublished until those gates and the required Classroom and installer evidence pass.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\integrate-pending-20261129\\EvaluaPro",
+    "branch": "codex/integrate-export-main-20261129",
+    "commit": "1d4c65a1",
+    "workingTreeStatus": "M apps/backend/tests/integracion/omrJobsWorkflow.test.ts\n M apps/frontend/src/apps/app_docente/features/plantillas/components/PlantillasConsolaGeneracion.tsx\n M apps/frontend/src/apps/app_docente/features/plantillas/confirmacionGeneracionLote.ts\n M apps/frontend/tests/confirmacionGeneracionLote.test.ts\n M apps/frontend/tests/plantillas.refactor.test.tsx\n M docs/RELEASE_STATUS.md\n M docs/specs/SPEC-128_omr_copias_multiples_mismo_formulario.spec.md\n M reports/qa/latest/global-grade.json\n?? .tmp/\n?? apps/backend/spa.traineddata\n?? docs/handoff/sesiones/2026-11-30/sesion-2026-11-30T21-12-28.843Z.json\n?? docs/handoff/sesiones/2026-11-30/sesion-2026-11-30T21-12-28.843Z.md"
+  }
+}

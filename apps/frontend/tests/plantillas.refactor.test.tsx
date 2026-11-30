@@ -405,13 +405,14 @@ describe('plantillas refactor y navegación por pestañas (SPEC-034)', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Generar Paquete PDF\/OMR/i }));
     fireEvent.change(screen.getByRole('combobox', { name: /Plantilla base para el examen/i }), { target: { value: 'pla-1' } });
     fireEvent.click(screen.getByRole('radio', { name: /Una variante común para toda la materia/i }));
-    expect(screen.getByRole('alert')).toHaveTextContent(/mismo orden de preguntas y opciones/i);
-    expect(screen.getByRole('alert')).toHaveTextContent(/Cada examen conservará su QR y folio propios/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/reactivos comunes conservan el mismo orden de opciones/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/selección, el orden y la cantidad de preguntas pueden variar/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Cada examen conserva QR y folio propios/i);
 
     fireEvent.click(screen.getByRole('button', { name: /Generar lote PDF consolidado \(1 alumno\)/i }));
     const dialogo = await screen.findByRole('alertdialog', { name: /Confirmar formulario compartido para toda la materia/i });
     expect(dialogo).toHaveClass('confirm-dialog--warning');
-    expect(dialogo).toHaveTextContent(/misma clave de respuestas/i);
+    expect(dialogo).toHaveTextContent(/variante y la clave del alumno coinciden con el formulario/i);
     expect(dialogo).toHaveTextContent(/riesgo de copiar respuestas/i);
     expect(within(dialogo).getByRole('button', { name: /Sí, generar formulario compartido/i })).toBeInTheDocument();
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
