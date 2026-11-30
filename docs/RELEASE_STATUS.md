@@ -10,8 +10,9 @@
 - La rama `main` consultada apunta a `6b838fdba199b094596c6093a0125d38369b3c1d`.
 - El checkout declara `1.2.32` como candidata para un conjunto significativo de
   estabilidad, identidad de build, versión única app/Hub y compatibilidad OMR.
-  Aún no está promovida, publicada ni verificada como instalación; la instalación
-  local previamente observada seguía en `1.2.31`. El cierre local de cobertura
+  Aún no está promovida ni publicada. La lectura actual del `package.json`
+  instalado confirma `1.2.31` y el ejecutable existe, pero falta `manifest.json`;
+  no hay procesos ni listeners de API/UI/broker. El cierre local de cobertura
   más reciente reutilizó los 76 blobs de lotes que ya habían pasado, regeneró
   el blob de plantillas tras corregir una aserción probabilística (9/9 pruebas
   con cobertura, 79.61 s) y fusionó los 77 blobs con exit 0; no repitió el runner
@@ -26,7 +27,11 @@
   usan bases efímeras; no leen ni copian secretos de producción. La sesión
   Classroom respondió 401. Aún faltan CI/Installer Windows para el SHA candidato,
   artefacto firmado, evidencia QA fresca y E2E aislada de instalación,
-  actualización, preservación de datos y rollback.
+  actualización, preservación de datos y rollback. La primera ejecución de CI para
+  `d059caf9c06b118026ef4a4ba170d889345fa210` falló en `docs-check`: `routes-check`
+  no reconocía el validador multipart explícito de los nuevos endpoints XLSX. El
+  gate señaló `rutasAnaliticas.ts`; se agregó validación nombrada del archivo y
+  pruebas focales, y queda pendiente repetir CI en el SHA con la corrección.
   La huella generada del evaluador OMR fue regenerada y su verificador pasó; no
   cambió el comportamiento de calificación. Por ello esta candidata sigue No-Go.
   Las correcciones de esta candidata conservarán `1.2.32`; no se elevará otra

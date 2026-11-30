@@ -21,9 +21,10 @@ function envFlag(nombre, defaultValue = true) {
 const STRICT_PATHS = envFlag('ROUTES_CHECK_STRICT_PATHS', true);
 // These middleware parse and validate non-JSON request bodies themselves.
 // Keep the set explicit: a route may bypass validarCuerpo only when its named
-// middleware owns a strict, tested body contract (for example, a binary stream).
+// middleware owns a strict, tested body contract (binary or multipart upload).
 const MIDDLEWARES_VALIDACION_CUERPO_ESTRICTA = new Set([
-  'recibirInstantaneaLocal'
+  'recibirInstantaneaLocal',
+  'validarArchivoPlantillaXlsx'
 ]);
 const STRICT_PORTAL_METHODS = envFlag('ROUTES_CHECK_STRICT_PORTAL_METHODS', true);
 

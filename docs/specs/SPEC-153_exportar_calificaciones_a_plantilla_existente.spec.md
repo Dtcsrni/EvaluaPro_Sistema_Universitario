@@ -1,8 +1,8 @@
 ---
 id: SPEC-153
 titulo: Exportar calificaciones a plantilla XLSX existente desde EvaluaPro
-version: 1.0.0
-fecha: 2026-11-28
+version: 1.1.0
+fecha: 2026-11-30
 autor: Codex
 modulo: modulo_analiticas
 estado: implemented
@@ -50,6 +50,14 @@ el archivo fuente no se modifica ni se guarda en la base de datos.
   discrepancia; guardar la calificación validada en la base de datos de EvaluaPro; leerla
   nuevamente y conciliarla por examen/alumno; después exportar desde la proyección
   persistida. No exportar valores temporales ni notas con validación pendiente.
+- **REQ-011:** Los endpoints de vista previa y descarga validan estrictamente `periodoId`
+  y aceptan solo un archivo multipart `archivo`, obligatorio, no vacío, `.xlsx` y de hasta
+  8 MiB. Rechazan campos multipart adicionales y libros XLSX inválidos antes de generar
+  la salida.
+- **REQ-012:** La política `routes-check` acepta un middleware nombrado de validación
+  multipart solo si valida explícitamente la presencia y límites del archivo, y las
+  pruebas cubren sus rutas y la validación de libro XLSX; no se exenta la ruta de su
+  contrato de entrada estricto.
 
 ## Criterios de Aceptación
 
@@ -73,8 +81,10 @@ el archivo fuente no se modifica ni se guarda en la base de datos.
 | --- | --- | --- | --- |
 | REQ-001, REQ-004, REQ-007 | Flujo GUI de selección, vista previa y descarga | `apps/frontend/tests/seccionCalificaciones.manualSelector.test.tsx` | Implementado; test focal aprobado |
 | REQ-002, REQ-003, REQ-005, REQ-006, REQ-008 | Completar plantilla sin cambiar identidad, fórmulas o estructura | `apps/backend/tests/analiticas.xlsx.plantilla.test.ts` | Implementado; tests focales aprobados y verificación con libro real en memoria |
-| REQ-009 | Acceso con permisos de la sección de reportes | `apps/frontend/tests/seccionCalificaciones.manualSelector.test.tsx`; `scripts/api/check-openapi-contract.mjs` | Implementado con `analiticas:leer`; contrato por verificar |
+| REQ-009 | Acceso con permisos de la sección de reportes | `apps/frontend/tests/seccionCalificaciones.manualSelector.test.tsx`; `scripts/api/check-openapi-contract.mjs` | Implementado con `analiticas:leer`; contrato OpenAPI aprobado |
 | REQ-010 | Orden de validación del examen, persistencia/read-back y exportación de datos guardados | `apps/frontend/tests/seccionCalificaciones.manualSelector.test.tsx`; `apps/backend/tests/analiticas.xlsx.plantilla.test.ts`; `apps/backend/src/modulos/modulo_analiticas/controladorAnaliticas.ts` | Fuente canónica en BD verificada en controlador; mensaje de secuencia cubierto por prueba |
+| REQ-011 | Contrato estricto de carga XLSX: requerido, no vacío, extensión, límite y estructura del libro | `apps/backend/tests/analiticas.xlsx.plantilla.test.ts` | 6/6 tests de plantilla; middleware cubre ausente/vacío/extensión/tamaño y servicio valida estructura XLSX |
+| REQ-012 | Reconocimiento de validación multipart estricta por routes-check y uso en ambos endpoints | `scripts/tests/routes-check.contract.test.mjs` | 2/2; `npm run docs:check` exit 0 |
 
 ## Alcance aprobado
 

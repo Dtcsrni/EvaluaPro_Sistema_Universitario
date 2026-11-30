@@ -4,7 +4,7 @@
 - sessionId: codex-perf-jwt-coverage-2026-11-30
 - parentSessionId: -
 - status: final
-- generatedAt: 2026-11-30T17:29:39.876Z
+- generatedAt: 2026-11-30T17:42:49.958Z
 - validationProfile: quick
 
 ## Agente
@@ -15,10 +15,10 @@
 - channel: Codex desktop
 
 ## Solicitud
-- Estabilizar EvaluaPro 1.2.32; transferir la recuperación API y el pendiente del lote del hilo Revisar lote contestado; mantener No-Go hasta los gates y la evidencia de release.
+- Estabilizar EvaluaPro 1.2.32, transferir Revisar lote contestado, corregir el fallo de docs-check detectado por CI y mantener No-Go hasta la validación completa.
 
 ## Objetivo
-- Conservar una candidata 1.2.32 estable y coherente, corregir la cobertura y los collectors de rendimiento, transferir el trabajo API del lote contestado y promover solo tras gates exactos de release.
+- Conservar una candidata estable 1.2.32 con collectors de performance aislados, cobertura determinista y carga XLSX estrictamente validada; integrar el trabajo API del lote y promover solo tras gates exactos de release.
 
 ## Alcance
 - Aislamiento de entorno JWT para benchmarks locales del producto Docente
@@ -26,6 +26,7 @@
 - Suite de plantillas y capacidad física por examen
 - Trazabilidad SDD/TDD y estado candidato de release
 - Integración del contexto del hilo Revisar lote contestado y autenticación API local
+- Corrección multipart XLSX y routes-check a partir del fallo CI del SHA d059caf9
 
 ## Restricciones
 - No leer, copiar, inventar ni exponer secretos de producción
@@ -45,6 +46,8 @@
 - [ok] release: GitHub sigue en hub-v1.2.29; 1.2.32 permanece No-Go por falta de CI del SHA candidato, artefacto firmado/E2E de actualización y Classroom real de solo lectura con sesión válida. (2026-11-30T17:19:41.580Z)
 - [ok] traspaso de hilo: Se revisó Revisar lote contestado; la corrección de recuperación API ya está en este checkout y el lote PDF queda registrado como pendiente por falta de runtime/sesión live. (2026-11-30T17:29:39.876Z)
 - [falla] salud runtime local: Los GET de salud de API, UI y broker no obtuvieron respuesta; no se reinició ni modificó el runtime. (2026-11-30T17:29:39.876Z)
+- [falla] fallo CI diagnóstico: CI Checks run 2134 para d059caf9 falló en docs-check: dos POST multipart XLSX no se reconocían como rutas con validación estricta. (2026-11-30T17:42:49.958Z)
+- [ok] corrección TDD: La prueba focal pasó primero en rojo por export faltante; validador multipart estricto y routes-check acotado dejaron el test XLSX 6/6, rutas 2/2, lint, typecheck y SDD en verde. (2026-11-30T17:42:49.958Z)
 
 ## Archivos leidos
 - AGENTS.md
@@ -126,6 +129,18 @@
   resultado: 52/52 pruebas pasaron; incluye recuperación persistida, un reintento protegido y credencial ausente/revocada.
 - local_runtime_health_get: `GET API /api/salud/live, UI / y broker /api/status en 127.0.0.1` -> falla (exitCode=1, duracionMs=2000)
   resultado: Los tres servicios no respondieron dentro del timeout; solo consultas GET, sin cambios al runtime.
+- xlsx_route_tests: `npm --prefix apps/backend test -- tests/analiticas.xlsx.plantilla.test.ts` -> ok (exitCode=0, duracionMs=2570)
+  resultado: 6/6 pruebas; incluye archivo ausente, vacío, extensión, tamaño y procesamiento estructural.
+- routes_check_contract: `node --test scripts/tests/routes-check.contract.test.mjs` -> ok (exitCode=0, duracionMs=1695)
+  resultado: 2/2 pruebas; routes-check acepta únicamente los middlewares multipart y binario explícitamente validados.
+- backend_lint: `npm --prefix apps/backend run lint` -> ok (exitCode=0, duracionMs=11800)
+  resultado: ESLint backend sin errores.
+- backend_typecheck: `npm --prefix apps/backend run typecheck` -> ok (exitCode=0, duracionMs=7756)
+  resultado: Typecheck backend pasó y Prisma Client se generó.
+- sdd_strict_after_xlsx: `npm run sdd:audit -- --strict` -> ok (exitCode=0, duracionMs=3654)
+  resultado: Auditoría estricta de especificaciones aprobada.
+- ci_checks_d059caf9: `GitHub Actions CI Checks run 2134, Core Contract/Docs/Gov, docs-check` -> falla (exitCode=1, duracionMs=0)
+  resultado: routes-check detectó dos rutas POST multipart XLSX sin middleware nombrado estricto; fix aplicado en el worktree, CI nuevo pendiente.
 
 ## Decisiones
 - Mantener perf:check:business porque mide rutas autenticadas del mismo perfil Docente.
@@ -136,6 +151,9 @@
 - La recuperación de credencial de scripts/api/evaluapro-client.mjs ya está integrada en HEAD y las pruebas actuales cubren la restauración y reintento acotado.
 - El perfil perf:check:business se conserva porque mide rutas autenticadas del mismo producto Docente, no un producto de alcance separado.
 - No se escribieron calificaciones del lote: el runtime no respondió y falta comprobar la sesión real.
+- Los dos POST XLSX no llevan JSON: el cuerpo es un único archivo multipart. La ruta ahora valida presencia, buffer, extensión y límite; multer limita a un archivo/cero campos y el servicio valida la estructura XLSX.
+- routes-check reconoce el middleware con allowlist explícita; no se omite la regla de entradas estrictas.
+- El PR #336 permanece borrador; el fallo de CI de d059caf9 se corrige en el siguiente SHA, aún no ejecutado.
 
 ## Supuestos
 - Sin supuestos declarados.
@@ -148,6 +166,8 @@
 - test:tdd:enforcement:ci valida deuda de exclusiones de cobertura; el orden Rojo-Verde se documenta como evidencia de sesión y no queda probado automáticamente por ese alias.
 - El lote Documento 20-nov-26.pdf del hilo Revisar lote contestado sigue pendiente: API/UI/broker no respondieron en los GET actuales, por lo que no se pudo validar autenticación real ni calificar/leer de retorno.
 - El cambio de recuperación API ya está en el checkout y la suite cliente pasó 52/52; la prueba live del runtime y el lote siguen siendo evidencia pendiente.
+- CI run 2134 del SHA d059caf9 falló en docs-check/routes-check porque no reconocía el validador multipart XLSX. Fix focal aprobado localmente; el SHA corregido aún requiere CI.
+- El ejecutable instalado y package.json 1.2.31 existen, pero no se halló manifest.json y no hay procesos/listeners locales; instalación de 1.2.32 y batch live siguen bloqueados.
 
 ## Estado del arbol
 ```txt
@@ -159,7 +179,7 @@ M docs/RELEASE_STATUS.md
 ```
 
 ## Siguiente paso recomendado
-- Revisar staging selectivo, commit/push y gates del SHA exacto. Mantener No-Go hasta CI, instalador firmado y E2E de instalación/actualización/datos/rollback. Cuando vuelva el runtime, ejecutar preflight API vigente y terminar la revisión/autocalificación auditada del lote con lectura de retorno.
+- Cometer selectivamente la validación multipart y su TDD/SDD, subir el nuevo SHA y seguir los workflows de la PR #336. No publicar ni instalar mientras falte CI completo, instalador firmado, E2E de actualización/rollback y runtime API autenticado.
 
 ## Artefactos generados
 - docs/handoff/sesiones/2026-11-30/codex-perf-jwt-coverage-2026-11-30.json

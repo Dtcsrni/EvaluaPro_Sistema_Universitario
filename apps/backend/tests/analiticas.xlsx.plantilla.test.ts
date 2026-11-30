@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { completarPlantillaCalificaciones, previsualizarPlantillaCalificaciones } from '../src/modulos/modulo_analiticas/servicioPlantillaCalificaciones.js';
+import { validarArchivoPlantillaXlsx } from '../src/modulos/modulo_analiticas/rutasAnaliticas.js';
 
 const matricula = 'M-001';
 
@@ -39,6 +40,23 @@ const filaPeriodo = {
 };
 
 describe('exportación de calificaciones sobre plantilla XLSX', () => {
+  it('valida el archivo multipart obligatorio y su límite antes de procesar la plantilla', () => {
+    const capturarError = (file: unknown) => {
+      let error: unknown;
+      validarArchivoPlantillaXlsx({ file } as never, {} as never, (siguiente) => { error = siguiente; });
+      return error as { codigo?: string; estadoHttp?: number } | undefined;
+    };
+
+    expect(capturarError(undefined)).toMatchObject({ codigo: 'ARCHIVO_REQUERIDO', estadoHttp: 400 });
+    expect(capturarError({ originalname: 'lista.xlsx', buffer: Buffer.alloc(0) }))
+      .toMatchObject({ codigo: 'ARCHIVO_REQUERIDO', estadoHttp: 400 });
+    expect(capturarError({ originalname: 'lista.csv', buffer: Buffer.from('PK') }))
+      .toMatchObject({ codigo: 'ARCHIVO_NO_SOPORTADO', estadoHttp: 400 });
+    expect(capturarError({ originalname: 'lista.xlsx', buffer: Buffer.alloc(8 * 1024 * 1024 + 1) }))
+      .toMatchObject({ codigo: 'ARCHIVO_NO_SOPORTADO', estadoHttp: 400 });
+    expect(capturarError({ originalname: 'lista.xlsx', buffer: Buffer.from('PK') })).toBeUndefined();
+  });
+
   it('previsualiza por matrícula y actualiza entradas sin tocar fórmulas, estilos ni otras hojas', async () => {
     const original = await crearPlantilla();
     const resultado = await completarPlantillaCalificaciones(original, [filaPeriodo]);
