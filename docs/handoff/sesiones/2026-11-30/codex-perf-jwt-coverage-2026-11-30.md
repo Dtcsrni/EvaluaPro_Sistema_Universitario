@@ -4,7 +4,7 @@
 - sessionId: codex-perf-jwt-coverage-2026-11-30
 - parentSessionId: -
 - status: final
-- generatedAt: 2026-11-30T14:23:27.482Z
+- generatedAt: 2026-11-30T17:29:39.876Z
 - validationProfile: quick
 
 ## Agente
@@ -15,30 +15,36 @@
 - channel: Codex desktop
 
 ## Solicitud
-- Aislar los gates locales de rendimiento del JWT productivo, confirmar si el perfil business corresponde a Docente y mejorar el progreso visible de cobertura OMR.
+- Estabilizar EvaluaPro 1.2.32; transferir la recuperación API y el pendiente del lote del hilo Revisar lote contestado; mantener No-Go hasta los gates y la evidencia de release.
 
 ## Objetivo
-- Evitar falsos bloqueos por JWT ausente en procesos de prueba, conservar únicamente benchmarks del alcance Docente y hacer observable el avance de omrJobsWorkflow sin reducir pruebas ni relajar timeouts.
+- Conservar una candidata 1.2.32 estable y coherente, corregir la cobertura y los collectors de rendimiento, transferir el trabajo API del lote contestado y promover solo tras gates exactos de release.
 
 ## Alcance
-- Collectors locales de rendimiento de backend y portal
-- Perfil autenticado de rendimiento Docente
-- Runner y reporter de cobertura para omrJobsWorkflow
-- Trazabilidad SDD y estado de releases
+- Aislamiento de entorno JWT para benchmarks locales del producto Docente
+- Runner de cobertura backend y pruebas modulares
+- Suite de plantillas y capacidad física por examen
+- Trazabilidad SDD/TDD y estado candidato de release
+- Integración del contexto del hilo Revisar lote contestado y autenticación API local
 
 ## Restricciones
 - No leer, copiar, inventar ni exponer secretos de producción
-- No cambiar el control JWT de producción ni incrementar la versión del producto
-- Preservar .tmp/, spa.traineddata y el artefacto de calificaciones fuera del alcance
-- No publicar mientras Classroom y los gates de instalador estable sigan bloqueados
+- No cambiar notas, Classroom ni datos de la instalación
+- Preservar .tmp/, apps/backend/spa.traineddata y reports/qa/latest/global-grade.json fuera del commit
+- No instalar ni publicar artefactos candidatos mientras falten gates obligatorios
+- No incrementar 1.2.32 por arreglos de tooling o documentación
 
 ## Acciones
-- [ok] diagnóstico: El runtime instalado tenía JWT no vacío; el fallo ocurría porque collectors lanzados desde el checkout cargaban configuración de producción sin el entorno del launcher. (2026-11-30T14:23:27.482Z)
-- [ok] implementación: Se aisló NODE_ENV/flavor de prueba y DBs temporales, se eliminó el JWT estático del perfil business y se sustituyó prisma db push por DDL temporal no destructivo. (2026-11-30T14:23:27.482Z)
-- [ok] decisión de alcance: Se conservó perf:check:business porque mide rutas autenticadas del mismo producto Docente y está declarado en el pipeline; no es un módulo Business separado. (2026-11-30T14:23:27.482Z)
-- [ok] TDD: El test del reporter falló antes del cambio (3/4); pasó después (4/4), exigiendo verbose, blob, exclusividad y el mismo timeout. (2026-11-30T14:23:27.482Z)
-- [ok] validación del reporter: Smoke Vitest real con reporter verbose más blob pasó 1/1; la configuración confirmó salida por caso y artefacto de cobertura. (2026-11-30T14:23:27.482Z)
-- [ok] validación: Cobertura local final exit 0: 77/77 lotes backend y merge; portal 11/11 archivos y 32/32 pruebas; cobertura mínima frontend. Los dos gates perf también pasaron. (2026-11-30T14:23:27.482Z)
+- [ok] diagnóstico: La cobertura había fallado porque una aserción exigía que ocho conteos variaran; SPEC-068 solo permite esa variación y la muestra observada produjo conteos iguales. (2026-11-30T17:19:41.580Z)
+- [ok] corrección de prueba: Se reemplazó la expectativa probabilística por límites de capacidad e igualdad exacta entre el mapa de preguntas y questionMap; no cambió el generador. (2026-11-30T17:19:41.580Z)
+- [ok] TDD: El parser de progreso falló primero por export ausente y después pasó; el progreso público solo contiene contador, estado y duración, mientras el log completo permanece en archivo. (2026-11-30T17:19:41.580Z)
+- [ok] cobertura backend: La suite de plantillas pasó 9/9 con cobertura en 79.61 s; se sustituyó el blob fallido y el merge de los 77 blobs terminó con exit 0, reutilizando los otros 76 blobs ya verdes. (2026-11-30T17:19:41.580Z)
+- [ok] cobertura portal y frontend: Portal coverage 11/11 archivos y 32/32 pruebas; frontend coverage mínimo exit 0 con 79.14% líneas. (2026-11-30T17:19:41.580Z)
+- [ok] JWT y rendimiento: El contrato aislado pasó 3/3; perf:check aprobó 4 presupuestos y perf:check:business 6 usando entorno/DB de prueba, sin JWT de producción. (2026-11-30T17:19:41.580Z)
+- [ok] gates locales: Lint, typecheck, SDD strict, auditoría de políticas, docs check, contrato API, versión y huella OMR pasaron. (2026-11-30T17:19:41.580Z)
+- [ok] release: GitHub sigue en hub-v1.2.29; 1.2.32 permanece No-Go por falta de CI del SHA candidato, artefacto firmado/E2E de actualización y Classroom real de solo lectura con sesión válida. (2026-11-30T17:19:41.580Z)
+- [ok] traspaso de hilo: Se revisó Revisar lote contestado; la corrección de recuperación API ya está en este checkout y el lote PDF queda registrado como pendiente por falta de runtime/sesión live. (2026-11-30T17:29:39.876Z)
+- [falla] salud runtime local: Los GET de salud de API, UI y broker no obtuvieron respuesta; no se reinició ni modificó el runtime. (2026-11-30T17:29:39.876Z)
 
 ## Archivos leidos
 - AGENTS.md
@@ -50,56 +56,98 @@
 - scripts/tests/backend-coverage-batches.test.mjs
 - ci/pipeline.matrix.json
 - ci/pipeline.contract.md
-
-## Archivos cambiados
-- docs/AUTO_ENV.md
-- docs/RELEASE_STATUS.md
+- README.md
+- docs/README.md
+- docs/POLITICA_TDD.md
+- docs/specs/SPEC-156_aislamiento_preview_plantillas_cobertura.spec.md
 - docs/specs/SPEC-158_pruebas_locales_concurrencia.spec.md
 - docs/specs/SPEC-162_aislamiento_performance_jwt.spec.md
-- package.json
-- scripts/perf-collect-business.ts
-- scripts/perf-collect.ts
-- scripts/perf-test-env.ts
+- apps/backend/tests/integracion/plantillasCrudYPreview.test.ts
+
+## Archivos cambiados
+- apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts
+- apps/backend/tests/integracion/plantillasCrudYPreview.test.ts
+- docs/RELEASE_STATUS.md
+- docs/handoff/sesiones/2026-11-30/codex-perf-jwt-coverage-2026-11-30.json
+- docs/handoff/sesiones/2026-11-30/codex-perf-jwt-coverage-2026-11-30.md
+- docs/specs/SPEC-101_experiencia_classroom_personas_agentes.spec.md
+- docs/specs/SPEC-103_classroom_oauth_distribuido_y_multinstalacion.spec.md
+- docs/specs/SPEC-156_aislamiento_preview_plantillas_cobertura.spec.md
+- docs/specs/SPEC-158_pruebas_locales_concurrencia.spec.md
+- reports/qa/latest/global-grade.json
 - scripts/testing/run-backend-coverage-batches.mjs
+- scripts/testing/run-backend-test-batches.mjs
 - scripts/tests/backend-coverage-batches.test.mjs
-- scripts/tests/perf-business-config.contract.test.mjs
-- scripts/tests/perf-contract.test.mjs
-- scripts/tests/perf-test-env.test.ts
+- scripts/tests/backend-test-batches.test.mjs
+- .tmp/
+- apps/backend/spa.traineddata
+- docs/handoff/sesiones/2026-11-30/codex-perf-jwt-coverage-2026-11-30.handoff.json
 
 ## Validacion ejecutada
-- lint: `npm run lint` -> omitido (exitCode=-, duracionMs=0)
-  resultado: omitido por perfil quick
-- typecheck: `npm run typecheck` -> omitido (exitCode=-, duracionMs=0)
-  resultado: omitido por perfil quick
-- test_frontend_ci: `npm run test:frontend:ci` -> omitido (exitCode=-, duracionMs=0)
-  resultado: omitido por perfil quick
-- test_coverage_ci: `npm run test:coverage:ci` -> omitido (exitCode=-, duracionMs=0)
-  resultado: omitido por perfil quick
-- test_tdd_enforcement_ci: `npm run test:tdd:enforcement:ci` -> omitido (exitCode=-, duracionMs=0)
-  resultado: omitido por perfil quick
-- test_backend_ci: `npm run test:backend:ci` -> omitido (exitCode=-, duracionMs=0)
-  resultado: omitido por perfil quick
-- test_portal_ci: `npm run test:portal:ci` -> omitido (exitCode=-, duracionMs=0)
-  resultado: omitido por perfil quick
-- perf_check: `npm run perf:check` -> omitido (exitCode=-, duracionMs=0)
-  resultado: omitido por perfil quick
-- pipeline_contract_check: `npm run pipeline:contract:check` -> ok (exitCode=0, duracionMs=3929)
-  resultado: ✔ Stable Gate invoca el mismo guard para checkout inicial, checkpoints y guard final (2.252ms) | ▶ el guard del checkout candidato solo permite EOL sin cambios semánticos | ✔ acepta diferencias CRLF/LF sin contenido distinto (556.1777ms) | ✔ acepta EOL-only en JSON de evidencia fuera de la allowlist histórica (507.9336ms) | ... | npm notice run evaluapro@1.2.32 pipeline:contract:check | npm notice run node scripts/pipeline-contract-check.mjs
-- docs_check: `npm run docs:check` -> ok (exitCode=0, duracionMs=1471)
-  resultado: [docs] ok | npm notice run evaluapro@1.2.32 docs:check | npm notice run node scripts/docs.mjs --check
+- sdd_strict: `npm run sdd:audit -- --strict` -> ok (exitCode=0, duracionMs=0)
+  resultado: Specs válidas; exit 0.
+- tdd_enforcement: `npm run test:tdd:enforcement:ci` -> ok (exitCode=0, duracionMs=0)
+  resultado: Deuda de exclusiones OK (7); este gate no verifica cronología Rojo-Verde.
+- coverage_runner_tests: `node --test scripts/tests/backend-coverage-batches.test.mjs` -> ok (exitCode=0, duracionMs=0)
+  resultado: 6/6; incluye filtrado seguro, fragmentación, ANSI y plan de suites.
+- plantillas_preview_coverage: `Vitest cobertura plantillasCrudYPreview.test.ts` -> ok (exitCode=0, duracionMs=0)
+  resultado: 9/9, 79.61 s; el retry con loopback autorizado pasó tras EACCES del sandbox.
+- backend_coverage_merge: `Vitest --merge-reports backend-coverage-batches` -> ok (exitCode=0, duracionMs=0)
+  resultado: 77 blobs fusionados y thresholds globales; 76 previos verdes + blob regenerado; sin repetir los 77 lotes.
+- portal_coverage: `npm run test:coverage (apps/portal_alumno_cloud)` -> ok (exitCode=0, duracionMs=0)
+  resultado: 11/11 archivos, 32/32; retry con loopback autorizado tras EACCES del sandbox.
+- frontend_coverage_min: `npm run test:frontend:coverage:min` -> ok (exitCode=0, duracionMs=0)
+  resultado: Exit 0; 79.14% líneas.
+- perf_contract: `npm run test:perf:contract` -> ok (exitCode=0, duracionMs=0)
+  resultado: 3/3; loopback autorizado.
+- perf_check: `npm run perf:check` -> ok (exitCode=0, duracionMs=0)
+  resultado: 4 presupuestos verificados.
+- perf_check_business: `npm run perf:check:business` -> ok (exitCode=0, duracionMs=0)
+  resultado: 6 presupuestos de rutas del mismo perfil Docente.
+- lint: `npm run lint` -> ok (exitCode=0, duracionMs=0)
+  resultado: Exit 0 en backend, frontend y portal.
+- typecheck: `npm run typecheck` -> ok (exitCode=0, duracionMs=0)
+  resultado: Exit 0 en los tres workspaces.
+- docs_check: `npm run docs:check` -> ok (exitCode=0, duracionMs=0)
+  resultado: [docs] ok.
+- policy_audit: `npm run ci:policy:audit` -> ok (exitCode=0, duracionMs=0)
+  resultado: Exit 0; políticas, SDD, trazabilidad y contratos.
+- api_contract: `npm run api:contract:check` -> ok (exitCode=0, duracionMs=0)
+  resultado: 277 rutas, 315 operaciones; 82/82 modelos con ciclo de vida.
+- version_check: `npm run version:check` -> ok (exitCode=0, duracionMs=0)
+  resultado: Versiones alineadas: 1.2.32.
+- omr_fingerprint: `npm -C apps/backend run omr:fingerprint:check` -> ok (exitCode=0, duracionMs=0)
+  resultado: Huella OMR vigente.
+- backend_ci_current: `npm run test:backend:ci` -> omitido (exitCode=-, duracionMs=0)
+  resultado: No repetido tras cambios focales; ejecución previa completa terminó exit 0.
+- classroom_live: `Preflight Classroom GET read-only` -> omitido (exitCode=-, duracionMs=0)
+  resultado: La sesión previa devolvió 401; no se intentó OAuth ni escritura.
+- evaluapro_client_tests: `node --test scripts/tests/evaluapro-client.test.mjs` -> ok (exitCode=0, duracionMs=286)
+  resultado: 52/52 pruebas pasaron; incluye recuperación persistida, un reintento protegido y credencial ausente/revocada.
+- local_runtime_health_get: `GET API /api/salud/live, UI / y broker /api/status en 127.0.0.1` -> falla (exitCode=1, duracionMs=2000)
+  resultado: Los tres servicios no respondieron dentro del timeout; solo consultas GET, sin cambios al runtime.
 
 ## Decisiones
-- Conservar el perfil business bajo rendimiento Docente: cubre autenticación y rutas docentes necesarias que el perfil base no mide.
-- Mantener la candidata 1.2.32 sin incremento por este cambio de tooling.
-- No ejecutar el perfil completo de backend y portal por segunda vez: la cobertura integral ya ejecutó sus suites y pasó.
+- Mantener perf:check:business porque mide rutas autenticadas del mismo perfil Docente.
+- No exigir que una muestra finita de exámenes tenga distintos conteos; exigir límites físicos, mapas consistentes y reanudación idéntica.
+- No cambiar lógica de calificación OMR ni elevar la versión 1.2.32.
+- No repetir los 76 lotes pesados ya aprobados; regenerar solo el blob fallido y fusionar el set completo.
+- Distinguir la cobertura backend compuesta de blobs previos + lote corregido de una nueva ejecución integral desde cero.
+- La recuperación de credencial de scripts/api/evaluapro-client.mjs ya está integrada en HEAD y las pruebas actuales cubren la restauración y reintento acotado.
+- El perfil perf:check:business se conserva porque mide rutas autenticadas del mismo producto Docente, no un producto de alcance separado.
+- No se escribieron calificaciones del lote: el runtime no respondió y falta comprobar la sesión real.
 
 ## Supuestos
 - Sin supuestos declarados.
 
 ## Riesgos abiertos
-- La release estable sigue No-Go: la sesión Classroom respondió 401 y faltan artefacto firmado y E2E aislada de instalación/actualización.
-- La cobertura integral terminó con el plan anterior al cambio de reporter; el ajuste verbose ya validado aplica a futuras corridas.
-- La verificación npm del workspace backend no llegó a Vitest porque pretest:omr:fingerprint:check detectó una huella OMR generada desactualizada; se dejó intacta por ser un cambio OMR ajeno al arreglo.
+- El cierre de cobertura se compuso con 76 blobs de la corrida integral anterior y el blob nuevo del lote corregido; el runner completo no se repitió desde cero.
+- La sesión Classroom previamente disponible respondió 401 y no hay evidencia live de esta candidata.
+- La rama requiere GitHub CI para el SHA que se commitee, instalador firmado, checksum/manifiesto y E2E aislada de instalación/actualización/preservación/rollback.
+- El runtime local no tenía listeners en la última comprobación; la versión instalada 1.2.31 proviene de la observación previa y no fue revalidada en este turno.
+- test:tdd:enforcement:ci valida deuda de exclusiones de cobertura; el orden Rojo-Verde se documenta como evidencia de sesión y no queda probado automáticamente por ese alias.
+- El lote Documento 20-nov-26.pdf del hilo Revisar lote contestado sigue pendiente: API/UI/broker no respondieron en los GET actuales, por lo que no se pudo validar autenticación real ni calificar/leer de retorno.
+- El cambio de recuperación API ya está en el checkout y la suite cliente pasó 52/52; la prueba live del runtime y el lote siguen siendo evidencia pendiente.
 
 ## Estado del arbol
 ```txt
@@ -111,11 +159,12 @@ M docs/RELEASE_STATUS.md
 ```
 
 ## Siguiente paso recomendado
-- Continuar la promoción estable solo después de obtener evidencia autorizada de Classroom y completar los gates de instalador firmado y actualización aislada; conservar la versión 1.2.32.
+- Revisar staging selectivo, commit/push y gates del SHA exacto. Mantener No-Go hasta CI, instalador firmado y E2E de instalación/actualización/datos/rollback. Cuando vuelva el runtime, ejecutar preflight API vigente y terminar la revisión/autocalificación auditada del lote con lectura de retorno.
 
 ## Artefactos generados
 - docs/handoff/sesiones/2026-11-30/codex-perf-jwt-coverage-2026-11-30.json
 - docs/handoff/sesiones/2026-11-30/codex-perf-jwt-coverage-2026-11-30.md
+- docs/handoff/sesiones/2026-11-30/codex-perf-jwt-coverage-2026-11-30.handoff.json
 
 ## Completitud semantica
 - isComplete: true

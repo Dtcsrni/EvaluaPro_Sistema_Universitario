@@ -176,6 +176,28 @@ test('backend test batches conserva filtros y elimina flags de coverage', () => 
   ]);
 });
 
+test('backend test batches conserva progreso verbose solicitado por un lote largo', () => {
+  const args = toTestArgs({
+    name: 'backend-root-pdf-layout',
+    args: [
+      'vitest',
+      'run',
+      '--coverage',
+      'tests/pdf.layout.visual.guard.test.ts',
+      '--reporter=verbose',
+      '--reporter=blob',
+      '--outputFile.blob=.vitest-reports/backend-coverage-batches/backend-root-pdf-layout.blob.json'
+    ]
+  });
+
+  assert.deepEqual(args, [
+    'run',
+    'tests/pdf.layout.visual.guard.test.ts',
+    '--pool=forks',
+    '--reporter=verbose'
+  ]);
+});
+
 test('backend test batches aísla sincronización E2E en forks sobre Windows', () => {
   const args = toTestArgs({
     name: 'backend-sync',

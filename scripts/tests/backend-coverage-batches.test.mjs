@@ -2,8 +2,34 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildCoveragePlan,
-  buildDifferentialCoveragePlan
+  buildDifferentialCoveragePlan,
+  createSafeVitestProgressForwarder
 } from '../testing/run-backend-coverage-batches.mjs';
+
+test('el progreso verbose transmite solo eventos sanitizados y conserva chunks completos en log', () => {
+  const log = [];
+  const progress = [];
+  const forwarder = createSafeVitestProgressForwarder({
+    writeLog: (chunk) => log.push(Buffer.from(chunk)),
+    writeProgress: (line) => progress.push(line)
+  });
+  const first = Buffer.from('\u001b[32m     ✓ tests/suite.test.ts > caso con dato sensible 123ms\u001b[0m\n      × caso fallido con detalle secreto 8ms\n');
+  const splitA = Buffer.from('     ✓ otro caso 4');
+  const splitB = Buffer.from('2ms\n');
+
+  forwarder.write('stdout', first);
+  forwarder.write('stderr', splitA);
+  forwarder.write('stderr', splitB);
+  forwarder.end();
+
+  assert.deepEqual(Buffer.concat(log), Buffer.concat([first, splitA, splitB]));
+  assert.deepEqual(progress, [
+    '[backend-coverage] caso 1 aprobado (123 ms)',
+    '[backend-coverage] caso 2 fallido (8 ms)',
+    '[backend-coverage] caso 3 aprobado (42 ms)'
+  ]);
+  assert.ok(progress.every((line) => !/dato sensible|detalle secreto|suite\.test\.ts/.test(line)));
+});
 
 test('la cobertura diferencial de la política de autocalificación OMR selecciona sus pruebas y mide solo archivos cambiados', () => {
   const sourceFiles = [
@@ -51,6 +77,18 @@ test('omrJobsWorkflow publica progreso por caso y conserva el artefacto blob de 
   assert.equal(batch.exclusive, true, 'la suite OMR debe seguir ejecutándose aislada');
   assert.equal(batch.timeoutMs, 35 * 60 * 1000, 'se conserva el límite existente sin ampliarlo');
   assert.ok(batch.args.includes('--reporter=verbose'), 'cada caso debe reportarse al completarse');
+  assert.ok(batch.args.includes('--reporter=blob'), 'se conserva el artefacto para merge de cobertura');
+  assert.ok(!batch.args.includes('--reporter=default'), 'evita duplicar reportes de suite');
+});
+
+test('el lote PDF visual publica progreso por caso y conserva aislamiento y blob', () => {
+  const batch = buildCoveragePlan().batches.find(({ args }) => args.includes('tests/pdf.layout.visual.guard.test.ts'));
+
+  assert.ok(batch, 'falta el lote de geometría PDF visual');
+  assert.equal(batch.exclusive, true, 'la suite PDF debe seguir ejecutándose aislada');
+  assert.equal(batch.timeoutMs, 2_100_000, 'se conserva el timeout vigente');
+  assert.ok(batch.args.includes('--maxWorkers=1'), 'la suite PDF debe conservar un worker');
+  assert.ok(batch.args.includes('--reporter=verbose'), 'cada caso PDF debe reportarse al concluir');
   assert.ok(batch.args.includes('--reporter=blob'), 'se conserva el artefacto para merge de cobertura');
   assert.ok(!batch.args.includes('--reporter=default'), 'evita duplicar reportes de suite');
 });

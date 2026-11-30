@@ -45,6 +45,7 @@ const batchConcurrency = resolveBatchConcurrency(process.env.BACKEND_TEST_BATCH_
 
 function toTestArgs(batch) {
   const args = Array.isArray(batch?.args) ? batch.args : [];
+  const reporter = args.includes('--reporter=verbose') ? 'verbose' : 'default';
   const filters = [];
   for (const arg of args.slice(2)) {
     if (String(arg).startsWith('--coverage')) continue;
@@ -56,7 +57,7 @@ function toTestArgs(batch) {
   // `forks` aísla mejor los módulos nativos en Windows. El E2E de dos
   // equipos ya crea sus procesos independientes y no necesita compartir
   // workers de Vitest mediante `threads`.
-  return ['run', ...filters, '--pool=forks', '--reporter=default'];
+  return ['run', ...filters, '--pool=forks', `--reporter=${reporter}`];
 }
 
 function buildChangedTestArgs(baseRef) {

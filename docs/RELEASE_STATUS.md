@@ -10,27 +10,31 @@
 - La rama `main` consultada apunta a `6b838fdba199b094596c6093a0125d38369b3c1d`.
 - El checkout declara `1.2.32` como candidata para un conjunto significativo de
   estabilidad, identidad de build, versión única app/Hub y compatibilidad OMR.
-  Aún no está promovida, publicada ni verificada como instalación. La cobertura
-  local integral pasó: 77/77 lotes backend con merge exitoso, portal 11/11 archivos
-  y 32/32 pruebas, más la cobertura mínima frontend. Los dos gates locales de
-  rendimiento pasan: `perf:check` verifica 4 presupuestos y
-  `perf:check:business` verifica 6. El aviso previo de `JWT_SECRETO` provenía
-  del proceso de benchmark iniciado fuera del launcher; el secreto sí está
-  presente en la configuración de la instalación activa. Los collectors ahora
-  fuerzan configuración de prueba y bases efímeras, sin leer ni copiar secretos
-  de producción. La sesión Classroom respondió 401; y aún faltan CI/Installer
-  Windows, artefacto firmado y E2E de instalación/actualización para este SHA.
-  La verificación backend vía workspace también detectó un bloqueo anterior a
-  Vitest: `pretest:omr:fingerprint:check` encuentra desalineada la huella generada
-  del evaluador. No se regeneró en este cambio porque ese ajuste pertenecería al
-  alcance OMR, no al aislamiento de los collectors.
-  Por ello esta candidata sigue No-Go. Las correcciones de su alcance conservarán
-  `1.2.32`; no se elevará otra versión para cada arreglo. En la consulta previa a
-  GitHub no se encontraron tags/releases `1.2.31` o `1.2.32`; verificar el estado
-  remoto de nuevo antes de promover.
-- La sesión Classroom disponible respondió 401 durante el preflight de lectura;
-  por tanto no existe evidencia de E2E real para esta candidata. Los tests y mocks
-  no satisfacen ese requisito.
+  Aún no está promovida, publicada ni verificada como instalación; la instalación
+  local previamente observada seguía en `1.2.31`. El cierre local de cobertura
+  más reciente reutilizó los 76 blobs de lotes que ya habían pasado, regeneró
+  el blob de plantillas tras corregir una aserción probabilística (9/9 pruebas
+  con cobertura, 79.61 s) y fusionó los 77 blobs con exit 0; no repitió el runner
+  backend integral desde cero. Portal coverage pasó 11/11 archivos y 32/32
+  pruebas; frontend coverage mínimo pasó con 79.14% de líneas. La suite PDF
+  visual pasó 42/42 en ejecución normal y 42/42 con cobertura verbose+blob
+  (608.67 s). La ejecución completa de `test:backend:ci` terminó con
+  `BACKEND_CI_EXIT=0`. Los gates locales
+  de rendimiento pasan: `perf:check` verifica 4 presupuestos y
+  `perf:check:business` verifica 6. El perfil business cubre rutas autenticadas
+  del mismo producto Docente. Los collectors aíslan la configuración de prueba y
+  usan bases efímeras; no leen ni copian secretos de producción. La sesión
+  Classroom respondió 401. Aún faltan CI/Installer Windows para el SHA candidato,
+  artefacto firmado, evidencia QA fresca y E2E aislada de instalación,
+  actualización, preservación de datos y rollback.
+  La huella generada del evaluador OMR fue regenerada y su verificador pasó; no
+  cambió el comportamiento de calificación. Por ello esta candidata sigue No-Go.
+  Las correcciones de esta candidata conservarán `1.2.32`; no se elevará otra
+  versión para cada arreglo. En la consulta previa a GitHub no se encontraron
+  tags/releases `1.2.31` o `1.2.32`; verificar el estado remoto de nuevo antes de
+  promover.
+- El preflight Classroom disponible respondió 401; por tanto no existe evidencia
+  de E2E real para esta candidata. Los tests y mocks no satisfacen ese requisito.
 
 ## Qué cuenta como release completa
 

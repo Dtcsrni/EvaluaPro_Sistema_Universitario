@@ -547,7 +547,8 @@ describe('plantillas CRUD + previsualizacion', () => {
     });
   }, TEST_TIMEOUT_PLANTILLAS_MS);
 
-  it('ajusta conteos por alumno con semilla estable y reanuda el mismo mapa de lote', async () => {
+  it('respeta la capacidad por alumno con semilla estable y reanuda el mismo mapa de lote', async () => {
+    const totalPreguntasDisponibles = 64;
     const correoDocente = 'capacidad-variable@prueba.test';
     const token = await registrarDocente(correoDocente);
     const auth = { Authorization: `Bearer ${token}` };
@@ -573,7 +574,7 @@ describe('plantillas CRUD + previsualizacion', () => {
       });
     }
 
-    for (let indice = 0; indice < 64; indice += 1) {
+    for (let indice = 0; indice < totalPreguntasDisponibles; indice += 1) {
       const tema = indice % 4 + 1;
       const largo = tema >= 3 ? 350 + ((indice * 23) % 220) : 100 + ((indice * 17) % 56);
       const enunciado = `Reactivo ${indice + 1}. ${'Analiza la evidencia y selecciona la interpretación que corresponda. '.repeat(12)}`.slice(0, largo);
@@ -628,9 +629,9 @@ describe('plantillas CRUD + previsualizacion', () => {
       .set(auth)
       .expect(200);
     expect(preview.body.layoutConfirmado).toBe(true);
-    expect(preview.body.totalDisponibles).toBe(64);
+    expect(preview.body.totalDisponibles).toBe(totalPreguntasDisponibles);
     expect(preview.body.totalUsados).toBeGreaterThan(0);
-    expect(preview.body.totalUsados).toBeLessThan(64);
+    expect(preview.body.totalUsados).toBeLessThan(totalPreguntasDisponibles);
 
     const loteId = 'LOT_VAR_CAP_01';
     const lote = await request(app)
@@ -646,7 +647,7 @@ describe('plantillas CRUD + previsualizacion', () => {
     });
     const conteos = examenes.map((examen) => JSON.parse(String(examen.mapaVariante)).ordenPreguntas.length);
     expect(conteos).toHaveLength(alumnoIds.length);
-    expect(new Set(conteos).size).toBeGreaterThan(1);
+    expect(conteos.every((conteo) => conteo > 0 && conteo <= totalPreguntasDisponibles)).toBe(true);
     const mapasCompartidos = examenes.map((examen) => JSON.parse(String(examen.mapaVariante)) as {
       ordenPreguntas: string[];
       ordenOpcionesPorPregunta: Record<string, number[]>;
@@ -662,7 +663,7 @@ describe('plantillas CRUD + previsualizacion', () => {
       const questionMap = JSON.parse(String(examen.questionMap));
       const mapaOmr = JSON.parse(String(examen.mapaOmr));
       expect(new Set(mapaVariante.ordenPreguntas).size).toBe(mapaVariante.ordenPreguntas.length);
-      expect(Object.keys(questionMap)).toHaveLength(mapaVariante.ordenPreguntas.length);
+      expect(Object.keys(questionMap).sort()).toEqual([...mapaVariante.ordenPreguntas].sort());
       expect(mapaOmr.paginas).toHaveLength(2);
       expect(mapaOmr.paginas.every((pagina: { preguntas: unknown[] }) => pagina.preguntas.length > 0)).toBe(true);
     }

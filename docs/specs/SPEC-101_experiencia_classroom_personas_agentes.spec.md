@@ -1,8 +1,8 @@
 ---
 id: SPEC-101
 titulo: Experiencia Classroom, personas docentes y operaciones mediante agentes
-version: 1.1.0
-fecha: 2026-10-14
+version: 1.1.1
+fecha: 2026-11-30
 autor: Codex / EvaluaPro
 modulo: modulo_integraciones_classroom
 estado: approved
@@ -461,7 +461,7 @@ un curso real aprobado; una suite mock no acredita OAuth/cuenta/curso productivo
 | --- | --- | --- | --- |
 | Personas, separación de superficies, casos UC-01–UC-21 | T-01–T-24, T-29 | `apps/frontend/tests/centroClassroom.behavior.test.tsx`; `apps/frontend/tests/classroomEnCalificaciones.test.tsx`; `apps/backend/tests/integracion/classroom.v2.test.ts` | Propuesto |
 | Flujo Codex local, read-only, aprobación mutante y recuperación, UC-22–UC-27 | T-25–T-28 | `scripts/api/evaluapro-client.mjs` contract tests; `scripts/api/openapi.json` contract check; pruebas de integración de job y sesiones Codex; conformance de otros hosts como P1 posterior | Propuesto |
-| Idempotencia/job y reintentos | T-12–T-21, T-30 | `apps/backend/tests/integracion/classroom.jobs.test.ts` (nuevo); `apps/frontend/tests/clienteComun.test.ts`; `apps/backend/tests/servicioClassroomGoogle.test.ts` | Propuesto; depende SPEC-100/SPEC-085 |
+| Idempotencia/job y reintentos | T-12–T-21, T-30 | `apps/backend/tests/integracion/classroom.v2.test.ts`; `apps/backend/tests/integracion/classroom.audit.test.ts`; `apps/frontend/tests/clienteComun.test.ts`; `apps/backend/tests/servicioClassroomGoogle.test.ts`; `scripts/tests/classroom-grading-openapi.test.mjs` | Parcial: job durable, polling, idempotencia y aislamiento están cubiertos; cancelación/reinicio y E2E real siguen pendientes |
 | Accesibilidad | estados de T-01–T-24 | `npm run guard:wcag`, lint, pruebas de componente, recorrido manual/AT | Propuesto |
 | Google real | T-01, T-06, T-09, T-22 | procedimiento manual de `SPEC-CLASSROOM-EXPERIENCIA-USUARIO` y runtime local verificado | Pendiente de acceso/ejecución controlada |
 

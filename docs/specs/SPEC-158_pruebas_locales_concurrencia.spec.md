@@ -1,7 +1,7 @@
 ---
 id: SPEC-158
 titulo: Ejecución local segura de pruebas por lotes
-version: 1.0.0
+version: 1.2.0
 fecha: 2026-11-30
 autor: Codex
 modulo: testing
@@ -21,6 +21,8 @@ Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin s
 - REQ-005: Cambios al renderizador PDF seleccionan, además de seguridad, las regresiones de plantilla canónica, correspondencia OMR y geometría visual.
 - REQ-006: Los lotes largos de cobertura emiten pulsos de progreso con tiempo transcurrido y tamaño del log, sin volcar salida arbitraria de tests o datos potencialmente sensibles.
 - REQ-007: El lote exclusivo `omrJobsWorkflow.test.ts` usa el reporter verbose de Vitest para emitir el resultado de cada caso al concluirlo y conserva el reporter blob requerido para merge de cobertura.
+- REQ-008: El lote exclusivo `pdf.layout.visual.guard.test.ts` usa el reporter verbose tanto en la ejecución backend como en cobertura, para que casos de geometría de larga duración muestren actividad; conserva todos sus tests, su aislamiento, el número de workers y el artefacto blob de cobertura.
+- REQ-009: El runner de cobertura conserva stdout/stderr completos en su log, pero retransmite a consola únicamente un contador genérico por cada resultado individual de Vitest verbose (aprobado o fallido) y su duración. Nunca retransmite títulos de pruebas ni texto arbitrario del proceso.
 
 ## Criterios de Aceptación
 
@@ -31,6 +33,8 @@ Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin s
 5. El perfil focal PDF incluye pruebas de seguridad, plantilla, paridad y geometría.
 6. Un lote en ejecución informa periódicamente que sigue activo; el pulso no contiene el contenido del log.
 7. `omrJobsWorkflow.test.ts` se conserva íntegro, corre de forma exclusiva con su límite vigente y muestra progreso por caso, sin imprimir salidas arbitrarias ni quitar pruebas.
+8. `pdf.layout.visual.guard.test.ts` conserva sus 42 casos y el lote exclusivo con un worker; los dos runners mantienen progreso por caso y el runner de cobertura conserva su blob.
+9. El parser de progreso funciona con líneas fragmentadas entre chunks, reconoce resultados con códigos ANSI y no expone contenido de líneas; la salida íntegra continúa disponible en el log para el diagnóstico de fallos.
 
 ## Matriz de Trazabilidad
 
@@ -41,6 +45,8 @@ Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin s
 | REQ-005 | Impacto del renderizador PDF en contratos de la plantilla vigente | `scripts/tests/backend-test-batches.test.mjs` | Runners de pruebas y cobertura: 17 pruebas aprobadas; perfil PDF: 70 pruebas aprobadas en 149 s |
 | REQ-006 | Progreso seguro en lotes largos de cobertura | `scripts/tests/backend-test-batches.test.mjs` | 15 pruebas del runner aprobadas; cobertura archivada: 77/77 lotes y merge con exit code 0 (68 min 31 s) |
 | REQ-007 | Progreso por caso de la suite OMR jobs y conservación de artifact blob | `scripts/tests/backend-coverage-batches.test.mjs` | Rojo: 3/4; verde focal: 4/4 y smoke Vitest verbose+blob 1/1. Cobertura local integral: 77/77 lotes backend, portal y frontend mínimo, merge exit 0. |
+| REQ-008 | Progreso por caso de la suite PDF visual de larga duración en CI backend y cobertura | `scripts/tests/backend-test-batches.test.mjs`; `scripts/tests/backend-coverage-batches.test.mjs` | Rojo: 19/21; verde focal: 21/21. Suite PDF visual: 42/42 normal y 42/42 con cobertura verbose+blob (611.15 s), blob confirmado; `npm run test:backend:ci` completo pasó con exit 0 tras el cambio |
+| REQ-009 | Progreso por caso filtrado; el log íntegro no aparece en consola | `scripts/tests/backend-coverage-batches.test.mjs` | TDD rojo por export ausente; verde 6/6. Prueba fragmentación, ANSI, sanitización, duración y flush; solo expone número/estado/tiempo |
 
 ## Uso local
 

@@ -1,8 +1,8 @@
 ---
 id: SPEC-103
 titulo: Classroom disponible en todas las instalaciones del flavor docente
-version: 0.1.0
-fecha: 2026-10-23
+version: 0.1.1
+fecha: 2026-11-30
 autor: Codex / EvaluaPro
 modulo: modulo_integraciones_classroom, instalador_burn
 estado: approved
@@ -124,8 +124,8 @@ Google verificada y protección de tokens persistentes.
 | REQ-002 | `apps/backend/tests/servicioClassroomGoogle.test.ts`; `apps/backend/tests/integracion/classroom.v2.test.ts` |
 | REQ-003 | `apps/backend/tests/servicioClassroomGoogle.test.ts`; `apps/backend/tests/integracion/classroom.v2.test.ts` |
 | REQ-004 | `apps/backend/tests/servicioClassroomGoogle.test.ts`; `scripts/tests/classroom-doctor.test.mjs` |
-| REQ-005 | `scripts/tests/classroom-dpapi.test.mjs`; `scripts/tests/installer-hub-e2e-docente.ps1` |
-| REQ-006 | `apps/backend/tests/servicioClassroomGoogle.test.ts`; `scripts/tests/classroom-dpapi.test.mjs` |
+| REQ-005 | `apps/backend/tests/proteccionTokensClassroom.test.ts`; `scripts/tests/installer-hub-e2e-docente.ps1` |
+| REQ-006 | `apps/backend/tests/proteccionTokensClassroom.test.ts`; `apps/backend/tests/servicioClassroomGoogle.test.ts` |
 | REQ-007 | `scripts/tests/classroom-doctor.test.mjs`; `scripts/tests/installer-hub-contract.test.mjs` |
 | REQ-008 | `scripts/tests/classroom-doctor.test.mjs`; `apps/frontend/tests/seccionClassroom.test.tsx` |
 | REQ-009 | `scripts/tests/installer-hub-e2e-docente.ps1`; `apps/backend/tests/integracion/classroom.v2.test.ts` |

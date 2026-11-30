@@ -25,11 +25,12 @@
  */
 import { execFile as execFileCallback, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
-import { closeSync, openSync, readdirSync, statSync } from 'node:fs';
+import { closeSync, openSync, readdirSync, statSync, writeSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { StringDecoder } from 'node:string_decoder';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -91,6 +92,67 @@ function formatProgressHeartbeat(name, elapsedMs, logBytes) {
   const elapsedSeconds = Math.floor(Math.max(0, Number(elapsedMs) || 0) / 1000);
   const bytes = Math.max(0, Math.floor(Number(logBytes) || 0));
   return `[backend-coverage] activo ${label}: ${elapsedSeconds}s, log=${bytes} bytes`;
+}
+
+function createSafeVitestProgressForwarder({ writeLog, writeProgress }) {
+  if (typeof writeLog !== 'function' || typeof writeProgress !== 'function') {
+    throw new TypeError('writeLog y writeProgress deben ser funciones');
+  }
+  const streams = new Map(['stdout', 'stderr'].map((name) => [name, {
+    decoder: new StringDecoder('utf8'),
+    pending: ''
+  }]));
+  let caseNumber = 0;
+  let closed = false;
+
+  const processLine = (line) => {
+    const normalized = line.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '');
+    const result = normalized.match(/^\s*[✓✔×✖]\s+.+?\s+(\d+(?:\.\d+)?)\s*ms\s*$/u);
+    if (!result) return;
+    const passed = /^\s*[✓✔]/u.test(normalized);
+    caseNumber += 1;
+    writeProgress(`[backend-coverage] caso ${caseNumber} ${passed ? 'aprobado' : 'fallido'} (${Number(result[1])} ms)`);
+  };
+
+  const drain = (state, text, final = false) => {
+    state.pending += text;
+    const lines = state.pending.split(/\r?\n/u);
+    state.pending = lines.pop() ?? '';
+    lines.forEach(processLine);
+    if (final && state.pending) {
+      processLine(state.pending);
+      state.pending = '';
+    }
+  };
+
+  const endStream = (state) => {
+    drain(state, state.decoder.end(), true);
+  };
+
+  return {
+    write(stream, chunk) {
+      if (closed) return;
+      const state = streams.get(stream);
+      if (!state) throw new RangeError(`stream Vitest no admitido: ${stream}`);
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      writeLog(buffer);
+      drain(state, state.decoder.write(buffer));
+    },
+    end(stream) {
+      if (closed) return;
+      if (stream) {
+        const state = streams.get(stream);
+        if (!state) throw new RangeError(`stream Vitest no admitido: ${stream}`);
+        endStream(state);
+        streams.delete(stream);
+        if (streams.size === 0) closed = true;
+        return;
+      }
+      for (const state of streams.values()) endStream(state);
+      streams.clear();
+      closed = true;
+    }
+  };
 }
 
 const zeroThresholdArgs = [
@@ -352,7 +414,11 @@ function batchArgs(name, filters) {
   const pool = filters.some((filter) => String(filter).includes('sincronizacion.dos-equipos.e2e.test.ts'))
     ? '--pool=threads'
     : '--pool=forks';
-  const reporter = filters.includes('tests/integracion/omrJobsWorkflow.test.ts') ? 'verbose' : 'default';
+  const verboseFiles = new Set([
+    'tests/integracion/omrJobsWorkflow.test.ts',
+    'tests/pdf.layout.visual.guard.test.ts'
+  ]);
+  const reporter = filters.some((filter) => verboseFiles.has(String(filter))) ? 'verbose' : 'default';
   return [
     'vitest',
     'run',
@@ -594,11 +660,20 @@ function runVitest(args, name, timeoutMs = batchTimeoutMs) {
     const [, ...vitestArgs] = args;
     const logPath = path.join(logsDir, `${name.replace(/[^a-z0-9_-]+/gi, '_')}.log`);
     const logFd = openSync(logPath, 'a');
+    const progressForwarder = createSafeVitestProgressForwarder({
+      writeLog: (chunk) => {
+        let offset = 0;
+        while (offset < chunk.length) offset += writeSync(logFd, chunk, offset, chunk.length - offset);
+      },
+      writeProgress: (line) => process.stdout.write(`${line}\n`)
+    });
     const child = spawn(process.execPath, [vitestEntry, ...vitestArgs], {
       cwd: backendDir,
       env: process.env,
-      stdio: ['ignore', logFd, logFd]
+      stdio: ['ignore', 'pipe', 'pipe']
     });
+    child.stdout?.on('data', (chunk) => progressForwarder.write('stdout', chunk));
+    child.stderr?.on('data', (chunk) => progressForwarder.write('stderr', chunk));
 
     let finalizado = false;
     const heartbeat = setInterval(() => {
@@ -612,6 +687,7 @@ function runVitest(args, name, timeoutMs = batchTimeoutMs) {
       if (finalizado) return;
       finalizado = true;
       clearInterval(heartbeat);
+      progressForwarder.end();
       process.stderr.write(`[backend-coverage] timeout ${name} tras ${timeoutMs} ms\n`);
       if (process.platform === 'win32' && child.pid) {
         spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
@@ -628,6 +704,7 @@ function runVitest(args, name, timeoutMs = batchTimeoutMs) {
       finalizado = true;
       clearTimeout(timeout);
       clearInterval(heartbeat);
+      progressForwarder.end();
       closeSync(logFd);
       resolve(1);
     });
@@ -636,6 +713,7 @@ function runVitest(args, name, timeoutMs = batchTimeoutMs) {
       finalizado = true;
       clearTimeout(timeout);
       clearInterval(heartbeat);
+      progressForwarder.end();
       closeSync(logFd);
       const exitCode = typeof code === 'number' ? code : 1;
       process.stdout.write(`[backend-coverage] termina ${name}; exit=${exitCode}; transcurrido=${Math.floor((Date.now() - startedAt) / 1000)}s\n`);
@@ -851,7 +929,7 @@ async function main() {
   process.exit(mergeCode);
 }
 
-export { buildChangedCoverageArgs, buildCoveragePlan, buildDifferentialCoveragePlan, buildFocusedCoverageArgsForFiles, buildFocusedTestArgsForFiles, buildRecoveryBundleIsolationDiagnostic, buildRegenerarExamenIsolationDiagnostic, formatFailureExcerpt, formatProgressHeartbeat, getCoverageDiagnosticEnvironment, getDefaultBatchConcurrency, resolveBatchConcurrency, runBatches, runCoverageFailureDiagnostics };
+export { buildChangedCoverageArgs, buildCoveragePlan, buildDifferentialCoveragePlan, buildFocusedCoverageArgsForFiles, buildFocusedTestArgsForFiles, buildRecoveryBundleIsolationDiagnostic, buildRegenerarExamenIsolationDiagnostic, createSafeVitestProgressForwarder, formatFailureExcerpt, formatProgressHeartbeat, getCoverageDiagnosticEnvironment, getDefaultBatchConcurrency, resolveBatchConcurrency, runBatches, runCoverageFailureDiagnostics };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error) => {
