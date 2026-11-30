@@ -4,7 +4,7 @@
 - sessionId: codex-perf-jwt-coverage-2026-11-30
 - parentSessionId: -
 - status: final
-- generatedAt: 2026-11-30T14:16:50.625Z
+- generatedAt: 2026-11-30T14:20:19.931Z
 - validationProfile: quick
 
 ## Agente
@@ -33,11 +33,11 @@
 - No publicar mientras Classroom y los gates de instalador estable sigan bloqueados
 
 ## Acciones
-- [ok] diagnóstico: El runtime instalado tenía JWT no vacío; el fallo ocurría porque collectors lanzados desde el checkout cargaban configuración de producción sin el entorno del launcher. (2026-11-30T14:16:50.625Z)
-- [ok] implementación: Se aisló NODE_ENV/flavor de prueba y DBs temporales, se eliminó el JWT estático del perfil business y se sustituyó prisma db push por DDL temporal no destructivo. (2026-11-30T14:16:50.625Z)
-- [ok] decisión de alcance: Se conservó perf:check:business porque mide rutas autenticadas del mismo producto Docente y está declarado en el pipeline; no es un módulo Business separado. (2026-11-30T14:16:50.625Z)
-- [ok] TDD: El test del reporter falló antes del cambio (3/4); pasó después (4/4), exigiendo verbose, blob, exclusividad y el mismo timeout. (2026-11-30T14:16:50.625Z)
-- [ok] validación: Cobertura local final exit 0: 77/77 lotes backend y merge; portal 11/11 archivos y 32/32 pruebas; cobertura mínima frontend. Los dos gates perf también pasaron. (2026-11-30T14:16:50.625Z)
+- [ok] diagnóstico: El runtime instalado tenía JWT no vacío; el fallo ocurría porque collectors lanzados desde el checkout cargaban configuración de producción sin el entorno del launcher. (2026-11-30T14:20:19.931Z)
+- [ok] implementación: Se aisló NODE_ENV/flavor de prueba y DBs temporales, se eliminó el JWT estático del perfil business y se sustituyó prisma db push por DDL temporal no destructivo. (2026-11-30T14:20:19.931Z)
+- [ok] decisión de alcance: Se conservó perf:check:business porque mide rutas autenticadas del mismo producto Docente y está declarado en el pipeline; no es un módulo Business separado. (2026-11-30T14:20:19.931Z)
+- [ok] TDD: El test del reporter falló antes del cambio (3/4); pasó después (4/4), exigiendo verbose, blob, exclusividad y el mismo timeout. (2026-11-30T14:20:19.931Z)
+- [ok] validación: Cobertura local final exit 0: 77/77 lotes backend y merge; portal 11/11 archivos y 32/32 pruebas; cobertura mínima frontend. Los dos gates perf también pasaron. (2026-11-30T14:20:19.931Z)
 
 ## Archivos leidos
 - AGENTS.md
@@ -82,9 +82,9 @@
   resultado: omitido por perfil quick
 - perf_check: `npm run perf:check` -> omitido (exitCode=-, duracionMs=0)
   resultado: omitido por perfil quick
-- pipeline_contract_check: `npm run pipeline:contract:check` -> ok (exitCode=0, duracionMs=4058)
-  resultado: ✔ Stable Gate invoca el mismo guard para checkout inicial, checkpoints y guard final (1.7716ms) | ▶ el guard del checkout candidato solo permite EOL sin cambios semánticos | ✔ acepta diferencias CRLF/LF sin contenido distinto (542.7956ms) | ✔ acepta EOL-only en JSON de evidencia fuera de la allowlist histórica (520.7986ms) | ... | npm notice run evaluapro@1.2.32 pipeline:contract:check | npm notice run node scripts/pipeline-contract-check.mjs
-- docs_check: `npm run docs:check` -> ok (exitCode=0, duracionMs=1498)
+- pipeline_contract_check: `npm run pipeline:contract:check` -> ok (exitCode=0, duracionMs=4003)
+  resultado: ✔ Stable Gate invoca el mismo guard para checkout inicial, checkpoints y guard final (2.4523ms) | ▶ el guard del checkout candidato solo permite EOL sin cambios semánticos | ✔ acepta diferencias CRLF/LF sin contenido distinto (561.6241ms) | ✔ acepta EOL-only en JSON de evidencia fuera de la allowlist histórica (517.8166ms) | ... | npm notice run evaluapro@1.2.32 pipeline:contract:check | npm notice run node scripts/pipeline-contract-check.mjs
+- docs_check: `npm run docs:check` -> ok (exitCode=0, duracionMs=1543)
   resultado: [docs] ok | npm notice run evaluapro@1.2.32 docs:check | npm notice run node scripts/docs.mjs --check
 
 ## Decisiones
@@ -97,26 +97,13 @@
 
 ## Riesgos abiertos
 - La release estable sigue No-Go: la sesión Classroom respondió 401 y faltan artefacto firmado y E2E aislada de instalación/actualización.
-- La corrida de cobertura en progreso utilizó el reporter anterior; el reporter verbose queda validado por contrato y aplica a las siguientes corridas.
+- La cobertura integral terminó con el plan anterior al cambio de reporter; el ajuste verbose ya validado aplica a futuras corridas.
 
 ## Estado del arbol
 ```txt
-M docs/AUTO_ENV.md
- M docs/RELEASE_STATUS.md
- M docs/specs/SPEC-158_pruebas_locales_concurrencia.spec.md
- M package.json
- M reports/qa/latest/global-grade.json
- M scripts/perf-collect-business.ts
- M scripts/perf-collect.ts
- M scripts/testing/run-backend-coverage-batches.mjs
- M scripts/tests/backend-coverage-batches.test.mjs
- M scripts/tests/perf-business-config.contract.test.mjs
- M scripts/tests/perf-contract.test.mjs
+M reports/qa/latest/global-grade.json
 ?? .tmp/
 ?? apps/backend/spa.traineddata
-?? docs/specs/SPEC-162_aislamiento_performance_jwt.spec.md
-?? scripts/perf-test-env.ts
-?? scripts/tests/perf-test-env.test.ts
 ```
 
 ## Siguiente paso recomendado
