@@ -3,7 +3,9 @@
 La fuente versionada y editable es `package.json` raíz; consulta
 [Versionado y evolución](VERSIONADO.md) para decidir el incremento SemVer. Antes
 de etiquetar, `npm run version:check` debe validar todos los manifiestos y
-lockfiles. Los tags no definen ni corrigen la versión del código.
+lockfiles. El incremento se reserva para un hito significativo con spec y
+justificación SemVer; los cambios ordinarios se acumulan sin elevar la versión.
+Los tags no definen ni corrigen la versión del código.
 
 - Aplicación: `app-vX.Y.Z`; su workflow publica el canal de aplicación habilitado.
 - Installer Hub: `hub-vX.Y.Z`; su workflow construye/publica el instalador Windows.
@@ -16,11 +18,13 @@ lockfiles. Los tags no definen ni corrigen la versión del código.
 ## Promoción
 
 1. El trabajo vive en ramas de cambio y primero integra al commit candidato.
-2. Verifica SemVer, tag, SHA, changelog, specs, contratos y `version:check`.
+2. Verifica que el hito es significativo; verifica SemVer, tag, SHA, changelog,
+   specs, contratos y `version:check`.
 3. Ejecuta las gates modulares locales afectadas antes de iniciar CI/CD. Una falla
    de CI debe corregirse en la candidata y volver a validarse desde el inicio
    necesario; no se omiten pruebas para acelerar la publicación.
-4. La publicación estable exige artefacto firmado, hashes, manifiesto, pruebas
+4. La publicación estable exige que todos los gates requeridos estén verdes para
+   el mismo SHA, además de artefacto firmado, hashes, manifiesto, pruebas
    aisladas de instalación/actualización/rollback y las evidencias reales de
    integración aplicables, incluida Classroom cuando corresponda.
 5. Después de publicar, verifica en GitHub release, assets, checksums, tag y SHA.

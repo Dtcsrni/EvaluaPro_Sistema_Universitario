@@ -31,7 +31,7 @@ Asegurar confiabilidad funcional y de seguridad del sistema completo en cada cam
   - smoke estructural por proyecto (entrypoints + scripts minimos)
 
 ## CI modular por dominio
-- La coherencia de versiones tiene un gate pequeño y local: `npm run test:version:policy`. Valida SemVer, deriva, sincronización y build ID frontend/backend con fixtures temporales; el MSI y `test:release:policy` ejecutan el verificador canónico. Para cambiar un número, usa `npm run version:set -- X.Y.Z`; para reparar metadatos desde el root, usa `npm run version:sync`.
+- La coherencia de versiones tiene un gate pequeño y local: `npm run test:version:policy`. Valida SemVer, deriva, sincronización, build ID frontend/backend, intención del incremento y secuencia de `docs/release/version-history.json` con fixtures temporales; el MSI y `test:release:policy` ejecutan el verificador canónico. Para preparar una candidata significativa, reemplaza los placeholders con los valores del hito: `npm run version:set -- X.Y.Z --impact=patch --spec=SPEC-NNN --reason=JUSTIFICACION-TECNICA`. Los impactos permitidos son `major`, `minor`, `patch`, `prerelease` y `promotion`; la justificación debe ser breve, técnica y sin secretos ni datos personales. Para reparar metadatos desde el root, usa `npm run version:sync`. Las correcciones de una candidata no publicada conservan el número. Publicar/instalar requiere el gate estable completo en verde para el mismo SHA.
 - Workflows independientes activos:
   - `.github/workflows/ci-backend.yml` (`CI Backend Module`)
   - `.github/workflows/ci-frontend.yml` (`CI Frontend Module`)

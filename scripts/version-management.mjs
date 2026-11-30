@@ -59,6 +59,93 @@ function assertVersion(value, expected, relative, field) {
   if (actual !== expected) throw new Error(`${relative} (${field}) está en ${actual}; la versión canónica es ${expected}.`);
 }
 
+function validateVersionIntent(current, requested, intent) {
+  const impact = String(intent?.impact ?? '').trim().toLowerCase();
+  const specId = String(intent?.specId ?? '').trim();
+  const reason = String(intent?.reason ?? '').trim();
+  if (!['major', 'minor', 'patch', 'prerelease', 'promotion'].includes(impact)) {
+    throw new Error('Para elevar versión indica --impact=major|minor|patch|prerelease|promotion.');
+  }
+  if (!/^SPEC-\d{3,}$/.test(specId)) throw new Error('Para elevar versión indica --spec=SPEC-NNN aprobado o implementado.');
+  if (reason.length < 20 || reason.length > 280 || /[\r\n]/.test(reason)) {
+    throw new Error('Para elevar versión indica --reason en una sola línea de 20 a 280 caracteres.');
+  }
+
+  if (!versionImpactMatches(current, requested, impact)) {
+    throw new Error(`El impacto ${impact} no corresponde al cambio ${current} → ${requested}.`);
+  }
+  return { impact, specId, reason };
+}
+
+function versionImpactMatches(current, requested, impact) {
+  const from = parseVersion(current);
+  const to = parseVersion(requested);
+  if (impact === 'major') return to.major > from.major && to.minor === 0n && to.patch === 0n;
+  if (impact === 'minor') return to.major === from.major && to.minor > from.minor && to.patch === 0n;
+  if (impact === 'patch') return to.major === from.major && to.minor === from.minor && to.patch > from.patch;
+  if (impact === 'prerelease') return Boolean(to.channel) && compararVersiones(requested, current) > 0;
+  if (impact === 'promotion') {
+    return Boolean(from.channel) && !to.channel
+      && to.major === from.major && to.minor === from.minor && to.patch === from.patch;
+  }
+  return false;
+}
+
+function validateVersionHistory(history, expectedCurrent) {
+  if (history?.schemaVersion !== 1 || !Array.isArray(history.decisions)) {
+    throw new Error('Historial de versiones inválido: schemaVersion=1 y decisions[] son obligatorios.');
+  }
+  let previous;
+  try { previous = validarSemver(history.baselineVersion); }
+  catch (error) { throw new Error(`Historial de versiones: baselineVersion inválida. ${error.message}`, { cause: error }); }
+  let current;
+  try { current = validarSemver(history.currentVersion); }
+  catch (error) { throw new Error(`Historial de versiones: currentVersion inválida. ${error.message}`, { cause: error }); }
+  for (const [index, decision] of history.decisions.entries()) {
+    const prefix = `Historial de versiones: decisions[${index}]`;
+    let fromVersion;
+    let toVersion;
+    try {
+      fromVersion = validarSemver(decision?.fromVersion);
+      toVersion = validarSemver(decision?.toVersion);
+    } catch (error) { throw new Error(`${prefix} contiene una versión inválida.`, { cause: error }); }
+    if (fromVersion !== previous || compararVersiones(toVersion, fromVersion) <= 0) {
+      throw new Error(`${prefix} rompe la secuencia ${previous} → ${toVersion}.`);
+    }
+    if (!versionImpactMatches(fromVersion, toVersion, decision.impact)) {
+      throw new Error(`${prefix} declara un impacto SemVer incongruente.`);
+    }
+    if (!/^SPEC-\d{3,}$/.test(String(decision.specId ?? ''))
+        || String(decision.reason ?? '').trim().length < 20
+        || String(decision.reason).length > 280
+        || !Number.isFinite(Date.parse(decision.recordedAt))) {
+      throw new Error(`${prefix} requiere specId, justificación y recordedAt válidos.`);
+    }
+    previous = toVersion;
+  }
+  if (previous !== current || current !== expectedCurrent) {
+    throw new Error(`Historial de versiones desalineado: historial=${current}, última=${previous}, versión canónica=${expectedCurrent}.`);
+  }
+}
+
+async function assertApprovedSpec(root, specId) {
+  const directory = path.join(root, 'docs/specs');
+  let files;
+  try { files = await fs.readdir(directory); }
+  catch (error) { throw new Error('No se pudo localizar docs/specs para verificar la spec de versión.', { cause: error }); }
+  const matches = [];
+  for (const file of files.filter((name) => name.endsWith('.spec.md'))) {
+    const content = await fs.readFile(path.join(directory, file), 'utf8');
+    const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1] ?? '';
+    const id = frontmatter.match(/^id:\s*(\S+)\s*$/m)?.[1];
+    if (id === specId) matches.push({ file, status: frontmatter.match(/^estado:\s*(\S+)\s*$/m)?.[1] });
+  }
+  if (matches.length !== 1) throw new Error(`La spec ${specId} debe existir exactamente una vez en docs/specs.`);
+  if (!['approved', 'implemented'].includes(matches[0].status)) {
+    throw new Error(`La spec ${specId} debe estar approved o implemented; estado actual=${matches[0].status || 'ausente'}.`);
+  }
+}
+
 export async function verificarVersiones(root = process.cwd()) {
   const canonical = await readJson(root, 'package.json');
   const version = validarSemver(canonical.parsed?.version);
@@ -81,17 +168,32 @@ export async function verificarVersiones(root = process.cwd()) {
   for (const workspace of WORKSPACES) {
     assertVersion(rootLock.packages?.[workspace]?.version, version, 'package-lock.json', `packages["${workspace}"].version`);
   }
+  const history = (await readJson(root, 'docs/release/version-history.json')).parsed;
+  validateVersionHistory(history, version);
   return version;
 }
 
-export async function aplicarVersion(root = process.cwd(), requestedVersion) {
+export async function aplicarVersion(root = process.cwd(), requestedVersion, intent) {
   const canonicalEntry = await readJson(root, 'package.json');
   const canonical = canonicalEntry.parsed;
   const current = validarSemver(canonical.version);
+  const historyEntry = await readJson(root, 'docs/release/version-history.json');
+  validateVersionHistory(historyEntry.parsed, current);
   let version = current;
   if (requestedVersion !== undefined) {
     version = validarSemver(requestedVersion);
     if (compararVersiones(version, current) <= 0) throw new Error(`La versión destino ${version} debe ser posterior a ${current}.`);
+    const validatedIntent = validateVersionIntent(current, version, intent);
+    await assertApprovedSpec(root, validatedIntent.specId);
+    historyEntry.parsed.decisions.push({
+      fromVersion: current,
+      toVersion: version,
+      impact: validatedIntent.impact,
+      specId: validatedIntent.specId,
+      reason: validatedIntent.reason,
+      recordedAt: new Date().toISOString()
+    });
+    historyEntry.parsed.currentVersion = version;
     canonical.version = version;
   }
   const prepared = [{ ...canonicalEntry, parsed: canonical }];
@@ -118,6 +220,7 @@ export async function aplicarVersion(root = process.cwd(), requestedVersion) {
     mutate(parsed);
     prepared.push({ target, parsed });
   }
+  if (requestedVersion !== undefined) prepared.push({ ...historyEntry, parsed: historyEntry.parsed });
   await writeJsonBatch(prepared);
   return version;
 }
@@ -148,14 +251,21 @@ async function writeJsonBatch(entries) {
 
 async function main() {
   const [command, requestedVersion] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const option = (name) => args.find((value) => value.startsWith(`--${name}=`))?.slice(name.length + 3);
   if (command === 'check') {
     process.stdout.write(`Versiones alineadas: ${await verificarVersiones()}\n`);
   } else if (command === 'sync' && !requestedVersion) {
     process.stdout.write(`Destinos sincronizados desde package.json: ${await aplicarVersion()}\n`);
   } else if (command === 'set' && requestedVersion) {
-    process.stdout.write(`Versión actualizada uniformemente: ${await aplicarVersion(process.cwd(), requestedVersion)}\n`);
+    const version = await aplicarVersion(process.cwd(), requestedVersion, {
+      impact: option('impact'),
+      specId: option('spec'),
+      reason: option('reason')
+    });
+    process.stdout.write(`Candidata de versión alineada: ${version}\n`);
   } else {
-    throw new Error('Uso: node scripts/version-management.mjs check | sync | set MAJOR.MINOR.PATCH[-alpha|beta|rc.N]');
+    throw new Error('Uso: node scripts/version-management.mjs check | sync | set MAJOR.MINOR.PATCH[-alpha|beta|rc.N] --impact=major|minor|patch|prerelease|promotion --spec=SPEC-NNN --reason="justificación"');
   }
 }
 

@@ -42,4 +42,4 @@ El empaquetado y la promoción aceptaban app y Hub con versiones distintas, aunq
 | REQ-004 | Versión inmutable para la vida del proceso | `apps/backend/tests/rutasSalud.test.ts` | 9 pruebas locales aprobadas; no identifica por sí sola un binario anterior iniciado con metadatos nuevos |
 | REQ-005, REQ-006 | Sello, rechazo de desalineación y orden del empaquetado | `scripts/tests/build-identity.test.mjs` | Pruebas locales 3/3; build MSI Windows pendiente |
 | REQ-007 | Guardia de interfaz y recuperación ante discrepancia | `apps/frontend/tests/runtimeBuildGuard.test.tsx` | Prueba focal aprobada; auditoría visual interactiva pendiente |
-| REQ-008 | Verificación, sincronización e incremento uniforme SemVer | `scripts/tests/version-management.test.mjs` | Red confirmado; 3/3 Verde en fixture; versión local 1.2.31 alineada |
+| REQ-008 | Verificación, sincronización e incremento uniforme SemVer | `scripts/tests/version-management.test.mjs` | 5/5 pruebas locales; versión canónica 1.2.32 alineada. La clasificación/intención del incremento se amplía en SPEC-161. |

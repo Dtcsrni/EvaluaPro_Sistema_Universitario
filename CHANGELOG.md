@@ -7,6 +7,7 @@ Este archivo sigue el formato "Keep a Changelog" (alto nivel) y SemVer.
 ### Fixed
 - La API y la interfaz docente empaquetada verifican un ID de build común; el empaquetado rechaza payloads frontend/backend desalineados antes de completarlos.
 - El versionado del producto tiene una fuente canónica y comandos comprobables para detectar deriva, sincronizar y elevar SemVer en paquetes, lockfiles, metadatos, contratos y OpenAPI.
+- Los incrementos SemVer exigen impacto declarado, spec aprobada e incremento coherente; el historial conserva cada decisión, los cambios ordinarios se agrupan por hito y la promoción estable exige todos los gates verdes para el SHA candidato.
 - La API mantiene la versión observada al iniciar aunque se sustituyan después los metadatos en disco.
 - La lectura de QR y manifiestos TV4 conserva su contrato histórico y la huella OMR incluye esos archivos; un cambio de contrato invalida la evidencia previa del piloto.
 - Los nuevos paquetes y candidatos estables docente-local rechazan versiones distintas de aplicación y Hub.

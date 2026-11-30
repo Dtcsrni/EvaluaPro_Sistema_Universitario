@@ -13,8 +13,18 @@ Para una regresión, la prueba debe reproducir el fallo anterior y pasar con la 
 Los cambios al versionado prueban primero el contrato de la herramienta con
 fixtures temporales: formato SemVer, monotonicidad, detección de deriva, reparación
 desde la fuente canónica y ausencia de escritura parcial si una proyección es
-inválida. Después ejecutan `npm run version:check` sobre el árbol real. Nunca se
-prueba el comando de incremento mutando versiones del checkout real.
+inválida. También prueban que `version:set` rechace una intención ausente, una
+spec no aprobada, una justificación insuficiente y una clasificación MAJOR/MINOR/
+PATCH o transición de canal incongruente. Después ejecutan
+`npm run version:check` sobre el árbol real.
+La prueba verifica además que el registro de la decisión quede encadenado a la
+versión anterior, persista la intención y se actualice en la misma operación;
+`version:check` debe rechazar un historial editado o desalineado. Nunca se prueba
+el comando de incremento mutando versiones del checkout real.
+Para una promoción estable, las pruebas unitarias son complementarias: el gate de
+release debe demostrar todas las verificaciones y evidencias para el mismo SHA;
+si falta alguna, la candidata sigue en No-Go y sus correcciones no elevan otra vez
+la versión.
 
 ## Selección de pruebas
 

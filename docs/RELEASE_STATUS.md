@@ -8,11 +8,16 @@
 - Incluye el instalador firmado `EvaluaPro-InstallerHub-docente-local-v1.2.29.exe`,
   checksum SHA-256 y manifiesto.
 - La rama `main` consultada apunta a `6b838fdba199b094596c6093a0125d38369b3c1d`.
-- El checkout de trabajo declara ahora `1.2.32`, elevado desde `1.2.31` para
-  identificar el siguiente payload sin reutilizar una versión cuyo contenido
-  local ya cambió. Esta versión aún no está publicada ni instalada como release.
-  En la consulta a GitHub no se encontraron tags/releases `1.2.31` o `1.2.32`;
-  el estado remoto debe verificarse de nuevo antes de publicar.
+- El checkout declara `1.2.32` como candidata para un conjunto significativo de
+  estabilidad, identidad de build, versión única app/Hub y compatibilidad OMR.
+  Aún no está promovida, publicada ni verificada como instalación. Los gates
+  locales disponibles pasaron, pero el gate `perf:check` carece de
+  `JWT_SECRETO`; la sesión Classroom respondió 401; y aún faltan CI/Installer
+  Windows, artefacto firmado y E2E de instalación/actualización para este SHA.
+  Por ello esta candidata sigue No-Go. Las correcciones de su alcance conservarán
+  `1.2.32`; no se elevará otra versión para cada arreglo. En la consulta previa a
+  GitHub no se encontraron tags/releases `1.2.31` o `1.2.32`; verificar el estado
+  remoto de nuevo antes de promover.
 - La sesión Classroom disponible respondió 401 durante el preflight de lectura;
   por tanto no existe evidencia de E2E real para esta candidata. Los tests y mocks
   no satisfacen ese requisito.

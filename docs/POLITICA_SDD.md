@@ -65,7 +65,17 @@ Todo cambio de versionado debe conservar una fuente editable única y declarar l
 proyecciones derivadas, los canales/tag workflows, la compatibilidad de datos y
 el procedimiento de incremento. Debe actualizar la matriz con pruebas de
 desalineación y recuperación; CI y el build local deben ejecutar el verificador
-canónico. Una tag/release publicada no se mueve ni se reutiliza.
+canónico. La spec debe justificar el impacto SemVer cuando se proponga elevar la
+versión del producto. Commits, specs, documentación, refactors y pruebas aisladas
+no generan un incremento por sí mismos; los cambios se agrupan por hitos de
+producto. El comando `version:set` exige tipo de impacto, spec aprobada o
+implementada y justificación; la matriz debe probar omisiones, incompatibilidad
+del tipo y ausencia de escritura parcial. Una candidata no se publica ni instala
+como estable mientras cualquier gate requerido esté ausente o en fallo. Una
+decisión se conserva en `docs/release/version-history.json`, que el verificador
+canónico alinea con la versión del producto. Una tag/release publicada no se
+mueve ni se reutiliza. Ver
+[`VERSIONADO.md`](VERSIONADO.md) y [`SPEC-161`](specs/SPEC-161_versiones_por_hitos_significativos.spec.md).
 
 Para asegurar que las especificaciones no queden obsoletas, la matriz de trazabilidad debe seguir este formato de tabla:
 
