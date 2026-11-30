@@ -2864,6 +2864,34 @@ function Test-InstalledState {
   foreach ($path in $required) {
     Add-Result -Area $Phase -Item ("file:{0}" -f (Split-Path -Leaf $path)) -Ok (Test-Path -LiteralPath $path) -Detail $path
   }
+  $envPath = Join-Path $installedRoot '.env'
+  if (Test-Path -LiteralPath $envPath) {
+    $envValues = @{}
+    foreach ($line in Get-Content -LiteralPath $envPath) {
+      $separator = $line.IndexOf('=')
+      if ($separator -gt 0) { $envValues[$line.Substring(0, $separator)] = $line.Substring($separator + 1).Trim().Trim('"', "'") }
+    }
+    $activeKeyId = [string]$envValues['OMR_QR_HMAC_KEY_ID']
+    $activeSecret = [string]$envValues['OMR_QR_HMAC_SECRET']
+    $keyRingValid = $false
+    $activeKeyInRing = $false
+    try {
+      $keyRing = ([string]$envValues['OMR_QR_HMAC_SECRETS_JSON'] | ConvertFrom-Json -ErrorAction Stop)
+      $keyRingValid = $keyRing -is [System.Management.Automation.PSCustomObject]
+      if ($keyRingValid -and $activeKeyId -match '^[A-Za-z0-9_-]{1,20}$' -and $keyRing.PSObject.Properties.Name -contains $activeKeyId) {
+        $activeKeyInRing = [string]$keyRing.$activeKeyId -ceq $activeSecret
+      }
+    } catch { }
+    Add-Result -Area $Phase -Item 'omr-signing-config' -Ok (
+      $activeKeyId -match '^[A-Za-z0-9_-]{1,20}$' -and
+      -not [string]::IsNullOrWhiteSpace($activeSecret) -and
+      $keyRingValid -and $activeKeyInRing -and
+      $activeSecret -cne [string]$envValues['JWT_SECRETO']
+    ) -Detail ("activeKeyId={0}; keyRingValid={1}; activeKeyInRing={2}; separatedFromJwt={3}" -f
+      $activeKeyId, $keyRingValid, $activeKeyInRing, ($activeSecret -cne [string]$envValues['JWT_SECRETO']))
+  } else {
+    Add-Result -Area $Phase -Item 'omr-signing-config' -Ok $false -Detail 'falta .env'
+  }
   if (Test-Path -LiteralPath $manifest) {
     Copy-ArtifactIfExists -Path $manifest -Name ("{0}-installation.manifest.json" -f $Phase) | Out-Null
     try {

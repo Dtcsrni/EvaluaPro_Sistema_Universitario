@@ -5,6 +5,7 @@ Este archivo sigue el formato "Keep a Changelog" (alto nivel) y SemVer.
 ## [Unreleased]
 
 ### Fixed
+- El post-install nativo del Hub crea y conserva una clave HMAC OMR independiente del JWT; las configuraciones parciales fallan sin rotar claves.
 - La validación OMR TV4 de CI comprueba siempre las 12 páginas y 120 reactivos del corpus vigente; las marcas débiles no inflan la cobertura autocalificable.
 - La autocalificación exige señales completas por opción: una sola marca clara para respuestas y ausencia confirmada para omisiones.
 - El rescate OMR desde la imagen original acepta una sola opción que supera todos los umbrales de marca clara; una señal débil dominante y dos opciones claras continúan en revisión.
