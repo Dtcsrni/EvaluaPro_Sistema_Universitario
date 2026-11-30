@@ -1,0 +1,50 @@
+---
+id: SPEC-158
+titulo: Ejecución local segura de pruebas por lotes
+version: 1.0.0
+fecha: 2026-11-30
+autor: Codex
+modulo: testing
+estado: approved
+---
+
+## Contexto
+
+Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin solapar lotes que requieren aislamiento por recursos compartidos.
+
+## Requisitos Funcionales
+
+- REQ-001: El runner backend ejecuta lotes ordinarios en paralelo con el límite configurado y ejecuta lotes exclusivos individualmente tras drenar los workers.
+- REQ-002: Un fallo impide despachar nuevos lotes y se devuelve sin reintentos que oculten el resultado.
+- REQ-003: La concurrencia solo se incrementa con evidencia de estabilidad y recursos; no se reducen casos ni umbrales.
+- REQ-004: La selección local por base Git incluye cambios confirmados, preparados, sin preparar y archivos nuevos; si no puede resolverlos ejecuta la suite completa, nunca declara una selección vacía por error.
+- REQ-005: Cambios al renderizador PDF seleccionan, además de seguridad, las regresiones de plantilla canónica, correspondencia OMR y geometría visual.
+- REQ-006: Los lotes largos de cobertura emiten pulsos de progreso con tiempo transcurrido y tamaño del log, sin volcar salida arbitraria de tests o datos potencialmente sensibles.
+
+## Criterios de Aceptación
+
+1. Ningún lote exclusivo se solapa con otro lote.
+2. Un fallo ordinario o exclusivo detiene los despachos posteriores y conserva su código.
+3. Las pruebas del plan completo permanecen seleccionadas.
+4. Los cambios locales y fallos de consulta Git se reflejan en la selección sin omisiones silenciosas.
+5. El perfil focal PDF incluye pruebas de seguridad, plantilla, paridad y geometría.
+6. Un lote en ejecución informa periódicamente que sigue activo; el pulso no contiene el contenido del log.
+
+## Matriz de Trazabilidad
+
+| ID Requisito | Descripción del Caso | Archivo de Test Vinculado | Estado |
+| --- | --- | --- | --- |
+| REQ-001, REQ-002, REQ-003 | Aislamiento y propagación de fallos del runner | `scripts/tests/backend-test-batches.test.mjs` | 12 pruebas focales aprobadas; suite completa pendiente |
+| REQ-004 | Selección con cambios locales y errores Git | `scripts/tests/backend-test-batches.test.mjs` | 14 pruebas del runner aprobadas; validación integral pendiente |
+| REQ-005 | Impacto del renderizador PDF en contratos de la plantilla vigente | `scripts/tests/backend-test-batches.test.mjs` | Runners de pruebas y cobertura: 17 pruebas aprobadas; perfil PDF: 70 pruebas aprobadas en 149 s |
+| REQ-006 | Progreso seguro en lotes largos de cobertura | `scripts/tests/backend-test-batches.test.mjs` | 15 pruebas del runner aprobadas; cobertura archivada: 77/77 lotes y merge con exit code 0 (68 min 31 s) |
+
+## Uso local
+
+Para seleccionar el perfil backend conocido desde PowerShell, establecer
+`$env:BACKEND_TEST_CHANGED_FROM='origin/main'` y ejecutar `npm run test:backend:ci`.
+El selector incluye cambios confirmados y locales. Si no existe un perfil focal
+completo, ejecuta la suite completa; se debe informar ese alcance. Los lotes
+ordinarios permiten `BACKEND_TEST_BATCH_CONCURRENCY` entre 1 y 4; los exclusivos
+se ejecutan aisladamente. El perfil focal no sustituye la validación completa de
+integración y entrega.

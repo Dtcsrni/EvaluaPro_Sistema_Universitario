@@ -7,6 +7,7 @@
 import express from 'express';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
+import fs from 'node:fs';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../src/infraestructura/baseDatos/sqlite.js';
@@ -22,6 +23,22 @@ function crearApp() {
 describe('rutasSalud', () => {
   const app = crearApp();
   const networkInterfacesSpy = vi.spyOn(os, 'networkInterfaces');
+
+  it('conserva la versión del proceso si cambian los metadatos en disco', () => {
+    const versionInicial = obtenerVersionInfo().app;
+    const leer = fs.readFileSync.bind(fs);
+    const spy = vi.spyOn(fs, 'readFileSync').mockImplementation(((file: Parameters<typeof fs.readFileSync>[0], ...args: unknown[]) => {
+      if (String(file).replaceAll('\\', '/').endsWith('/config/app-version.json')) {
+        return '{"version":"9.9.9","displayVersion":"9.9.9"}';
+      }
+      return (leer as (...params: unknown[]) => unknown)(file, ...args);
+    }) as typeof fs.readFileSync);
+    try {
+      expect(obtenerVersionInfo().app).toEqual(versionInicial);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 
   beforeEach(() => {
     vi.restoreAllMocks();

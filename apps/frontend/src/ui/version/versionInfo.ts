@@ -16,6 +16,12 @@ export function obtenerVersionTecnicaHub(): string {
   return String(import.meta.env.VITE_HUB_VERSION || '0.0.0');
 }
 
+export function obtenerBuildIdCompilado(): string {
+  const marker = String(import.meta.env.VITE_EVALUAPRO_BUILD_MARKER || '');
+  const match = /^EP_BUILD_ID:([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(marker);
+  return match?.[1]?.toLowerCase() || '';
+}
+
 export function obtenerModoApp(): 'prod' | 'dev' | 'test' {
   const modo = String(import.meta.env.VITE_EVALUAPRO_MODE || 'prod').trim().toLowerCase();
   return modo === 'dev' || modo === 'test' ? modo : 'prod';

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "EvaluaPro API docente",
-    "version": "1.2.31",
+    "version": "1.2.32",
     "description": "Contrato de las operaciones clave para automatizar autoría de reactivos, generación de exámenes, procesamiento OMR, calificación y consulta académica. Las operaciones usan los mismos servicios y persistencia que la GUI."
   },
   "servers": [
@@ -64,7 +64,14 @@
         "summary": "Versión y contrato OMR activo",
         "responses": {
           "200": {
-            "$ref": "#/components/responses/Json"
+            "description": "Versión, contrato OMR e identidad del proceso backend",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            }
           }
         },
         "x-evaluapro-router": "apps/backend/src/rutas.ts"
@@ -24864,6 +24871,61 @@
       }
     },
     "schemas": {
+      "VersionResponse": {
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "displayVersion",
+          "build"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "displayVersion": {
+            "type": "string"
+          },
+          "omr": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "build": {
+            "type": "object",
+            "required": [
+              "id",
+              "commit",
+              "generatedAt"
+            ],
+            "properties": {
+              "id": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "UUID compartido por frontend y backend; null indica compilación sin sello."
+              },
+              "commit": {
+                "type": "string"
+              },
+              "generatedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": true
+      },
       "ReactivoOpcion": {
         "type": "object",
         "required": [

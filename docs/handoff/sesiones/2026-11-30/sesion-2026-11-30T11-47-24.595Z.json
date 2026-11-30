@@ -1,0 +1,311 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "sesion-2026-11-30T11-47-24.595Z",
+  "status": "final",
+  "generatedAt": "2026-11-30T11:49:00.386Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "agent",
+    "channel": "desktop"
+  },
+  "request": {
+    "summary": "Continuar estabilización del checkout, estandarizar versión y enviar contexto del proyecto a la conversación compartida para recomendación."
+  },
+  "objective": "Cerrar las validaciones locales aplicables, normalizar el candidato a 1.2.32, registrar evidencia y transferir contexto técnico para una recomendación de eficiencia.",
+  "scope": [
+    "Versionado canónico SemVer y alineación de componentes",
+    "Progreso del runner de cobertura y evidencia archivada",
+    "Políticas TDD/SDD, contrato API y documentación",
+    "Resumen de contexto enviado por Edge a la conversación solicitada"
+  ],
+  "constraints": [
+    "No publicar ni declarar release estable con gates faltantes",
+    "No escribir calificaciones ni alterar datos Classroom",
+    "Conservar cambios preexistentes y artefactos del worktree",
+    "No repetir coverage global completa si la evidencia archivada es válida",
+    "No exponer secretos ni datos de estudiantes"
+  ],
+  "actions": [
+    {
+      "type": "validation",
+      "summary": "Ejecucion de version-policy",
+      "timestamp": "2026-11-30T11:48:50.331Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de release-policy",
+      "timestamp": "2026-11-30T11:48:50.331Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de backend-test-runner",
+      "timestamp": "2026-11-30T11:48:50.331Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de api-contract",
+      "timestamp": "2026-11-30T11:48:50.331Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de lint",
+      "timestamp": "2026-11-30T11:48:50.331Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de typecheck",
+      "timestamp": "2026-11-30T11:48:50.331Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de sdd-policy",
+      "timestamp": "2026-11-30T11:48:50.331Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de traceability",
+      "timestamp": "2026-11-30T11:48:50.331Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de handoff",
+      "timestamp": "2026-11-30T11:48:50.331Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de docs",
+      "timestamp": "2026-11-30T11:48:50.331Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de coverage-evidence",
+      "timestamp": "2026-11-30T11:48:50.331Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [],
+    "changed": [
+      "CHANGELOG.md",
+      "apps/backend/package-lock.json",
+      "apps/backend/package.json",
+      "apps/backend/scripts/omr-evaluator-code-hash.mjs",
+      "apps/backend/src/compartido/salud/rutasSalud.ts",
+      "apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts",
+      "apps/backend/src/modulos/modulo_generacion_pdf/domain/qrExamen.ts",
+      "apps/backend/src/modulos/modulo_generacion_pdf/domain/recoveryManifest.ts",
+      "apps/backend/src/rutas.ts",
+      "apps/backend/tests/integracion/recoveryBundleGeneracion.test.ts",
+      "apps/backend/tests/qr.examen.test.ts",
+      "apps/backend/tests/rutasSalud.test.ts",
+      "apps/backend/tests/salud.test.ts",
+      "apps/frontend/package-lock.json",
+      "apps/frontend/package.json",
+      "apps/frontend/src/App.tsx",
+      "apps/frontend/src/ui/version/versionInfo.ts",
+      "apps/frontend/tests/app.selector.test.tsx",
+      "apps/frontend/tests/recursosAcademicos.hooks.test.tsx",
+      "apps/frontend/vite.config.ts",
+      "apps/portal_alumno_cloud/package-lock.json",
+      "apps/portal_alumno_cloud/package.json",
+      "config/app-version.json",
+      "config/hub-version.json",
+      "docs/AUTO_DOCS_INDEX.md",
+      "docs/AUTO_ENV.md",
+      "docs/ENGINEERING_BASELINE.md",
+      "docs/IA_TRAZABILIDAD_AGENTES.md",
+      "docs/POLITICA_SDD.md",
+      "docs/POLITICA_VERSIONES_CANONICAS.md",
+      "docs/PRUEBAS.md",
+      "docs/README.md",
+      "docs/RELEASE_STATUS.md",
+      "docs/TAGGING_POLICY.md",
+      "docs/VERSIONADO.md",
+      "docs/contracts/module-contracts.v2.json",
+      "docs/specs/SPEC-070_api_first_automatizacion_docente.spec.md",
+      "package-lock.json",
+      "package.json",
+      "scripts/api/README.md",
+      "scripts/api/evaluapro-client.mjs",
+      "scripts/api/openapi.json",
+      "scripts/build-msi.ps1",
+      "scripts/release/installer-release-manifest.mjs",
+      "scripts/release/validate-stable-promotion.mjs",
+      "scripts/sdd-audit.mjs",
+      "scripts/testing/run-backend-coverage-batches.mjs",
+      "scripts/testing/run-backend-test-batches.mjs",
+      "scripts/tests/backend-test-batches.test.mjs",
+      "scripts/tests/ci-workflow-contract.test.mjs",
+      "scripts/tests/evaluapro-client.test.mjs",
+      "scripts/tests/installer-hub-architecture.contract.test.mjs",
+      "scripts/tests/installer-release-manifest.test.mjs",
+      "scripts/tests/omr-version-policy.test.mjs",
+      "scripts/tests/release-stable-promotion.test.mjs",
+      "scripts/tests/sdd-audit.test.mjs",
+      ".tmp/",
+      "apps/backend/spa.traineddata",
+      "apps/backend/src/compartido/salud/buildIdentity.ts",
+      "apps/backend/src/modulos/modulo_generacion_pdf/domain/contratosOmrHistoricos.ts",
+      "apps/frontend/src/ui/version/RuntimeBuildGuard.tsx",
+      "apps/frontend/tests/runtimeBuildGuard.test.tsx",
+      "docs/POLITICA_TDD.md",
+      "docs/handoff/sesiones/2026-11-29/omr-differential-coverage-20261129.json",
+      "docs/handoff/sesiones/2026-11-29/omr-differential-coverage-20261129.md",
+      "docs/handoff/sesiones/2026-11-29/sesion-2026-11-29T20-47-02.566Z.json",
+      "docs/handoff/sesiones/2026-11-29/sesion-2026-11-29T20-47-02.566Z.md",
+      "docs/handoff/sesiones/2026-11-30/sesion-2026-11-30T11-47-24.595Z.json",
+      "docs/handoff/sesiones/2026-11-30/sesion-2026-11-30T11-47-24.595Z.md",
+      "docs/specs/SPEC-157_auditoria_sdd_trazabilidad.spec.md",
+      "docs/specs/SPEC-158_pruebas_locales_concurrencia.spec.md",
+      "docs/specs/SPEC-159_compatibilidad_omr_impreso.spec.md",
+      "docs/specs/SPEC-160_version_unica_release.spec.md",
+      "scripts/build-identity.mjs",
+      "scripts/tests/build-identity.test.mjs",
+      "scripts/tests/version-management.test.mjs",
+      "scripts/version-management.mjs"
+    ],
+    "artifacts": [
+      "docs/handoff/sesiones/2026-11-30/sesion-2026-11-30T11-47-24.595Z.json",
+      "docs/handoff/sesiones/2026-11-30/sesion-2026-11-30T11-47-24.595Z.md"
+    ]
+  },
+  "commands": [
+    {
+      "name": "version-policy",
+      "command": "npm run test:version:policy",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Versiones 1.2.32 alineadas; 7/7 pruebas.",
+      "timestamp": "2026-11-30T11:48:50.331Z"
+    },
+    {
+      "name": "release-policy",
+      "command": "npm run test:release:policy",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "74/74 pruebas.",
+      "timestamp": "2026-11-30T11:48:50.331Z"
+    },
+    {
+      "name": "backend-test-runner",
+      "command": "node --test scripts/tests/backend-test-batches.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "15/15 pruebas, incluye progreso seguro del runner.",
+      "timestamp": "2026-11-30T11:48:50.331Z"
+    },
+    {
+      "name": "api-contract",
+      "command": "npm run api:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "277 rutas, 315 operaciones; 82/82 modelos de ciclo de vida.",
+      "timestamp": "2026-11-30T11:48:50.331Z"
+    },
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Exit code 0.",
+      "timestamp": "2026-11-30T11:48:50.331Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Exit code 0.",
+      "timestamp": "2026-11-30T11:48:50.331Z"
+    },
+    {
+      "name": "sdd-policy",
+      "command": "npm run sdd:audit && npm run ci:policy:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Auditoría SDD, política CI y contrato pipeline en verde.",
+      "timestamp": "2026-11-30T11:48:50.331Z"
+    },
+    {
+      "name": "traceability",
+      "command": "npm run test:ia:traceability",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "7/7 pruebas.",
+      "timestamp": "2026-11-30T11:48:50.331Z"
+    },
+    {
+      "name": "handoff",
+      "command": "npm run test:ia:handoff",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "11/11 pruebas.",
+      "timestamp": "2026-11-30T11:48:50.331Z"
+    },
+    {
+      "name": "docs",
+      "command": "npm run docs:generate && npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Índices regenerados; docs:check OK.",
+      "timestamp": "2026-11-30T11:48:50.331Z"
+    },
+    {
+      "name": "coverage-evidence",
+      "command": "leer resumen archivado de cobertura backend",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "77 lotes exitCode 0; merge 0; duración 68 min 31 s.",
+      "timestamp": "2026-11-30T11:48:50.331Z"
+    }
+  ],
+  "decisions": [
+    "La cobertura global del 2026-11-29 terminó: 77/77 lotes, merge exitCode 0, sin diagnósticos; se añadió heartbeat para observabilidad.",
+    "Incrementar versión desde 1.2.31 a 1.2.32 para no reutilizar identidad de payload.",
+    "Mantener el gate de release No-Go mientras Classroom live responde 401 y falta evidencia E2E real.",
+    "No publicar ni actualizar la instalación local en este cierre."
+  ],
+  "assumptions": [
+    "Los resultados históricos de coverage pertenecen al estado documentado de esa corrida, no certifican por sí solos al SHA actual."
+  ],
+  "risks": [
+    "Classroom continúa sin sesión autenticada; E2E real requerido no disponible.",
+    "MSI Windows firmado, instalación candidata, smoke y CI del mismo SHA aún no demostrados.",
+    "Worktree mantiene cambios extensos; requiere revisión y staging selectivos."
+  ],
+  "nextStep": "Completar revisión selectiva del diff, cerrar gates locales restantes y solo después preparar el candidato reproducible; desbloquear Classroom mediante la sesión autorizada existente antes del Go/No-Go.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\integrate-pending-20261129\\EvaluaPro",
+    "branch": "codex/integrate-export-main-20261129",
+    "commit": "fee53f12",
+    "workingTreeStatus": "M CHANGELOG.md\n M apps/backend/package-lock.json\n M apps/backend/package.json\n M apps/backend/scripts/omr-evaluator-code-hash.mjs\n M apps/backend/src/compartido/salud/rutasSalud.ts\n M apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts\n M apps/backend/src/modulos/modulo_generacion_pdf/domain/qrExamen.ts\n M apps/backend/src/modulos/modulo_generacion_pdf/domain/recoveryManifest.ts\n M apps/backend/src/rutas.ts\n M apps/backend/tests/integracion/recoveryBundleGeneracion.test.ts\n M apps/backend/tests/qr.examen.test.ts\n M apps/backend/tests/rutasSalud.test.ts\n M apps/backend/tests/salud.test.ts\n M apps/frontend/package-lock.json\n M apps/frontend/package.json\n M apps/frontend/src/App.tsx\n M apps/frontend/src/ui/version/versionInfo.ts\n M apps/frontend/tests/app.selector.test.tsx\n M apps/frontend/tests/recursosAcademicos.hooks.test.tsx\n M apps/frontend/vite.config.ts\n M apps/portal_alumno_cloud/package-lock.json\n M apps/portal_alumno_cloud/package.json\n M config/app-version.json\n M config/hub-version.json\n M docs/AUTO_DOCS_INDEX.md\n M docs/AUTO_ENV.md\n M docs/ENGINEERING_BASELINE.md\n M docs/IA_TRAZABILIDAD_AGENTES.md\n M docs/POLITICA_SDD.md\n M docs/POLITICA_VERSIONES_CANONICAS.md\n M docs/PRUEBAS.md\n M docs/README.md\n M docs/RELEASE_STATUS.md\n M docs/TAGGING_POLICY.md\n M docs/VERSIONADO.md\n M docs/contracts/module-contracts.v2.json\n M docs/specs/SPEC-070_api_first_automatizacion_docente.spec.md\n M package-lock.json\n M package.json\n M scripts/api/README.md\n M scripts/api/evaluapro-client.mjs\n M scripts/api/openapi.json\n M scripts/build-msi.ps1\n M scripts/release/installer-release-manifest.mjs\n M scripts/release/validate-stable-promotion.mjs\n M scripts/sdd-audit.mjs\n M scripts/testing/run-backend-coverage-batches.mjs\n M scripts/testing/run-backend-test-batches.mjs\n M scripts/tests/backend-test-batches.test.mjs\n M scripts/tests/ci-workflow-contract.test.mjs\n M scripts/tests/evaluapro-client.test.mjs\n M scripts/tests/installer-hub-architecture.contract.test.mjs\n M scripts/tests/installer-release-manifest.test.mjs\n M scripts/tests/omr-version-policy.test.mjs\n M scripts/tests/release-stable-promotion.test.mjs\n M scripts/tests/sdd-audit.test.mjs\n?? .tmp/\n?? apps/backend/spa.traineddata\n?? apps/backend/src/compartido/salud/buildIdentity.ts\n?? apps/backend/src/modulos/modulo_generacion_pdf/domain/contratosOmrHistoricos.ts\n?? apps/frontend/src/ui/version/RuntimeBuildGuard.tsx\n?? apps/frontend/tests/runtimeBuildGuard.test.tsx\n?? docs/POLITICA_TDD.md\n?? docs/handoff/sesiones/2026-11-29/omr-differential-coverage-20261129.json\n?? docs/handoff/sesiones/2026-11-29/omr-differential-coverage-20261129.md\n?? docs/handoff/sesiones/2026-11-29/sesion-2026-11-29T20-47-02.566Z.json\n?? docs/handoff/sesiones/2026-11-29/sesion-2026-11-29T20-47-02.566Z.md\n?? docs/handoff/sesiones/2026-11-30/sesion-2026-11-30T11-47-24.595Z.json\n?? docs/handoff/sesiones/2026-11-30/sesion-2026-11-30T11-47-24.595Z.md\n?? docs/specs/SPEC-157_auditoria_sdd_trazabilidad.spec.md\n?? docs/specs/SPEC-158_pruebas_locales_concurrencia.spec.md\n?? docs/specs/SPEC-159_compatibilidad_omr_impreso.spec.md\n?? docs/specs/SPEC-160_version_unica_release.spec.md\n?? scripts/build-identity.mjs\n?? scripts/tests/build-identity.test.mjs\n?? scripts/tests/version-management.test.mjs\n?? scripts/version-management.mjs"
+  }
+}

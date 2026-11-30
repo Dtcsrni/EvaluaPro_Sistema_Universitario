@@ -113,10 +113,14 @@ function buscarRaizRepo(inicio: string) {
   return path.resolve(inicio, '../../../../..');
 }
 
+const raizRuntime = buscarRaizRepo(process.cwd());
+const paqueteRuntime = leerPackageMetadata(raizRuntime);
+const versionRuntime = leerVersionMetadata(raizRuntime, paqueteRuntime.appVersion);
+
 export function obtenerVersionInfo() {
-  const raiz = buscarRaizRepo(process.cwd());
-  const pkg = leerPackageMetadata(raiz);
-  const versionMeta = leerVersionMetadata(raiz, pkg.appVersion);
+  const raiz = raizRuntime;
+  const pkg = paqueteRuntime;
+  const versionMeta = versionRuntime;
   const catalogo = leerCatalogoVersion(raiz, pkg.repositoryUrl);
   const changelog = leerChangelog(raiz);
 

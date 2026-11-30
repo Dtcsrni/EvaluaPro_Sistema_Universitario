@@ -650,6 +650,139 @@ test('preflight identifica periodo y no consulta lease sin ID de equipo', async 
   assert.equal(visited.includes('/api/sincronizaciones/local/lease'), false);
 });
 
+test('preflight restaura automáticamente la sesión API delegada persistida sin ampliar scopes', async () => {
+  const credential = { refreshToken: `epr_${'r'.repeat(43)}`, credencialId: 'cred-local-1' };
+  const store = crearCredentialStoreFake(credential);
+  const calls = [];
+  const client = new EvaluaproClient({
+    baseUrl: 'http://localhost:4000',
+    credentialStore: store,
+    autoRecoverApiSession: true,
+    fetchImpl: async (url, init = {}) => {
+      const parsed = new URL(url);
+      calls.push({ path: parsed.pathname, method: init.method ?? 'GET', authorization: new Headers(init.headers).get('authorization'), body: init.body });
+      if (parsed.pathname.endsWith('/salud/ready')) return Response.json({ ready: true });
+      if (parsed.pathname.endsWith('/version')) return Response.json({ version: '1.2.31' });
+      if (parsed.pathname.endsWith('/api-clientes/refrescar')) return Response.json({ token: 'access-session', permisos: ['classroom:pull'] });
+      if (parsed.pathname.endsWith('/preflight')) return Response.json({
+        protocol: 'v2',
+        session: { authenticated: true, permissions: ['classroom:pull'] },
+        writeLease: { configured: false, mode: 'disabled' }
+      });
+      if (parsed.pathname.endsWith('/evaluaciones/v2/classroom/estado')) return Response.json({ conectado: true });
+      throw new Error(`Ruta inesperada: ${parsed.pathname}`);
+    }
+  });
+
+  const result = await client.preflight({ comprobarClassroom: true, requiredPermissions: ['classroom:pull'] });
+
+  assert.equal(result.authenticated, true);
+  assert.deepEqual(result.permissions, ['classroom:pull']);
+  assert.deepEqual(result.permissionCheck, { state: 'satisfied', required: ['classroom:pull'], missing: [] });
+  assert.equal(result.classroom.conectado, true);
+  assert.deepEqual(calls.map(({ path, method }) => [path, method]), [
+    ['/api/salud/ready', 'GET'],
+    ['/api/version', 'GET'],
+    ['/api/autenticacion/api-clientes/refrescar', 'POST'],
+    ['/api/preflight', 'GET'],
+    ['/api/evaluaciones/v2/classroom/estado', 'GET']
+  ]);
+  assert.equal(JSON.parse(calls[2].body).refreshToken, credential.refreshToken);
+  assert.equal(calls[3].authorization, 'Bearer access-session');
+  assert.deepEqual(await store.get(), credential);
+});
+
+test('primer 401 protegido recupera sesión persistida y reintenta una sola vez', async () => {
+  const credential = { refreshToken: `epr_${'s'.repeat(43)}`, credencialId: 'cred-local-2' };
+  const store = crearCredentialStoreFake(credential);
+  const calls = [];
+  const client = new EvaluaproClient({
+    baseUrl: 'http://localhost:4000',
+    credentialStore: store,
+    autoRecoverApiSession: true,
+    fetchImpl: async (url, init = {}) => {
+      const parsed = new URL(url);
+      calls.push({ path: parsed.pathname, authorization: new Headers(init.headers).get('authorization') });
+      if (parsed.pathname.endsWith('/periodos') && calls.filter((call) => call.path.endsWith('/periodos')).length === 1) {
+        return Response.json({ error: { codigo: 'TOKEN_EXPIRADO', mensaje: 'Token vencido' } }, { status: 401 });
+      }
+      if (parsed.pathname.endsWith('/api-clientes/refrescar')) return Response.json({ token: 'access-renewed', permisos: ['periodos:leer'] });
+      if (parsed.pathname.endsWith('/periodos')) return Response.json({ periodos: [{ id: 'periodo-1' }] });
+      throw new Error(`Ruta inesperada: ${parsed.pathname}`);
+    }
+  });
+
+  const { data } = await client.request('/periodos');
+
+  assert.deepEqual(data.periodos, [{ id: 'periodo-1' }]);
+  assert.deepEqual(calls.map(({ path }) => path), [
+    '/api/periodos',
+    '/api/autenticacion/api-clientes/refrescar',
+    '/api/periodos'
+  ]);
+  assert.equal(calls[2].authorization, 'Bearer access-renewed');
+});
+
+test('preflight sin credencial local informa falta de sesión sin pedir otro código', async () => {
+  const calls = [];
+  const client = new EvaluaproClient({
+    baseUrl: 'http://localhost:4000',
+    credentialStore: crearCredentialStoreFake(),
+    autoRecoverApiSession: true,
+    fetchImpl: async (url) => {
+      const path = new URL(url).pathname;
+      calls.push(path);
+      return Response.json(path.endsWith('/salud/ready') ? { ready: true } : { version: '1.2.31' });
+    }
+  });
+
+  const result = await client.preflight();
+
+  assert.equal(result.authenticated, false);
+  assert.deepEqual(calls, ['/api/salud/ready', '/api/version']);
+  assert.equal(calls.some((path) => path.includes('/api-clientes/solicitudes')), false);
+});
+
+test('ruta pública de inicio de sesión no sustituye credenciales ni renueva sesión delegada', async () => {
+  const credential = { refreshToken: `epr_${'t'.repeat(43)}`, credencialId: 'cred-local-3' };
+  const calls = [];
+  const client = new EvaluaproClient({
+    baseUrl: 'http://localhost:4000',
+    credentialStore: crearCredentialStoreFake(credential),
+    autoRecoverApiSession: true,
+    fetchImpl: async (url) => {
+      calls.push(new URL(url).pathname);
+      return Response.json({ error: { codigo: 'CREDENCIALES_INVALIDAS', mensaje: 'No autorizado' } }, { status: 401 });
+    }
+  });
+
+  await assert.rejects(client.request('/autenticacion/ingresar', { method: 'POST', body: { correo: 'docente@example.test', contrasena: 'invalid' } }), /No autorizado/);
+
+  assert.deepEqual(calls, ['/api/autenticacion/ingresar']);
+});
+
+test('credencial revocada se elimina localmente y no entra en ciclo de reintentos', async () => {
+  const credential = { refreshToken: `epr_${'u'.repeat(43)}`, credencialId: 'cred-revoked' };
+  const store = crearCredentialStoreFake(credential);
+  const calls = [];
+  const client = new EvaluaproClient({
+    baseUrl: 'http://localhost:4000',
+    credentialStore: store,
+    autoRecoverApiSession: true,
+    fetchImpl: async (url) => {
+      const path = new URL(url).pathname;
+      calls.push(path);
+      if (path.endsWith('/periodos')) return Response.json({ error: { codigo: 'TOKEN_EXPIRADO', mensaje: 'No autorizado' } }, { status: 401 });
+      return Response.json({ error: { codigo: 'CREDENCIAL_API_INVALIDA', mensaje: 'Credencial revocada o expirada' } }, { status: 401 });
+    }
+  });
+
+  await assert.rejects(client.request('/periodos'), /Credencial revocada o expirada/);
+
+  assert.deepEqual(calls, ['/api/periodos', '/api/autenticacion/api-clientes/refrescar']);
+  assert.equal(await store.get(), null);
+});
+
 test('cliente pagina exámenes generados y ofrece la acumulación de todas las páginas', async () => {
   const llamadas = [];
   const respuestas = [

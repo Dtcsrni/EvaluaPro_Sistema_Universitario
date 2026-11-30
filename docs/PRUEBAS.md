@@ -4,8 +4,9 @@
 Asegurar confiabilidad funcional y de seguridad del sistema completo en cada cambio.
 
 ## Politica TDD (obligatoria)
+- El proceso y la evidencia del ciclo Rojo-Verde-Refactor se detallan en [Política TDD](POLITICA_TDD.md). El alias `test:tdd:enforcement:ci` comprueba deuda de exclusiones, no el orden del ciclo ni la calidad de las aserciones.
 - Todo cambio funcional debe incluir prueba nueva o ajuste de regresion en el mismo PR.
-- En PR backend utiliza perfiles fuente→tests para evitar que un módulo raíz (por ejemplo `app.ts`) arrastre todo el grafo de imports; sin perfil confiable conserva `Vitest --changed` y no reduce la selección a ciegas. Frontend y portal usan `--changed` por módulo. La cobertura se usa como diagnóstico y no tiene un umbral global obligatorio.
+- En backend utiliza perfiles fuente→tests para evitar que un módulo raíz arrastre todo el grafo; sin perfil confiable el runner ejecuta la suite completa. Frontend y portal usan `--changed` por módulo. La cobertura se usa como diagnóstico y no tiene un umbral global obligatorio.
 - Las exclusiones de cobertura solo se aceptan como deuda temporal con:
   - owner asignado,
   - fecha de expiracion,
@@ -30,6 +31,7 @@ Asegurar confiabilidad funcional y de seguridad del sistema completo en cada cam
   - smoke estructural por proyecto (entrypoints + scripts minimos)
 
 ## CI modular por dominio
+- La coherencia de versiones tiene un gate pequeño y local: `npm run test:version:policy`. Valida SemVer, deriva, sincronización y build ID frontend/backend con fixtures temporales; el MSI y `test:release:policy` ejecutan el verificador canónico. Para cambiar un número, usa `npm run version:set -- X.Y.Z`; para reparar metadatos desde el root, usa `npm run version:sync`.
 - Workflows independientes activos:
   - `.github/workflows/ci-backend.yml` (`CI Backend Module`)
   - `.github/workflows/ci-frontend.yml` (`CI Frontend Module`)

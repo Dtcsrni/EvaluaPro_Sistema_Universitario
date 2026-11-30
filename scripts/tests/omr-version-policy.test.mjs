@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { normalizarSaltosLinea } from '../../apps/backend/scripts/omr-evaluator-code-hash.mjs';
+import { normalizarSaltosLinea, listarArchivosHuellaEvaluador, calcularHuellaFuentes } from '../../apps/backend/scripts/omr-evaluator-code-hash.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 
@@ -30,6 +30,20 @@ test('la huella OMR canoniza CRLF/LF y saltos finales para ser reproducible', ()
   assert.equal(normalizarSaltosLinea('contenido\r\n\r\n'), 'contenido\n');
   assert.equal(normalizarSaltosLinea('contenido\n'), 'contenido\n');
   assert.equal(normalizarSaltosLinea('sin salto'), 'sin salto');
+});
+
+test('la huella incluye identidad QR, manifiesto y contrato de plantilla', async () => {
+  const files = await listarArchivosHuellaEvaluador();
+  for (const name of ['qrExamen.ts', 'recoveryManifest.ts', 'templateCanonico.ts', 'contratosOmrHistoricos.ts']) {
+    const file = files.find((entry) => entry.file.endsWith(`/${name}`));
+    assert.ok(file, `falta ${name}`);
+    const before = await calcularHuellaFuentes(files);
+    const after = await calcularHuellaFuentes(files, async (target) => {
+      const content = await fs.promises.readFile(target, 'utf8');
+      return target === file.filePath ? `${content}\n// cambio de prueba\n` : content;
+    });
+    assert.notEqual(after, before, name);
+  }
 });
 
 test('la política declara una única identidad OMR canónica', () => {

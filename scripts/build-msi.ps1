@@ -289,6 +289,9 @@ function Add-DocenteNativeCompiledPayload {
   )
 
   Write-Host '[msi] Compilando payload nativo docente-local (Node + SQLite; sin VM/Mongo).'
+  $previousBuildId = $env:EVALUAPRO_BUILD_ID
+  $coordinatedBuildId = [guid]::NewGuid().ToString('D')
+  $env:EVALUAPRO_BUILD_ID = $coordinatedBuildId
   Push-Location $RootPath
   try {
     $frontendSource = Join-Path $RootPath 'apps/frontend/dist-docente'
@@ -386,6 +389,12 @@ function Add-DocenteNativeCompiledPayload {
     New-Item -ItemType Directory -Path $frontendTarget,$backendTarget -Force | Out-Null
     Copy-Item -Path (Join-Path $frontendSource '*') -Destination $frontendTarget -Recurse -Force
     Copy-Item -Path (Join-Path $backendSource '*') -Destination $backendTarget -Recurse -Force
+    $identityScript = Join-Path $RootPath 'scripts/build-identity.mjs'
+    $backendIdentity = Join-Path $backendTarget 'compartido/salud/buildIdentity.js'
+    & $embeddedNodeTarget $identityScript stamp $backendIdentity $frontendTarget $coordinatedBuildId
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo sellar el build del backend.' }
+    & $embeddedNodeTarget $identityScript verify $backendIdentity $frontendTarget $coordinatedBuildId
+    if ($LASTEXITCODE -ne 0) { throw 'Frontend y backend no tienen la misma identidad de build.' }
     & $embeddedNodeTarget $bundleVerifierSource --dist $frontendTarget
     if ($LASTEXITCODE -ne 0) { throw 'El bundle docente copiado al payload no superó la guardia de versión/estilos.' }
     New-Item -ItemType Directory -Path (Join-Path $backendTarget 'modulos/modulo_analiticas/plantillas') -Force | Out-Null
@@ -711,6 +720,7 @@ try {
     }
     Write-Host '[msi] Payload compilado agregado al staging.'
   } finally {
+    $env:EVALUAPRO_BUILD_ID = $previousBuildId
     Pop-Location
   }
 }
@@ -1636,6 +1646,14 @@ $selectedFlavors = @(Get-SelectedFlavors -CatalogPath $flavorCatalogPath -Reques
 if ($selectedFlavors.Count -eq 0) {
   throw "No se resolvieron flavors para '$Flavor'."
 }
+$versionPolicyScript = Join-Path $root 'scripts\version-management.mjs'
+if (-not (Test-Path -LiteralPath $versionPolicyScript -PathType Leaf)) {
+  throw "Falta el verificador canónico de versiones: $versionPolicyScript"
+}
+$versionPolicyOutput = @(& node $versionPolicyScript check 2>&1 | ForEach-Object { [string]$_ })
+if ($LASTEXITCODE -ne 0) {
+  throw "El versionado del payload está desalineado: $($versionPolicyOutput -join ' ')"
+}
 $appVersionPath = Join-Path $root 'config\app-version.json'
 $hubVersionPath = Join-Path $root 'config\hub-version.json'
 try {
@@ -1647,6 +1665,9 @@ try {
 $payloadVersion = [string]$appVersionMetadata.version
 if ([string]::IsNullOrWhiteSpace($payloadVersion) -or [string]$appVersionMetadata.displayVersion -ne $payloadVersion) {
   throw 'config/app-version.json debe incluir version y displayVersion iguales.'
+}
+if ($payloadVersion -ne [string]$hubVersionMetadata.version) {
+  throw 'Las versiones de aplicación y Hub deben coincidir antes de empaquetar docente-local.'
 }
 $effectiveVersionTag = Resolve-InstallerVersionTag -RootPath $root -RequestedVersion $Version
 if ([string]::IsNullOrWhiteSpace($effectiveVersionTag)) { $effectiveVersionTag = [string]$hubVersionMetadata.version }

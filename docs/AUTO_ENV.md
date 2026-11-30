@@ -176,8 +176,9 @@ Las variables de herramientas y scripts se listan por separado y no representan 
 
 ## Frontend
 - `DEV` (usado en: apps/frontend/src/App.tsx, apps/frontend/src/apps/app_docente/SeccionAutenticacion.tsx, apps/frontend/src/apps/app_docente/hooks/usePermisosDocente.ts, apps/frontend/src/ui/errores/ErrorBoundary.tsx)
+- `EVALUAPRO_BUILD_ID` (usado en: apps/frontend/vite.config.ts)
 - `PROD` (usado en: apps/frontend/src/App.tsx, apps/frontend/src/pwa.ts)
-- `VITE_API_BASE_URL` (usado en: apps/frontend/src/App.tsx, apps/frontend/src/servicios_api/clienteApi.ts, apps/frontend/src/ui/encuadre/PaginaFirmaEncuadre.tsx)
+- `VITE_API_BASE_URL` (usado en: apps/frontend/src/App.tsx, apps/frontend/src/servicios_api/clienteApi.ts, apps/frontend/src/ui/encuadre/PaginaFirmaEncuadre.tsx, apps/frontend/src/ui/version/RuntimeBuildGuard.tsx)
 - `VITE_APP_DESTINO` (usado en: apps/frontend/src/App.tsx, apps/frontend/src/pwa.ts)
 - `VITE_APP_DISPLAY_VERSION` (usado en: apps/frontend/src/pwa.ts, apps/frontend/src/ui/version/versionInfo.ts, apps/frontend/vite.config.ts)
 - `VITE_APP_NAME` (usado en: apps/frontend/vite.config.ts)
@@ -185,6 +186,7 @@ Las variables de herramientas y scripts se listan por separado y no representan 
 - `VITE_DEVELOPER_NAME` (usado en: apps/frontend/src/ui/version/VersionInfoPage.tsx, apps/frontend/vite.config.ts)
 - `VITE_DEVELOPER_ROLE` (usado en: apps/frontend/src/ui/version/VersionInfoPage.tsx, apps/frontend/vite.config.ts)
 - `VITE_DISABLE_PWA` (usado en: apps/frontend/src/pwa.ts)
+- `VITE_EVALUAPRO_BUILD_MARKER` (usado en: apps/frontend/src/ui/version/versionInfo.ts, apps/frontend/vite.config.ts)
 - `VITE_EVALUAPRO_MODE` (usado en: apps/frontend/src/servicios_api/clienteApi.ts, apps/frontend/src/ui/version/UpdateAvailabilityBanner.tsx, apps/frontend/src/ui/version/versionInfo.ts, apps/frontend/vite.config.ts)
 - `VITE_GOOGLE_CLIENT_ID` (usado en: apps/frontend/src/App.tsx, apps/frontend/src/apps/app_docente/AppDocente.tsx, apps/frontend/src/apps/app_docente/SeccionAutenticacion.tsx, apps/frontend/src/apps/app_docente/SeccionCuenta.tsx)
 - `VITE_HTTPS` (usado en: apps/frontend/src/apps/app_docente/QrAccesoMovil.tsx)
@@ -264,6 +266,7 @@ Las variables de herramientas y scripts se listan por separado y no representan 
 - `BACKEND_COVERAGE_CHANGED_FROM` (usado en: scripts/testing/run-backend-coverage-batches.mjs)
 - `BACKEND_COVERAGE_COMPARE_ISOLATED` (usado en: scripts/testing/run-backend-coverage-batches.mjs)
 - `BACKEND_COVERAGE_COMPARE_RECOVERY_BUNDLE` (usado en: scripts/testing/run-backend-coverage-batches.mjs)
+- `BACKEND_COVERAGE_PROGRESS_INTERVAL_MS` (usado en: scripts/testing/run-backend-coverage-batches.mjs)
 - `BACKEND_COVERAGE_REPORTS_DIR` (usado en: scripts/testing/run-backend-coverage-batches.mjs)
 - `BACKEND_DATABASE_URL` (usado en: scripts/migrate-reactivos-backfill.mjs, scripts/perf-collect-business.ts, scripts/start-docente-native.mjs, scripts/tests/seed-docente-dummy.mjs)
 - `BACKEND_TEST_BATCH_CONCURRENCY` (usado en: scripts/testing/run-backend-test-batches.mjs)

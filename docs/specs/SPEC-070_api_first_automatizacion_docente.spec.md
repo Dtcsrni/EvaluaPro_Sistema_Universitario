@@ -308,6 +308,14 @@ extCursor` explícito. El SDK puede recorrer todas las páginas sin
   de estado conserva el permiso `banco:leer`. Importadores no pueden marcar un
   reactivo como verificado ni omitir el servicio de dominio.
 
+- **REQ-041:** En Windows, `EvaluaproClient` recupera automáticamente una sesión
+  API delegada vigente desde Windows Credential Manager al ejecutar `preflight()`
+  o al recibir el primer `401` de una ruta protegida. La recuperación solo renueva
+  la credencial ya aprobada, conserva sus scopes actuales, reintenta una vez la
+  solicitud original y nunca inicia una solicitud de permisos ni imprime secretos.
+  Con credencial ausente, revocada o expirada informa el estado sin abrir GUI ni
+  ampliar permisos. Los transportes de prueba/custom requieren opt-in explícito.
+
 ## Criterios de Aceptación
 
 - **AC-001:** Un validador de contrato verifica el OpenAPI y detecta divergencias
@@ -345,6 +353,11 @@ extCursor` explícito. El SDK puede recorrer todas las páginas sin
   Ningún error de renovación Classroom registra mensajes/cuerpos crudos, tokens,
   secretos OAuth o PII; los logs locales conservan únicamente códigos y estados
   saneados suficientes para clasificar errores del proveedor y de red.
+- **AC-040:** Un preflight sin token en memoria restaura una credencial válida de
+  Windows Credential Manager y devuelve el estado/scopes reales del servidor. Una
+  ruta protegida con JWT vencido renueva y reintenta una vez; una credencial ausente
+  no dispara solicitud de autorización y una revocada no produce ciclos de retry.
+  Las pruebas confirman que no se amplían scopes ni se filtran valores secretos.
 - **AC-038:** Una versión solo pasa a revisión/publicación si existe constancia
   append-only que corresponde al hash y la clave exacta; un legacy sin evidencia
   queda bloqueado para nuevos blueprints. La plantilla vuelve a validar evidencia
@@ -587,6 +600,7 @@ implica que ya satisfagan todos los criterios nuevos.
 | AC-037 | Scopes explícitos para clientes API, preflight no mutante y diagnóstico local de renovación Classroom sin secretos | `apps/backend/tests/autenticacionApiDelegado.test.ts`; `apps/backend/tests/integracion/autenticacionApiBootstrap.test.ts`; `apps/backend/tests/servicioClassroomGoogle.test.ts`; `scripts/tests/evaluapro-client.test.mjs`; `scripts/api/generate-openapi.mjs` | Implementado; validación focal pendiente |
 | REQ-039 / AC-038 | Evidencia semántica por hash, bloqueo de publicación/blueprint y acceso idempotente por API | `apps/backend/tests/integracion/reactivosIngesta.test.ts`; `scripts/tests/evaluapro-client.test.mjs`; `scripts/tests/migrate-reactivo-verificaciones-sqlite.test.mjs` | En implementación y validación |
 | REQ-040 / AC-039 | Vista previa y exportación manual de calificaciones persistidas a una copia XLSX institucional, luego de validar preguntas/clave y leer de vuelta la nota guardada | `SPEC-153_exportar_calificaciones_a_plantilla_existente.spec.md`; `apps/backend/tests/analiticas.xlsx.plantilla.test.ts`; `apps/frontend/tests/seccionCalificaciones.manualSelector.test.tsx`; `scripts/api/check-openapi-contract.mjs` | Flujo documentado y UI informada; pruebas focales aprobadas, gates globales con límites de entorno documentados |
+| REQ-041 / AC-040 | Restauración automática de sesión delegada persistida durante preflight o primer 401, sin pedir permisos nuevos | `scripts/tests/evaluapro-client.test.mjs`; `apps/backend/tests/autenticacionApiDelegado.test.ts` | Cliente API 52/52 y escenarios nuevos 5/5 aprobados; validación live pendiente: instalación local ausente y puertos API/UI cerrados |
 
 ## Análisis de cobertura del flujo de listas
 

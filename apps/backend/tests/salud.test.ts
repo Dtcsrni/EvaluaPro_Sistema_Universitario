@@ -85,6 +85,7 @@ describe('salud', () => {
           oldVersionsOperational: false
         }),
         build: expect.objectContaining({
+          id: null,
           commit: expect.any(String),
           generatedAt: expect.any(String)
         })

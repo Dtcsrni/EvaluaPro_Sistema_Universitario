@@ -1,12 +1,13 @@
 /**
  * Selector de app docente o alumno segun variable de entorno.
  */
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { TemaProvider } from './tema/TemaProvider';
 import { TooltipLayer } from './ui/ux/tooltip/TooltipLayer';
 import { RuntimeEnvironmentRibbon } from './ui/version/RuntimeEnvironmentRibbon';
-import { obtenerModoApp } from './ui/version/versionInfo';
+import { obtenerBuildIdCompilado, obtenerModoApp } from './ui/version/versionInfo';
+import { RuntimeBuildGuard } from './ui/version/RuntimeBuildGuard';
 
 const apiBaseUrl = String(import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
 
@@ -62,6 +63,13 @@ function establecerFavicon(href: string) {
   link.type = 'image/svg+xml';
   link.href = href;
   if (!existentes[0]) head.appendChild(link);
+}
+
+function protegerBuildDocente(contenido: ReactNode, destino: string, esVersionInfo: boolean, esFirmaEncuadre: boolean) {
+  const buildId = obtenerBuildIdCompilado();
+  return destino === 'docente' && buildId && !esVersionInfo && !esFirmaEncuadre
+    ? <RuntimeBuildGuard buildId={buildId}>{contenido}</RuntimeBuildGuard>
+    : contenido;
 }
 
 function App() {
@@ -209,6 +217,7 @@ function App() {
     : (googleClientId && destino !== 'alumno'
       ? <GoogleOAuthProvider clientId={googleClientId}>{contenido}</GoogleOAuthProvider>
       : contenido);
+  const contenidoVerificado = protegerBuildDocente(contenidoProtegido, destino, esVersionInfo, esFirmaEncuadre);
 
   return (
     <TemaProvider>
@@ -216,7 +225,7 @@ function App() {
         <RuntimeEnvironmentRibbon />
         <main className={`page page--${destino}`} data-app-destino={destino}>
           <Suspense fallback={<div className="panel app-loading" role="status" aria-live="polite">Cargando EvaluaPro…</div>}>
-            {contenidoProtegido}
+            {contenidoVerificado}
           </Suspense>
         </main>
       </div>

@@ -8,9 +8,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
-import { buildBackendTestSelection, buildChangedTestArgs, resolveBatchConcurrency, runBatches, toTestArgs } from '../testing/run-backend-test-batches.mjs';
+import { buildBackendTestSelection, buildChangedTestArgs, collectBackendChangedFiles, resolveBatchConcurrency, runBatches, toTestArgs } from '../testing/run-backend-test-batches.mjs';
 import {
   buildFocusedTestArgsForFiles,
+  formatProgressHeartbeat,
   getDefaultBatchConcurrency as getCoverageDefaultConcurrency,
   resolveBatchConcurrency as resolveCoverageConcurrency,
   runBatches as runCoverageBatches
@@ -23,6 +24,23 @@ test('backend test batches valida concurrencia acotada para runners reproducible
   assert.throws(() => resolveBatchConcurrency('0'), /entero entre 1 y 4/);
   assert.throws(() => resolveBatchConcurrency('5'), /entero entre 1 y 4/);
   assert.throws(() => resolveBatchConcurrency('auto'), /entero entre 1 y 4/);
+});
+
+test('selección local incluye cambios de commits, índice, worktree y archivos nuevos', () => {
+  const outputs = ['apps/backend/src/a.ts\0', 'apps/backend/tests/b.test.ts\0', 'apps/backend/src/c.ts\0', 'apps/backend/tests/new.test.ts\0'];
+  const calls = [];
+  const result = collectBackendChangedFiles('origin/main', (args) => {
+    calls.push(args);
+    return { status: 0, stdout: outputs.shift() };
+  });
+  assert.equal(calls.length, 4);
+  assert.deepEqual(result, { resolved: true, files: ['apps/backend/src/a.ts', 'apps/backend/tests/b.test.ts', 'apps/backend/src/c.ts', 'apps/backend/tests/new.test.ts'] });
+});
+
+test('selección local no oculta fallos de Git', () => {
+  const result = collectBackendChangedFiles('origin/main', () => ({ status: 1, stdout: '' }));
+  assert.equal(result.resolved, false);
+  assert.equal(buildBackendTestSelection(result.files, result.resolved).mode, 'full');
 });
 
 test('coverage batches permite concurrencia acotada y predeterminada reproducible', async () => {
@@ -39,6 +57,12 @@ test('coverage batches permite concurrencia acotada y predeterminada reproducibl
   assert.throws(() => resolveCoverageConcurrency('5'), /entero entre 1 y 4/);
   assert.throws(() => resolveCoverageConcurrency('auto'), /entero entre 1 y 4/);
   await assert.rejects(runCoverageBatches([], 0), /entero entre 1 y 4/);
+});
+
+test('coverage heartbeat informa tiempo y tamaño sin filtrar contenido del log', () => {
+  const message = formatProgressHeartbeat('backend-integracion-omr 1/1', 91_999, 4096);
+  assert.equal(message, '[backend-coverage] activo backend-integracion-omr 1/1: 91s, log=4096 bytes');
+  assert.doesNotMatch(message, /token|secret|respuesta|calificación/i);
 });
 
 test('coverage batches repone dinámicamente el worker libre y registra duraciones', async () => {
@@ -96,6 +120,34 @@ test('backend test batches procesa en paralelo con el límite indicado y para de
   assert.equal(code, 7);
   assert.equal(peak, 2);
   assert.equal(started.length, 2);
+});
+
+test('backend test batches drena workers antes de ejecutar lotes exclusivos', async () => {
+  let active = 0;
+  const overlaps = [];
+  const starts = [];
+  const batches = [{ name: 'a' }, { name: 'exclusive', exclusive: true }, { name: 'b' }, { name: 'exclusive-2', exclusive: true }];
+  const code = await runBatches(batches, 2, async (batch) => {
+    starts.push(batch.name);
+    if (batch.exclusive && active !== 0) overlaps.push(batch.name);
+    active += 1;
+    await delay(5);
+    active -= 1;
+    return 0;
+  });
+  assert.equal(code, 0);
+  assert.deepEqual(overlaps, []);
+  assert.deepEqual(starts, ['a', 'b', 'exclusive', 'exclusive-2']);
+});
+
+test('backend test batches detiene exclusivos posteriores tras un fallo', async () => {
+  const starts = [];
+  const code = await runBatches([{ name: 'a', exclusive: true }, { name: 'b', exclusive: true }], 2, async ({ name }) => {
+    starts.push(name);
+    return 7;
+  });
+  assert.equal(code, 7);
+  assert.deepEqual(starts, ['a']);
 });
 
 test('backend test batches conserva filtros y elimina flags de coverage', () => {
@@ -168,10 +220,13 @@ test('backend focused test selection avoids broad import-graph fan-out', () => {
 
   assert.equal(args[0], 'run');
   assert.equal(args.includes('--coverage'), false);
-  assert.equal(args.filter((arg) => arg.endsWith('.test.ts')).length, 7);
+  assert.equal(args.filter((arg) => arg.endsWith('.test.ts')).length, 10);
   assert.equal(args.includes('tests/app.cors.test.ts'), true);
   assert.equal(args.includes('tests/integracion/omrJobsWorkflow.test.ts'), true);
   assert.equal(args.includes('tests/pdfKitRenderer.security.test.ts'), true);
+  assert.equal(args.includes('tests/pdf.canonico.test.ts'), true);
+  assert.equal(args.includes('tests/pdf.paridad.test.ts'), true);
+  assert.equal(args.includes('tests/pdf.layout.visual.guard.test.ts'), true);
   assert.deepEqual(buildFocusedTestArgsForFiles(['apps/backend/src/no-exact-profile.ts'], []), null);
   assert.deepEqual(buildFocusedTestArgsForFiles([], ['apps/backend/tests/app.cors.test.ts']), [
     'run', 'tests/app.cors.test.ts', '--pool=forks', '--reporter=default'

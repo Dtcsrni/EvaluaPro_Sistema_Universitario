@@ -8,11 +8,17 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  buildId: '',
   googleProvider: vi.fn(({ clientId, children }: { clientId: string; children: React.ReactNode }) => (
     <div data-testid="google-provider" data-client-id={clientId}>
       {children}
     </div>
   ))
+}));
+
+vi.mock('../src/ui/version/versionInfo', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../src/ui/version/versionInfo')>(),
+  obtenerBuildIdCompilado: () => mocks.buildId
 }));
 
 vi.mock('@react-oauth/google', () => ({
@@ -53,6 +59,7 @@ describe('App selector', () => {
     document.title = '';
     document.head.innerHTML = '';
     mocks.googleProvider.mockClear();
+    mocks.buildId = '';
   });
 
   afterEach(() => {
@@ -72,6 +79,20 @@ describe('App selector', () => {
     expect(document.querySelector('main[data-app-destino="alumno"]')).toHaveClass('page', 'page--alumno');
     expect(screen.getByTestId('tooltip-layer')).toBeInTheDocument();
     expect(document.title).toBe('Portal Alumno - EvaluaPro');
+  });
+
+  it('bloquea el shell docente empaquetado si la API pertenece a otro build', async () => {
+    mocks.buildId = '123e4567-e89b-42d3-a456-426614174000';
+    vi.stubEnv('VITE_APP_DESTINO', 'docente');
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: RequestInfo | URL) => ({
+      ok: true,
+      json: async () => String(url).endsWith('/version')
+        ? { build: { id: '223e4567-e89b-42d3-a456-426614174000' } }
+        : { capacidadesIntegraciones: {} }
+    })));
+    render(<App />);
+    expect(await screen.findByText(/versiones de EvaluaPro no coinciden/i)).toBeInTheDocument();
+    expect(screen.queryByTestId('app-docente-mock')).not.toBeInTheDocument();
   });
 
   it('envuelve admin negocio con Google OAuth cuando hay client id configurado', async () => {

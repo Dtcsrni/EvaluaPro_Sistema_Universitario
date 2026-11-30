@@ -9,6 +9,7 @@ import { configuracion } from '../../../configuracion.js';
 import type { MapaOmr, MapaVariante, PreguntaBase, TemplateVersion } from '../shared/tiposPdf.js';
 import { construirFirmaClave, construirFirmaVariante, extraerResumenQrExamen } from './qrExamen.js';
 import { OMR_CANONICAL_CONTRACT_ID } from './templateCanonico.js';
+import { esContratoOmrHistorico } from './contratosOmrHistoricos.js';
 
 type Identificador = string | undefined;
 
@@ -392,7 +393,7 @@ export function verificarRecoveryManifest(manifest: RecoveryManifest) {
   const traceability = manifest.traceability;
   const traceabilityConsistente =
     traceability?.schema === 'omr-recovery-trace-v1' &&
-    traceability.contractId === OMR_CANONICAL_CONTRACT_ID &&
+    esContratoOmrHistorico(traceability.contractId, traceability.templateVersion) &&
     traceability.templateVersion === manifest.templateVersion &&
     traceability.mapaOmrHash === hashHex(stableStringify(manifest.mapaOmrSnapshot), 64) &&
     traceability.questionSnapshotHash === hashHex(stableStringify(manifest.questions), 64) &&

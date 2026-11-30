@@ -8,6 +8,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { configuracion } from '../../../configuracion.js';
 import type { MapaVariante, OmrTemplateId, PreguntaBase, TemplateVersion } from '../shared/tiposPdf.js';
 import { OMR_CANONICAL_CONTRACT_ID, OMR_CANONICAL_WIRE_MARKER, resolverOmrTemplateId } from './templateCanonico.js';
+import { resolverMarcadorOmrHistorico } from './contratosOmrHistoricos.js';
 
 type QrPayloadPagina = {
   folio: string;
@@ -379,9 +380,9 @@ export function extraerResumenQrExamen(textoQr?: string): ResumenQrExamen | null
   const folio = String(match[1] ?? '').toUpperCase();
   const numeroPagina = Number(match[2] ?? 0);
   const marcador = String(match[3] ?? '').toUpperCase();
-  const templateVersionRaw = marcador === OMR_CANONICAL_WIRE_MARKER || marcador === 'TV4' ? 4 : 0;
-  if (templateVersionRaw !== 4) return null;
-  const templateVersion: TemplateVersion = 4;
+  const contrato = resolverMarcadorOmrHistorico(marcador);
+  if (!contrato) return null;
+  const templateVersion: TemplateVersion = contrato.templateVersion;
   const identidad = `EXAMEN:${folio}:P${numeroPagina}:${marcador}`;
   const resto = String(match[4] ?? '').trim();
   const campos = new Map<string, string>();
@@ -398,7 +399,7 @@ export function extraerResumenQrExamen(textoQr?: string): ResumenQrExamen | null
   if (templateIdRaw && templateIdRaw !== 'omr-inline-exam-v1') return null;
   const templateId: OmrTemplateId = templateIdRaw === 'omr-inline-exam-v1'
     ? 'omr-inline-exam-v1'
-    : OMR_CANONICAL_CONTRACT_ID;
+    : contrato.templateId;
   const loteId = campos.get('LI') ? normalizarToken(campos.get('LI')) : undefined;
   const totalPreguntas = Number(campos.get('TQ') ?? 0);
   const preguntaDesde = Number(campos.get('QD') ?? 0);

@@ -194,6 +194,12 @@ describe('generación PDF: recovery manifest y bundle', () => {
     const manifest = (examen as { recoveryManifest?: unknown })?.recoveryManifest;
     expect(manifest).toBeTruthy();
     expect(verificarRecoveryManifest(manifest as never)).toBe(true);
+    const altered = structuredClone(manifest) as { traceability: { contractId: string }; signature: string };
+    altered.traceability.contractId = 'omr-canonical-unknown';
+    expect(verificarRecoveryManifest(altered as never)).toBe(false);
+    const forged = structuredClone(manifest) as { signature: string };
+    forged.signature = 'R100000000000000000000000000000000';
+    expect(verificarRecoveryManifest(forged as never)).toBe(false);
     expect((examen as { recoveryManifestHash?: unknown })?.recoveryManifestHash).toBe(
       (manifest as { manifestHash?: string }).manifestHash
     );

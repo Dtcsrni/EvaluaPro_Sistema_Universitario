@@ -114,13 +114,14 @@ function aplicarEstadoPreflight(resultado, preflight) {
 }
 
 export class EvaluaproClient {
-  constructor({ baseUrl, token, equipoId, timeoutMs = 30_000, fetchImpl = globalThis.fetch, credentialStore }) {
+  constructor({ baseUrl, token, equipoId, timeoutMs = 30_000, fetchImpl = globalThis.fetch, credentialStore, autoRecoverApiSession }) {
     if (typeof fetchImpl !== 'function') throw new TypeError('Se requiere una implementación fetch');
     this.baseUrl = normalizarBaseUrl(baseUrl);
     this.token = token || undefined;
     this.equipoId = equipoId || undefined;
     this.timeoutMs = timeoutMs;
     this.fetch = fetchImpl;
+    this.autoRecoverApiSession = autoRecoverApiSession ?? fetchImpl === globalThis.fetch;
     this.credentialStore = credentialStore ?? new WindowsCredentialStore(this.baseUrl.href);
     this.apiRefreshCredential = null;
     this.refreshApiPromise = null;
@@ -147,9 +148,15 @@ export class EvaluaproClient {
       throw crearErrorRed(cause, method, url);
     }
     const data = await leerRespuesta(response, responseType);
-    if (response.status === 401 && !_authRetry && this.apiRefreshCredential && !ruta.startsWith('autenticacion/api-clientes/refrescar')) {
-      await this.renovarSesionApi();
-      return this.request(path, { method, body, headers, signal, responseType, confirmarEscritura, _authRetry: true });
+    const rutaAutenticacionPublica = ruta.startsWith('autenticacion/');
+    if (response.status === 401 && !_authRetry && !rutaAutenticacionPublica) {
+      if (this.apiRefreshCredential) {
+        await this.renovarSesionApi();
+        return this.request(path, { method, body, headers, signal, responseType, confirmarEscritura, _authRetry: true });
+      }
+      if (this.autoRecoverApiSession && await this.recuperarSesionApi()) {
+        return this.request(path, { method, body, headers, signal, responseType, confirmarEscritura, _authRetry: true });
+      }
     }
     if (!response.ok) throw crearErrorApi(response, data);
     return { data, status: response.status, headers: response.headers };
@@ -269,6 +276,7 @@ export class EvaluaproClient {
       this.request('/version').then(({ data }) => data)
     ]);
     const result = { ready, version, authenticated: false, permissions: [], permissionCheck: { state: 'not_checked', required, missing: required }, lease: { state: 'not_checked' }, periodo: { state: 'not_checked' } };
+    if (!this.token && this.autoRecoverApiSession) await this.recuperarSesionApi();
     if (!this.token) return result;
     const { data: preflight } = await this.request('/preflight');
     aplicarEstadoPreflight(result, preflight);

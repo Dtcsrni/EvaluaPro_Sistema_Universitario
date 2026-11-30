@@ -37,6 +37,9 @@ export function validateInstallerReleaseManifest(manifest, { targetVersion, sour
       || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(manifest.appVersion)) {
     throw new Error('appVersion del manifiesto debe ser una versión SemVer estable X.Y.Z.');
   }
+  if (manifest.appVersion !== manifest.hubVersion) {
+    throw new Error('appVersion y Hub deben coincidir en el candidato docente-local.');
+  }
   if (!/^[0-9a-f]{40}$/i.test(String(sourceSha || ''))
       || String(manifest.build?.commit || '').toLowerCase() !== sourceSha.toLowerCase()) {
     throw new Error('build.commit del manifiesto no coincide con el SHA candidato.');

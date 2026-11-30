@@ -1,0 +1,182 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "omr-differential-coverage-20261129",
+  "status": "final",
+  "generatedAt": "2026-11-29T16:34:35.103Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "unknown",
+    "channel": "desktop"
+  },
+  "request": {
+    "summary": "Continuar el hardening de autocalificación OMR y resolver el timeout de cobertura diferencial."
+  },
+  "objective": "Reducir la selección de cobertura diferencial a las pruebas relevantes de la política OMR sin debilitar pruebas ni afirmar completitud global.",
+  "scope": [
+    "Perfil de cobertura diferencial del lector OMR",
+    "Prueba del plan de cobertura y SPEC-142",
+    "Cobertura de las cuatro suites OMR vinculadas a TV4"
+  ],
+  "constraints": [
+    "No eliminar pruebas ni relajar umbrales funcionales.",
+    "No sustituir la cobertura global por la diferencial.",
+    "Conservar solo pruebas de la plantilla TV4 canónica vigente."
+  ],
+  "actions": [
+    {
+      "type": "diagnosis",
+      "summary": "`--changed=HEAD^` expandía la política y su huella a 87 archivos y agotó 480 s; el log no mostró fallos de aserción.",
+      "timestamp": "2026-11-29T16:34:35.103Z",
+      "status": "ok"
+    },
+    {
+      "type": "implementation",
+      "summary": "Agregado perfil diferencial específico para política OMR y huella generada; conserva cuatro suites relevantes y limita archivos incluidos en cobertura.",
+      "timestamp": "2026-11-29T16:34:35.103Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Runner 3/3; cobertura diferencial 4 archivos/78 pruebas en 415 s; política: 76.8 % líneas, 72.51 % sentencias, 56.73 % ramas; SDD, política y TDD enforcement aprobaron.",
+      "timestamp": "2026-11-29T16:34:35.103Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "scripts/testing/run-backend-coverage-batches.mjs",
+      "scripts/tests/backend-coverage-batches.test.mjs",
+      "docs/specs/SPEC-142_calificacion_automatica_ingestas_omr.spec.md",
+      "apps/backend/.vitest-reports/backend-coverage-batches-run-10436-1795969523732/run-summary.json"
+    ],
+    "changed": [
+      "docs/specs/SPEC-142_calificacion_automatica_ingestas_omr.spec.md",
+      "scripts/testing/run-backend-coverage-batches.mjs",
+      "scripts/tests/backend-coverage-batches.test.mjs",
+      ".tmp/",
+      "apps/backend/spa.traineddata"
+    ],
+    "artifacts": [
+      "docs/handoff/sesiones/2026-11-29/omr-differential-coverage-20261129.json",
+      "docs/handoff/sesiones/2026-11-29/omr-differential-coverage-20261129.md"
+    ]
+  },
+  "commands": [
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-29T16:34:35.103Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-29T16:34:35.103Z"
+    },
+    {
+      "name": "test_frontend_ci",
+      "command": "npm run test:frontend:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-29T16:34:35.103Z"
+    },
+    {
+      "name": "test_coverage_ci",
+      "command": "npm run test:coverage:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-29T16:34:35.103Z"
+    },
+    {
+      "name": "test_tdd_enforcement_ci",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-29T16:34:35.103Z"
+    },
+    {
+      "name": "test_backend_ci",
+      "command": "npm run test:backend:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-29T16:34:35.103Z"
+    },
+    {
+      "name": "test_portal_ci",
+      "command": "npm run test:portal:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-29T16:34:35.103Z"
+    },
+    {
+      "name": "perf_check",
+      "command": "npm run perf:check",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-29T16:34:35.103Z"
+    },
+    {
+      "name": "pipeline_contract_check",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4738,
+      "resultSummary": "✔ Stable Gate invoca el mismo guard para checkout inicial, checkpoints y guard final (2.8135ms) | ▶ el guard del checkout candidato solo permite EOL sin cambios semánticos | ✔ acepta diferencias CRLF/LF sin contenido distinto (691.0691ms) | ✔ acepta EOL-only en JSON de evidencia fuera de la allowlist histórica (621.9067ms) | ... | npm notice run evaluapro@1.2.30 pipeline:contract:check | npm notice run node scripts/pipeline-contract-check.mjs",
+      "timestamp": "2026-11-29T16:34:35.103Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1828,
+      "resultSummary": "[docs] ok | npm notice run evaluapro@1.2.30 docs:check | npm notice run node scripts/docs.mjs --check",
+      "timestamp": "2026-11-29T16:34:35.103Z"
+    }
+  ],
+  "decisions": [
+    "La expansión `--changed` no se usa para esta política porque selecciona demasiadas pruebas.",
+    "El perfil mantiene todas las pruebas OMR focales y no reemplaza el gate global.",
+    "El corpus sintético TV4 no se presenta como piloto real."
+  ],
+  "assumptions": [
+    "La referencia HEAD^ identifica el commit f836855d que contiene la política y el fingerprint previamente validados."
+  ],
+  "risks": [
+    "La suite global de cobertura sigue pendiente.",
+    "No se ejecutó piloto con hojas reales ni autocalificación de un lote real en este turno."
+  ],
+  "nextStep": "Ejecutar el lote integral omrJobsWorkflow con cobertura dentro de su límite de 35 minutos y completar después la suite global si hay progreso; luego revisar y publicar selectivamente este ajuste de runner.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\integrate-pending-20261129\\EvaluaPro",
+    "branch": "codex/integrate-export-main-20261129",
+    "commit": "f836855d",
+    "workingTreeStatus": "M docs/specs/SPEC-142_calificacion_automatica_ingestas_omr.spec.md\n M scripts/testing/run-backend-coverage-batches.mjs\n M scripts/tests/backend-coverage-batches.test.mjs\n?? .tmp/\n?? apps/backend/spa.traineddata"
+  }
+}

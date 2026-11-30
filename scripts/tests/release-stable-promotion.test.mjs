@@ -247,6 +247,8 @@ function writeInstallerManifest(baseDir, overrides = {}) {
   const version = overrides.version || '1.0.0';
   const manifest = {
     version,
+    appVersion: version,
+    hubVersion: version,
     build: {
       version,
       commit: CANDIDATE_SHA
@@ -448,6 +450,16 @@ test('stable promotion falla si el manifest release es incompleto aunque tenga f
 
   assert.equal(result.ok, false);
   assert.equal(result.checks.some((item) => item.id === 'installer-multi-flavor' && item.ok === false), true);
+});
+
+test('stable promotion rechaza app y Hub desalineados', () => {
+  const evidenceDir = mkTempDir('evaluapro-stable-evidence-versiones-');
+  const installerDir = mkTempDir('evaluapro-installer-manifest-versiones-');
+  const qaDir = mkTempDir('evaluapro-qa-evidence-versiones-');
+  writeEvidenceDir(evidenceDir);
+  const installerManifestPath = writeInstallerManifest(installerDir, { manifest: { appVersion: '0.9.0' } });
+  const result = evaluateStablePromotion({ version: '1.0.0', evidenceDir, installerManifestPath, qaManifestPath: writeQaEvidence(qaDir) });
+  assert.ok(result.checks.some((item) => item.id === 'installer-multi-flavor' && item.ok === false && /versiones.*app.*Hub/i.test(item.detail)));
 });
 
 test('stable promotion falla si la evidencia release no corresponde a la version objetivo', () => {

@@ -5,6 +5,11 @@ Este archivo sigue el formato "Keep a Changelog" (alto nivel) y SemVer.
 ## [Unreleased]
 
 ### Fixed
+- La API y la interfaz docente empaquetada verifican un ID de build común; el empaquetado rechaza payloads frontend/backend desalineados antes de completarlos.
+- El versionado del producto tiene una fuente canónica y comandos comprobables para detectar deriva, sincronizar y elevar SemVer en paquetes, lockfiles, metadatos, contratos y OpenAPI.
+- La API mantiene la versión observada al iniciar aunque se sustituyan después los metadatos en disco.
+- La lectura de QR y manifiestos TV4 conserva su contrato histórico y la huella OMR incluye esos archivos; un cambio de contrato invalida la evidencia previa del piloto.
+- Los nuevos paquetes y candidatos estables docente-local rechazan versiones distintas de aplicación y Hub.
 - El post-install nativo del Hub crea y conserva una clave HMAC OMR independiente del JWT; las configuraciones parciales fallan sin rotar claves.
 - La validación OMR TV4 de CI comprueba siempre las 12 páginas y 120 reactivos del corpus vigente; las marcas débiles no inflan la cobertura autocalificable.
 - La autocalificación exige señales completas por opción: una sola marca clara para respuestas y ausencia confirmada para omisiones.

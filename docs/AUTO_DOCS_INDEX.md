@@ -36,7 +36,8 @@ No editar a mano: los cambios se pisan al regenerar.
 - [POLITICA_ECONOMIA_TOKENS_CODEX.md](POLITICA_ECONOMIA_TOKENS_CODEX.md) — Politica Repo-Local de Economia de Tokens para Codex
 - [POLITICA_OPTIMIZACION_RECURSOS.md](POLITICA_OPTIMIZACION_RECURSOS.md) — POLITICA_OPTIMIZACION_RECURSOS
 - [POLITICA_SDD.md](POLITICA_SDD.md) — Política de Spec-Driven Development (SDD)
-- [POLITICA_VERSIONES_CANONICAS.md](POLITICA_VERSIONES_CANONICAS.md) — Política de versiones canónicas
+- [POLITICA_TDD.md](POLITICA_TDD.md) — Política de Test-Driven Development (TDD)
+- [POLITICA_VERSIONES_CANONICAS.md](POLITICA_VERSIONES_CANONICAS.md) — Política de versión del contrato OMR
 - [PROCESO_GLOBAL_CURSO_INICIADO.md](PROCESO_GLOBAL_CURSO_INICIADO.md) — Proceso estandar para global desde curso iniciado
 - [PRUEBAS.md](PRUEBAS.md) — Pruebas automatizadas
 - [QA_GATE_CRITERIA.md](QA_GATE_CRITERIA.md) — QA Gate Criteria (`1.0.0-beta.0`)
@@ -56,7 +57,7 @@ No editar a mano: los cambios se pisan al regenerar.
 - [SINCRONIZACION_ENTRE_COMPUTADORAS.md](SINCRONIZACION_ENTRE_COMPUTADORAS.md) — Respaldo y migración entre computadoras
 - [TAGGING_POLICY.md](TAGGING_POLICY.md) — Política de tags y releases
 - [UX_QUALITY_CRITERIA.md](UX_QUALITY_CRITERIA.md) — Criterios UX de Calidad (Gate Verificable)
-- [VERSIONADO.md](VERSIONADO.md) — Versionado y releases
+- [VERSIONADO.md](VERSIONADO.md) — Versionado y evolución de EvaluaPro
 - [VERSIONADO_PLANTILLA_OMR.md](VERSIONADO_PLANTILLA_OMR.md) — Versionado de la plantilla OMR
 - [WCAG_UI_POLICY.md](WCAG_UI_POLICY.md) — Política de accesibilidad WCAG de EvaluaPro
 - [AUTO_ENV.md](AUTO_ENV.md) — Variables de entorno (auto-generado)

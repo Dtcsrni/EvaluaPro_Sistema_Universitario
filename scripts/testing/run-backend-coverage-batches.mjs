@@ -25,7 +25,7 @@
  */
 import { execFile as execFileCallback, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
-import { closeSync, openSync, readdirSync } from 'node:fs';
+import { closeSync, openSync, readdirSync, statSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -73,8 +73,25 @@ const batchConcurrency = resolveBatchConcurrency(process.env.BACKEND_COVERAGE_BA
 // y permiten identificar el caso lento sin perder ninguna prueba.
 const integrationChunkSize = 4;
 const batchTimeoutMs = Number(process.env.BACKEND_COVERAGE_BATCH_TIMEOUT_MS || 8 * 60 * 1000);
+const progressIntervalMs = resolveProgressInterval(process.env.BACKEND_COVERAGE_PROGRESS_INTERVAL_MS);
 const failureExcerptLineLimit = 50;
 const failureExcerptLineLengthLimit = 1200;
+
+function resolveProgressInterval(value) {
+  if (value == null || String(value).trim() === '') return 30_000;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 1_000 || parsed > 300_000) {
+    throw new RangeError('BACKEND_COVERAGE_PROGRESS_INTERVAL_MS debe ser un entero entre 1000 y 300000');
+  }
+  return parsed;
+}
+
+function formatProgressHeartbeat(name, elapsedMs, logBytes) {
+  const label = String(name ?? '').replace(/[^a-z0-9 _./:-]/gi, '?').slice(0, 100);
+  const elapsedSeconds = Math.floor(Math.max(0, Number(elapsedMs) || 0) / 1000);
+  const bytes = Math.max(0, Math.floor(Number(logBytes) || 0));
+  return `[backend-coverage] activo ${label}: ${elapsedSeconds}s, log=${bytes} bytes`;
+}
 
 const zeroThresholdArgs = [
   '--coverage.thresholds.lines=0',
@@ -265,7 +282,7 @@ const focusedCoverageProfiles = new Map([
     include: 'src/modulos/modulo_escaneo_omr/exportadorDatasetOmr.ts'
   }],
   ['apps/backend/src/modulos/modulo_generacion_pdf/infra/pdfKitRenderer.ts', {
-    tests: ['tests/pdfKitRenderer.security.test.ts'],
+    tests: ['tests/pdfKitRenderer.security.test.ts', 'tests/pdf.canonico.test.ts', 'tests/pdf.paridad.test.ts', 'tests/pdf.layout.visual.guard.test.ts'],
     include: 'src/modulos/modulo_generacion_pdf/infra/pdfKitRenderer.ts'
   }]
 ]);
@@ -571,9 +588,11 @@ function buildCoveragePlan() {
 
 function runVitest(args, name, timeoutMs = batchTimeoutMs) {
   return new Promise((resolve) => {
-    process.stdout.write(`[backend-coverage] ${name}\n`);
+    process.stdout.write(`[backend-coverage] inicia ${name}; timeout=${timeoutMs}ms\n`);
+    const startedAt = Date.now();
     const [, ...vitestArgs] = args;
-    const logFd = openSync(path.join(logsDir, `${name.replace(/[^a-z0-9_-]+/gi, '_')}.log`), 'a');
+    const logPath = path.join(logsDir, `${name.replace(/[^a-z0-9_-]+/gi, '_')}.log`);
+    const logFd = openSync(logPath, 'a');
     const child = spawn(process.execPath, [vitestEntry, ...vitestArgs], {
       cwd: backendDir,
       env: process.env,
@@ -581,10 +600,18 @@ function runVitest(args, name, timeoutMs = batchTimeoutMs) {
     });
 
     let finalizado = false;
+    const heartbeat = setInterval(() => {
+      if (finalizado) return;
+      let logBytes = 0;
+      try { logBytes = statSync(logPath).size; } catch {}
+      process.stdout.write(`${formatProgressHeartbeat(name, Date.now() - startedAt, logBytes)}\n`);
+    }, progressIntervalMs);
+    heartbeat.unref();
     const timeout = setTimeout(() => {
       if (finalizado) return;
       finalizado = true;
-      process.stderr.write(`[backend-coverage] timeout ${name} tras ${batchTimeoutMs} ms\n`);
+      clearInterval(heartbeat);
+      process.stderr.write(`[backend-coverage] timeout ${name} tras ${timeoutMs} ms\n`);
       if (process.platform === 'win32' && child.pid) {
         spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
       } else {
@@ -599,6 +626,7 @@ function runVitest(args, name, timeoutMs = batchTimeoutMs) {
       if (finalizado) return;
       finalizado = true;
       clearTimeout(timeout);
+      clearInterval(heartbeat);
       closeSync(logFd);
       resolve(1);
     });
@@ -606,8 +634,11 @@ function runVitest(args, name, timeoutMs = batchTimeoutMs) {
       if (finalizado) return;
       finalizado = true;
       clearTimeout(timeout);
+      clearInterval(heartbeat);
       closeSync(logFd);
-      resolve(typeof code === 'number' ? code : 1);
+      const exitCode = typeof code === 'number' ? code : 1;
+      process.stdout.write(`[backend-coverage] termina ${name}; exit=${exitCode}; transcurrido=${Math.floor((Date.now() - startedAt) / 1000)}s\n`);
+      resolve(exitCode);
     });
   });
 }
@@ -819,7 +850,7 @@ async function main() {
   process.exit(mergeCode);
 }
 
-export { buildChangedCoverageArgs, buildCoveragePlan, buildDifferentialCoveragePlan, buildFocusedCoverageArgsForFiles, buildFocusedTestArgsForFiles, buildRecoveryBundleIsolationDiagnostic, buildRegenerarExamenIsolationDiagnostic, formatFailureExcerpt, getCoverageDiagnosticEnvironment, getDefaultBatchConcurrency, resolveBatchConcurrency, runBatches, runCoverageFailureDiagnostics };
+export { buildChangedCoverageArgs, buildCoveragePlan, buildDifferentialCoveragePlan, buildFocusedCoverageArgsForFiles, buildFocusedTestArgsForFiles, buildRecoveryBundleIsolationDiagnostic, buildRegenerarExamenIsolationDiagnostic, formatFailureExcerpt, formatProgressHeartbeat, getCoverageDiagnosticEnvironment, getDefaultBatchConcurrency, resolveBatchConcurrency, runBatches, runCoverageFailureDiagnostics };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error) => {

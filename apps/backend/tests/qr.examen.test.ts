@@ -9,6 +9,7 @@ import { createHmac } from 'node:crypto';
 import QRCode from 'qrcode';
 import { configuracion } from '../src/configuracion.js';
 import { construirTextoQrExamenPagina, extraerResumenQrExamen } from '../src/modulos/modulo_generacion_pdf/domain/qrExamen.js';
+import { esContratoOmrHistorico } from '../src/modulos/modulo_generacion_pdf/domain/contratosOmrHistoricos.js';
 
 function construirQrCompactoHistorico() {
   const keyId = String(configuracion.omrQrHmacKeyId).trim().toUpperCase().slice(0, 20);
@@ -39,6 +40,27 @@ function construirQrCompactoHistorico() {
 }
 
 describe('qr examen enriquecido', () => {
+  it('acepta únicamente el contrato y versión histórica registrados', () => {
+    expect(esContratoOmrHistorico('omr-canonical-1.0.0', 4)).toBe(true);
+    expect(esContratoOmrHistorico('omr-canonical-2.0.0', 4)).toBe(false);
+    expect(esContratoOmrHistorico('omr-canonical-1.0.0', 5)).toBe(false);
+  });
+  it('conserva el contrato del QR impreso si cambia el marcador activo', async () => {
+    vi.resetModules();
+    vi.doMock('../src/modulos/modulo_generacion_pdf/domain/templateCanonico.js', async (importOriginal) => ({
+      ...await importOriginal<typeof import('../src/modulos/modulo_generacion_pdf/domain/templateCanonico.js')>(),
+      OMR_CANONICAL_WIRE_MARKER: 'O2.0.0',
+      OMR_CANONICAL_CONTRACT_ID: 'omr-canonical-2.0.0'
+    }));
+    try {
+      const { extraerResumenQrExamen: leer } = await import('../src/modulos/modulo_generacion_pdf/domain/qrExamen.js');
+      expect(leer('EXAMEN:IMPRESO01:P1:O1.1.0')).toMatchObject({ templateVersion: 4, templateId: 'omr-canonical-1.0.0' });
+      expect(leer('EXAMEN:IMPRESO01:P1:O9.9.9')).toBeNull();
+    } finally {
+      vi.doUnmock('../src/modulos/modulo_generacion_pdf/domain/templateCanonico.js');
+      vi.resetModules();
+    }
+  });
   afterEach(() => {
     vi.resetModules();
   });
