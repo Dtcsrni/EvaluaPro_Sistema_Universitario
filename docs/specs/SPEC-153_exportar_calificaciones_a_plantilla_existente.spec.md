@@ -1,7 +1,7 @@
 ---
 id: SPEC-153
 titulo: Exportar calificaciones a plantilla XLSX existente desde EvaluaPro
-version: 1.1.0
+version: 1.1.1
 fecha: 2026-11-30
 autor: Codex
 modulo: modulo_analiticas
@@ -53,7 +53,8 @@ el archivo fuente no se modifica ni se guarda en la base de datos.
 - **REQ-011:** Los endpoints de vista previa y descarga validan estrictamente `periodoId`
   y aceptan solo un archivo multipart `archivo`, obligatorio, no vacío, `.xlsx` y de hasta
   8 MiB. Rechazan campos multipart adicionales y libros XLSX inválidos antes de generar
-  la salida.
+  la salida. Los nodos XML de texto deben tener una jerarquía compatible; no se eliminan
+  etiquetas anidadas para reinterpretar su contenido como dato.
 - **REQ-012:** La política `routes-check` acepta un middleware nombrado de validación
   multipart solo si valida explícitamente la presencia y límites del archivo, y las
   pruebas cubren sus rutas y la validación de libro XLSX; no se exenta la ruta de su
@@ -71,6 +72,8 @@ el archivo fuente no se modifica ni se guarda en la base de datos.
   los datos ausentes quedan intactos y son visibles en el resumen previo.
 - El archivo plantilla original conserva su hash; se entrega una copia XLSX que abre sin
   reparación en Excel.
+- El lector rechaza markup XML anidado inválido en nodos de texto, conserva entidades
+  válidas como datos literales y no expone el contenido del libro en el preview.
 - La interfaz explica el orden revisión→guardado verificado en EvaluaPro→exportación; la
   exportación consume datos persistidos y no acepta calificaciones suministradas por el
   navegador.
@@ -80,10 +83,10 @@ el archivo fuente no se modifica ni se guarda en la base de datos.
 | ID Requisito | Descripción del Caso | Archivo de Test Vinculado | Estado |
 | --- | --- | --- | --- |
 | REQ-001, REQ-004, REQ-007 | Flujo GUI de selección, vista previa y descarga | `apps/frontend/tests/seccionCalificaciones.manualSelector.test.tsx` | Implementado; test focal aprobado |
-| REQ-002, REQ-003, REQ-005, REQ-006, REQ-008 | Completar plantilla sin cambiar identidad, fórmulas o estructura | `apps/backend/tests/analiticas.xlsx.plantilla.test.ts` | Implementado; tests focales aprobados y verificación con libro real en memoria |
+| REQ-002, REQ-003, REQ-005, REQ-006, REQ-008 | Completar plantilla sin cambiar identidad, fórmulas o estructura | `apps/backend/tests/analiticas.xlsx.plantilla.test.ts` | Implementado; 10/10 tests focales, incluye markup anidado, entidades XML y CDATA |
 | REQ-009 | Acceso con permisos de la sección de reportes | `apps/frontend/tests/seccionCalificaciones.manualSelector.test.tsx`; `scripts/api/check-openapi-contract.mjs` | Implementado con `analiticas:leer`; contrato OpenAPI aprobado |
 | REQ-010 | Orden de validación del examen, persistencia/read-back y exportación de datos guardados | `apps/frontend/tests/seccionCalificaciones.manualSelector.test.tsx`; `apps/backend/tests/analiticas.xlsx.plantilla.test.ts`; `apps/backend/src/modulos/modulo_analiticas/controladorAnaliticas.ts` | Fuente canónica en BD verificada en controlador; mensaje de secuencia cubierto por prueba |
-| REQ-011 | Contrato estricto de carga XLSX: requerido, no vacío, extensión, límite y estructura del libro | `apps/backend/tests/analiticas.xlsx.plantilla.test.ts` | 6/6 tests de plantilla; middleware cubre ausente/vacío/extensión/tamaño y servicio valida estructura XLSX |
+| REQ-011 | Contrato estricto de carga XLSX: requerido, no vacío, extensión, límite y estructura del libro | `apps/backend/tests/analiticas.xlsx.plantilla.test.ts` | 10/10; rechaza markup inválido en nodos o ancestros y conserva entidades/CDATA válidos como texto |
 | REQ-012 | Reconocimiento de validación multipart estricta por routes-check y uso en ambos endpoints | `scripts/tests/routes-check.contract.test.mjs` | 2/2; `npm run docs:check` exit 0 |
 
 ## Alcance aprobado
@@ -93,3 +96,17 @@ el archivo fuente no se modifica ni se guarda en la base de datos.
 - No ofrecer un mapeo genérico para libros con estructura distinta.
 - Preservar la fidelidad visual y las fórmulas/estructura; el contenedor ZIP XLSX puede
   reserializarse, así que no se promete identidad binaria del archivo final.
+
+### Lectura segura del texto XML (2026-11-30)
+
+- Hallazgo CodeQL: la expresión quitaba etiquetas del texto XLSX y luego decodificaba
+  entidades, por lo que XML anidado como `<script>` podía reinterpretarse como el texto
+  `alert(1)` en una matrícula. No se encontró un sink HTML directo; aun así, el parser
+  aceptaba markup inválido y alteraba la clave de asociación.
+- Cambio: el lector comprueba la estructura y jerarquía XML, rechaza tags no compatibles
+  dentro o alrededor de `<t>` y procesa entidades/CDATA válidos como texto, sin un filtro
+  de etiquetas incompleto. El preview continúa devolviendo solo conteos.
+- TDD: las regresiones de tag dentro del texto y tag envolviendo `<t>` fallaron en rojo
+  porque el libro se aceptaba; el control de entidades y CDATA conserva su comportamiento.
+  Después de corregir, pasan los 10 casos. Lint/typecheck del
+  backend, `docs:check`, `sdd:audit --strict`, `ci:policy:audit` y `git diff --check` PASS.

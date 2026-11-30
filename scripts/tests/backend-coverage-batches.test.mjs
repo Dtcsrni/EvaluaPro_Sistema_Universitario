@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   buildCoveragePlan,
   buildDifferentialCoveragePlan,
-  createSafeVitestProgressForwarder
+  createSafeVitestProgressForwarder,
+  resolveChangedSourceFiles
 } from '../testing/run-backend-coverage-batches.mjs';
 
 test('el progreso verbose transmite solo eventos sanitizados y conserva chunks completos en log', () => {
@@ -52,6 +53,58 @@ test('la cobertura diferencial de la política de autocalificación OMR seleccio
   assert.ok(plan.args.includes('--coverage.include=src/modulos/modulo_escaneo_omr/politicaAutoCalificacionOmr.ts'));
   assert.ok(plan.args.includes('--coverage.include=src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts'));
   assert.ok(!plan.args.some((arg) => arg.startsWith('--changed=')), 'evita expandir la cobertura a todo el grafo de imports');
+});
+
+test('la selección diferencial de cobertura incluye índice, worktree y fuentes nuevas', async () => {
+  const outputs = [
+    'apps/backend/src/committed.ts\0',
+    'apps/backend/src/staged.ts\0',
+    'apps/backend/src/working.ts\0apps/backend/src/committed.ts\0',
+    'apps/backend/src/new.ts\0'
+  ];
+  const calls = [];
+  const result = await resolveChangedSourceFiles('HEAD', async (args) => {
+    calls.push(args);
+    return { stdout: outputs.shift() };
+  });
+
+  assert.equal(result.resolved, true);
+  assert.deepEqual(result.files, [
+    'apps/backend/src/committed.ts',
+    'apps/backend/src/staged.ts',
+    'apps/backend/src/working.ts',
+    'apps/backend/src/new.ts'
+  ]);
+  assert.equal(calls.length, 4);
+  assert.deepEqual(calls.map(([command, ...args]) => [command, ...args.slice(0, 3)]), [
+    ['diff', '--name-only', '-z', 'HEAD...HEAD'],
+    ['diff', '--cached', '--name-only', '-z'],
+    ['diff', '--name-only', '-z', '--'],
+    ['ls-files', '--others', '--exclude-standard', '-z']
+  ]);
+});
+
+test('si Git no resuelve los cambios, cobertura exige fallback completo', async () => {
+  const result = await resolveChangedSourceFiles('HEAD', async () => {
+    throw new Error('Git no disponible');
+  });
+  assert.deepEqual(result, { resolved: false, files: [] });
+
+  const plan = buildDifferentialCoveragePlan('HEAD', result.files, { resolved: result.resolved });
+  assert.deepEqual(plan, { mode: 'full-fallback', args: null, skipReason: null });
+
+  const unknownProfile = buildDifferentialCoveragePlan('HEAD', ['apps/backend/src/no-exact-profile.ts']);
+  assert.deepEqual(unknownProfile, { mode: 'full-fallback', args: null, skipReason: null });
+});
+
+test('una referencia base que parece una opción de Git no omite cobertura', async () => {
+  const result = await resolveChangedSourceFiles('--all', async () => {
+    throw new Error('no debe invocar Git con opciones no confiables');
+  });
+  assert.deepEqual(result, { resolved: false, files: [] });
+  assert.deepEqual(buildDifferentialCoveragePlan('--all', result.files, { resolved: result.resolved }), {
+    mode: 'full-fallback', args: null, skipReason: null
+  });
 });
 
 test('suites OMR costosas en cobertura corren aisladas con plazo suficiente', () => {

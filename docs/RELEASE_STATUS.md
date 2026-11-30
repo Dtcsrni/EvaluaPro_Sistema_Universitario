@@ -10,9 +10,26 @@
 - La rama `main` consultada apunta a `6b838fdba199b094596c6093a0125d38369b3c1d`.
 - El checkout declara `1.2.32` como candidata para un conjunto significativo de
   estabilidad, identidad de build, versión única app/Hub y compatibilidad OMR.
-  Aún no está promovida ni publicada. La lectura actual del `package.json`
-  instalado confirma `1.2.31` y el ejecutable existe, pero falta `manifest.json`;
-  no hay procesos ni listeners de API/UI/broker. El cierre local de cobertura
+  Aún no está promovida ni publicada. La instalación actual declara `1.2.31`
+  alineado en `package.json` raíz, backend, `app-version.json` y `hub-version.json`;
+  `logs/installation.manifest.json` confirma perfil `docente-local`, aunque falta
+  el manifiesto en la raíz. Los GET de preflight no conectan con API `4000` (`/api/salud/live`), UI
+  `4173` (`/`) ni dashboard `4519`; no hay listeners activos en esos puertos. El `.env` instalado sí contiene
+  un `JWT_SECRETO` no vacío (se verificó su presencia sin leer ni mostrar el valor);
+  esto confirma configuración en disco, pero los endpoints están fuera de línea y
+  no permite afirmar autenticación live. Las pruebas del loader de runtime pasan
+  11/11. La importación de la configuración instalada confirma `production`,
+  `docente-local`, `jwtConfigured=true` y que no se usa el fallback de desarrollo.
+  Un intento único de abrir el AppHost terminó sin levantar API/UI: el log redacted
+  registra que el guard encontró una ventana superior de otra instancia (PID 33656)
+  y cerró la duplicada; el lock del dashboard conserva PID 2088, que no aparece activo,
+  y el puerto 4519 está cerrado. Otro inicio del launcher `prod` solo registró la
+  inicialización del UpdateManager y tampoco dejó servicios escuchando. Logs históricos
+  registran GET `/perfil` con HTTP 401: eso indica que esa petición no tuvo una sesión
+  aceptada en ese momento, no que falte la clave JWT de firma. No se borraron locks ni
+  se reinició el stack; recuperar la instancia requiere resolver el owner/estado de la
+  ventana mediante el AppHost, separado de la configuración JWT.
+  El cierre local de cobertura
   más reciente reutilizó los 76 blobs de lotes que ya habían pasado, regeneró
   el blob de plantillas tras corregir una aserción probabilística (9/9 pruebas
   con cobertura, 79.61 s) y fusionó los 77 blobs con exit 0; no repitió el runner
@@ -25,13 +42,34 @@
   `perf:check:business` verifica 6. El perfil business cubre rutas autenticadas
   del mismo producto Docente. Los collectors aíslan la configuración de prueba y
   usan bases efímeras; no leen ni copian secretos de producción. La sesión
-  Classroom respondió 401. Aún faltan CI/Installer Windows para el SHA candidato,
-  artefacto firmado, evidencia QA fresca y E2E aislada de instalación,
+  Classroom respondió 401. Aún falta CI completamente verde para un único SHA
+  candidato, artefacto firmado, evidencia QA fresca y E2E aislada de instalación,
   actualización, preservación de datos y rollback. La primera ejecución de CI para
   `d059caf9c06b118026ef4a4ba170d889345fa210` falló en `docs-check`: `routes-check`
   no reconocía el validador multipart explícito de los nuevos endpoints XLSX. El
   gate señaló `rutasAnaliticas.ts`; se agregó validación nombrada del archivo y
-  pruebas focales, y queda pendiente repetir CI en el SHA con la corrección.
+  pruebas focales. En `1bbbb9a201e8fd732c28bd67ae3426bf7b6c4d44`, los gates Core y el
+  build del instalador Windows pasaron, pero `Extended Funcionales` falló porque su
+  E2E esperaba siempre el enlace de respaldo aunque el popup se hubiera abierto; además,
+  CodeQL reportó sanitización XML incompleta en `servicioPlantillaCalificaciones.ts:66`.
+  La E2E ahora fuerza el popup bloqueado y pasó 1/1 local en Edge; el lector XLSX ahora
+  rechaza markup inválido en nodos y ancestros; las regresiones TDD y controles válidos
+  pasan 10/10.
+  También se detectó que el selector backend no tenía perfil para el lector XLSX
+  y, ante su cambio, iniciaba los 77 lotes. Se añadió un perfil focal compartido
+  para la suite de plantilla; el test del selector falló primero con `related` y
+  pasó después en 23/23 contratos del runner. Con `BACKEND_TEST_CHANGED_FROM=HEAD`,
+  `test:backend:ci` ejecutó la selección focal (10/10). El intento anterior de
+  suite completa local se detuvo en sus primeros lotes por `EACCES` de loopback
+  en pruebas CORS/Multer y timeout de 60 s en `arranqueApiDocenteLocal`; no cuenta
+  como gate backend completo. Estos cambios aún requieren commit y CI exacto del
+  nuevo SHA. No se ha publicado ni promovido la candidata.
+  La cobertura diferencial ahora combina diff confirmado, índice, worktree y
+  fuentes nuevas; si Git falla o algún archivo no tiene perfil, cae al plan completo
+  en vez de declarar `skip` o usar dependencias amplias. Las regresiones fueron rojas
+  por excepción/falso `skip` y quedaron verdes; contratos de ambos runners 26/26, backend focal 10/10
+  y cobertura XLSX focal exit 0. Esto valida la selección focal, no reemplaza la
+  corrida completa de cobertura.
   La huella generada del evaluador OMR fue regenerada y su verificador pasó; no
   cambió el comportamiento de calificación. Por ello esta candidata sigue No-Go.
   Las correcciones de esta candidata conservarán `1.2.32`; no se elevará otra

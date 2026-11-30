@@ -306,6 +306,7 @@ Las variables de herramientas y scripts se listan por separado y no representan 
 - `E2E_PORTAL_API_PORT` (usado en: scripts/start-docente-native.mjs)
 - `E2E_PORTAL_DATABASE_PATH` (usado en: scripts/start-docente-native.mjs)
 - `E2E_SKIP_BACKEND_BUILD` (usado en: scripts/start-docente-native.mjs)
+- `E2E_VITE_BYPASS_LOCK` (usado en: scripts/testing/start-frontend-e2e-server.mjs)
 - `EVALUAPRO_DEVELOPER_NAME` (usado en: scripts/launcher-dashboard.mjs)
 - `EVALUAPRO_DEVELOPER_ROLE` (usado en: scripts/launcher-dashboard.mjs)
 - `EVALUAPRO_DOCKER_RUNTIME` (usado en: scripts/docker-runtime-check.mjs, scripts/launcher-dashboard.mjs)

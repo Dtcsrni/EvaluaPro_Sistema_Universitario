@@ -91,7 +91,11 @@ build.on('exit', (code, signal) => {
     process.exit(code ?? 1);
   }
 
-  const child = spawn(npmCommand, [...npmPrefix, ...npmArgs, 'run', 'preview', '--', '--host', '127.0.0.1', '--port', port, '--outDir', outPath], {
+  const previewArgs = [...npmPrefix, ...npmArgs, 'run', 'preview', '--', '--host', '127.0.0.1', '--port', port, '--outDir', outPath];
+  // Permite aislar una ejecución local si Vite dejó un lock huérfano que no
+  // puede validar por permisos del proceso; el puerto sigue siendo explícito.
+  if (process.env.E2E_VITE_BYPASS_LOCK === '1') previewArgs.push('--bypass-lock');
+  const child = spawn(npmCommand, previewArgs, {
     stdio: 'inherit',
     shell: false,
     env

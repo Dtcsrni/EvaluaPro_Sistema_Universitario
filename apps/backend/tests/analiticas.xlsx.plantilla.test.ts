@@ -78,6 +78,50 @@ describe('exportación de calificaciones sobre plantilla XLSX', () => {
     expect(resultado.preview.celdasProtegidasPorFormula).toBe(1);
   });
 
+  it('rechaza etiquetas XML anidadas en un texto en vez de quitarlas y reinterpretar el valor', async () => {
+    const original = await crearPlantilla('<script>alert(1)</script>');
+    await expect(previsualizarPlantillaCalificaciones(original, [{ ...filaPeriodo, matricula: 'alert(1)' }]))
+      .rejects.toThrow(/XML inválida/i);
+  });
+
+  it('rechaza un texto incrustado bajo un elemento no permitido', async () => {
+    const zip = await JSZip.loadAsync(await crearPlantilla('alert(1)'));
+    const hoja = await zip.file('xl/worksheets/sheet1.xml')!.async('string');
+    const anterior = '<x:is><x:t>alert(1)</x:t></x:is>';
+    expect(hoja).toContain(anterior);
+    zip.file('xl/worksheets/sheet1.xml', hoja.replace(anterior, '<x:is><x:script><x:t>alert(1)</x:t></x:script></x:is>'));
+    const original = await zip.generateAsync({ type: 'nodebuffer' });
+    await expect(previsualizarPlantillaCalificaciones(original, [{ ...filaPeriodo, matricula: 'alert(1)' }]))
+      .rejects.toThrow(/estructura XML inválida/i);
+  });
+
+  it('trata entidades XML válidas como texto literal y no las expone en la vista previa', async () => {
+    const textoHtml = '<script>alert(1)</script>';
+    const textoXml = '&lt;script&gt;alert(1)&lt;/script&gt;';
+    const original = await crearPlantilla(textoXml);
+    const filas = [{ ...filaPeriodo, matricula: textoHtml }];
+    const vista = await previsualizarPlantillaCalificaciones(original, filas);
+    expect(vista.preview.alumnosCoincidentes).toBe(1);
+    expect(JSON.stringify(vista.preview)).not.toContain(textoHtml);
+
+    const resultado = await completarPlantillaCalificaciones(original, filas);
+    const final = await JSZip.loadAsync(resultado.buffer);
+    const principal = await final.file('xl/worksheets/sheet1.xml')!.async('string');
+    expect(principal).toContain(`<x:t>${textoXml}</x:t>`);
+    expect(principal).not.toContain(`<x:t>${textoHtml}</x:t>`);
+  });
+
+  it('lee CDATA dentro de la celda como texto y conserva la coincidencia por matrícula', async () => {
+    const zip = await JSZip.loadAsync(await crearPlantilla());
+    const hoja = await zip.file('xl/worksheets/sheet1.xml')!.async('string');
+    const anterior = '<x:t>M-001</x:t>';
+    expect(hoja).toContain(anterior);
+    zip.file('xl/worksheets/sheet1.xml', hoja.replace(anterior, '<x:t><![CDATA[M-001]]></x:t>'));
+    const original = await zip.generateAsync({ type: 'nodebuffer' });
+    const vista = await previsualizarPlantillaCalificaciones(original, [filaPeriodo]);
+    expect(vista.preview.alumnosCoincidentes).toBe(1);
+  });
+
   it('expone una vista previa sin modificar el archivo de entrada', async () => {
     const original = await crearPlantilla();
     const antes = Buffer.from(original);

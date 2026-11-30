@@ -1,8 +1,8 @@
 ---
 id: SPEC-134
 titulo: UX de conexión docente con Google Classroom
-version: 1.0.10
-fecha: 2026-11-03
+version: 1.1.0
+fecha: 2026-11-30
 autor: Codex / EvaluaPro Team
 modulo: frontend_classroom_conexion_ux
 estado: approved
@@ -12,16 +12,11 @@ estado: approved
 
 La pantalla activa de Classroom en `SeccionClassroomSync.tsx` se limita a conexión,
 estado y enlace a Calificaciones, en línea con la separación de tareas aprobada por
-SPEC-101. La revisión estática encontró que el botón solicita una URL de OAuth de forma
-asíncrona y luego ejecuta `window.open`; el navegador puede bloquear esa ventana porque
-la apertura no ocurre directamente en el gesto de usuario. Tampoco se presenta estado de
-carga en la acción de conexión ni una alternativa accionable si no se puede abrir la
-ventana. Esta spec aborda esa recuperación manteniendo la API y el contrato OAuth.
-
-La propuesta será un flujo explícito en dos pasos: solicitar la URL y, al recibirla,
-mostrar un enlace real con destino nuevo, `rel="noopener noreferrer"` y un nombre que
-explique que continúa la autorización en Google. Así, la navegación se activa mediante
-un segundo gesto directo y no deja ventanas vacías abiertas durante la consulta.
+SPEC-101. La conexión OAuth debe iniciarse durante el gesto de usuario para evitar que el
+navegador bloquee la ventana tras la respuesta asíncrona del API. La interfaz abre una
+ventana vacía de forma síncrona, obtiene y valida la URL, y navega esa ventana. Si el
+navegador bloquea el popup o este ya se cerró, muestra un enlace seguro de respaldo y una
+acción para volver a intentarlo. Este flujo mantiene la API y el contrato OAuth vigentes.
 
 ## Referencias de UX y accesibilidad
 
@@ -35,15 +30,16 @@ un segundo gesto directo y no deja ventanas vacías abiertas durante la consulta
 
 ## Requisitos Funcionales
 
-- **REQ-134-001 Preparación de OAuth:** al activar «Conectar Google Classroom», mostrar
-  carga y evitar solicitudes duplicadas. La interfaz solicita la URL con el endpoint
-  vigente; tras recibirla presenta una acción explícita «Continuar con Google» como enlace
-  externo. No abre una ventana en blanco ni cambia la ventana actual antes de esa acción.
+- **REQ-134-001 Preparación de OAuth:** al activar «Conectar Google Classroom», abrir
+  sincrónicamente una ventana vacía dentro del gesto de usuario, mostrar carga y evitar
+  solicitudes duplicadas. La interfaz solicita y valida la URL con el endpoint vigente;
+  si el popup sigue abierto, lo navega a Google. Si fue bloqueado o se cerró, presenta
+  «Continuar con Google» como enlace externo seguro de respaldo.
 - **REQ-134-002 Fallos recuperables:** si la consulta falla o no devuelve URL, explicar
   el problema en texto, conservar el estado de conexión ya verificado y permitir volver a
-  solicitar autorización. Limpiar el error previo al iniciar un reintento. Al preparar
-  OAuth, indicar que la solicitud vence a los 10 minutos y cómo pedir un enlace nuevo si
-  vence o se cancela.
+  solicitar autorización. Limpiar el error previo al iniciar un reintento. Si el popup fue
+  bloqueado o se cerró, indicar que el enlace vence a los 10 minutos y permitir renovarlo
+  mediante «Reintentar autorización».
 - **REQ-134-003 Estado de conexión:** diferenciar consulta inicial, conectado, no
   conectado, integración no disponible, permiso insuficiente y consulta fallida. La
   pantalla no presenta una falla de consulta como desconexión confirmada ni un estado
@@ -74,8 +70,9 @@ un segundo gesto directo y no deja ventanas vacías abiertas durante la consulta
 
 ## Criterios de Aceptación
 
-1. La URL OAuth se prepara con una solicitud protegida contra doble activación y se abre
-   únicamente cuando la persona activa el enlace «Continuar con Google».
+1. La URL OAuth se prepara con una solicitud protegida contra doble activación; el popup
+   se abre durante el gesto original y, si no está disponible, aparece un enlace externo
+   validado como respaldo.
 2. La carga, éxito de preparación y errores se entienden visualmente y se anuncian sin
    mover el foco; la solicitud comunica el vencimiento a los 10 minutos y la recuperación
    para generar otro enlace.
@@ -97,8 +94,10 @@ un segundo gesto directo y no deja ventanas vacías abiertas durante la consulta
 ## Validación focal prevista
 
 - `apps/frontend/tests/seccionClassroom.test.tsx`: carga del estado, doble activación,
-  recuperación de URL, apertura explícita del enlace, identidad, disponibilidad y
-  desconexión.
+  navegación del popup, fallback accesible cuando el navegador lo bloquea, identidad,
+  disponibilidad y desconexión.
+- `tests/gui-responsive/responsive-docente.spec.ts`: fallback bloqueado, destino OAuth,
+  vigencia, contraste/reflow en temas claro y oscuro.
 - `apps/frontend/tests/ux.quality.test.tsx` solo si cambian contratos compartidos de
   accesibilidad o copy.
 - ESLint de componente y prueba, typecheck frontend, `npm run guard:wcag` y
@@ -107,7 +106,7 @@ un segundo gesto directo y no deja ventanas vacías abiertas durante la consulta
   recorrido completo de teclado, zoom 200 % y lector de pantalla siguen pendientes.
 
 Validación ejecutada: `npm -C apps/frontend test -- tests/seccionClassroom.test.tsx`
-(1 archivo, 12/12 PASS; incluye navegación con Tab y activación con Enter del enlace OAuth,
+(1 archivo, 16/16 PASS; incluye navegación con Tab y activación con Enter del enlace OAuth,
 además de conservar el último estado confirmado ante
 fallo de actualización y reintentar); ESLint focal PASS; typecheck frontend PASS;
 `npm run guard:wcag -- --skip-lint` (39/39 pares PASS); `npm -C apps/frontend run
@@ -119,8 +118,8 @@ build:docente` PASS (typecheck, compilación, guard del bundle, lint frontend y 
 
 | ID Requisito | Descripción | Archivo de Test Vinculado | Estado |
 | --- | --- | --- | --- |
-| REQ-134-001 | Preparación, bloqueo de activaciones duplicadas y apertura explícita de OAuth | `apps/frontend/tests/seccionClassroom.test.tsx` | Implementado; 9/9 pruebas focales PASS |
-| REQ-134-002, REQ-134-003 | Errores recuperables, vigencia, disponibilidad y estados de conexión | `apps/frontend/tests/seccionClassroom.test.tsx` | Implementado; 12/12 pruebas focales PASS. Los fallos de consulta conservan el último estado confirmado o lo declaran no confirmado, ofrecen reintento y descartan respuestas tardías |
+| REQ-134-001 | Preparación, bloqueo de activaciones duplicadas, popup durante el gesto y fallback OAuth accesible | `apps/frontend/tests/seccionClassroom.test.tsx`; `tests/gui-responsive/responsive-docente.spec.ts` | Implementado; cobertura de popup permitido y bloqueado |
+| REQ-134-002, REQ-134-003 | Errores recuperables, vigencia, disponibilidad y estados de conexión | `apps/frontend/tests/seccionClassroom.test.tsx` | Implementado; 16/16 pruebas focales PASS. Los fallos de consulta conservan el último estado confirmado o lo declaran no confirmado, ofrecen reintento y descartan respuestas tardías |
 | REQ-134-004 | Identidad validada por backend; destino OAuth HTTPS permitido | `apps/frontend/tests/seccionClassroom.test.tsx` | Implementado; prueba focal PASS |
 | REQ-134-005, REQ-134-006 | Desconexión, roles status/alert, enlace visible y operación con teclado | `apps/frontend/tests/seccionClassroom.test.tsx`; `tests/gui-responsive/responsive-docente.spec.ts` | Prueba focal valida Tab hasta el enlace OAuth y Enter para activarlo; captura sintética en ambos temas a 320/390 px; recorrido manual completo/zoom/lector de pantalla pendientes |
 | REQ-134-007 | Conservación de rutas, permisos y responsabilidades | `apps/frontend/tests/seccionClassroom.test.tsx` | Verificado estáticamente; contratos sin cambios |
@@ -229,3 +228,17 @@ build:docente` PASS (typecheck, compilación, guard del bundle, lint frontend y 
 - Hallazgo adicional: describía el vínculo de alumnos como instantáneo, aunque la interfaz solicita asignar los registros y guardar la relación para el periodo.
 - Cambio: la guía describe las categorías de datos consultados según los scopes vigentes y el paso manual de vinculación, sin fijar un algoritmo ni confundir OAuth con inicio de sesión de EvaluaPro. Ayuda y cierre usan iconos compartidos.
 - Validación focal: `apps/frontend/tests/seccionClassroom.test.tsx`; no cambian scopes, endpoints, permisos ni protección de tokens.
+
+### Popup OAuth y fallback cuando se bloquea (2026-11-30)
+
+- Hallazgo: el E2E responsive asumía que siempre aparece un enlace OAuth y esperaba el
+  nombre anterior «Solicitar otro enlace». La implementación abre un popup durante el clic
+  y solo muestra el enlace de respaldo cuando el navegador lo bloquea o la ventana se cierra;
+  por eso el test fallaba aunque la ruta de popup permitido es la esperada.
+- Cambio: la E2E fuerza `window.open()` a devolver `null` para auditar el fallback real,
+  conserva las comprobaciones de URL, caducidad, contraste y reflow, y espera el nombre
+  vigente «Reintentar autorización». La prueba de componente conserva la cobertura del
+  popup permitido. Esta spec se alinea con ambos caminos.
+- Validación: E2E focal en Microsoft Edge con popup bloqueado (1/1 PASS),
+  `seccionClassroom.test.tsx` (16/16 PASS), typecheck, lint frontend, `guard:wcag`
+  (103/103 pares), `sdd:audit --strict` y `git diff --check` PASS. No se usó OAuth real.

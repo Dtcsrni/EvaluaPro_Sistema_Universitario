@@ -307,6 +307,10 @@ const focusedCoverageProfiles = new Map([
     tests: ['tests/integracion/flujoExamen.test.ts'],
     include: 'src/modulos/modulo_generacion_pdf/application/usecases/previsualizacionPlantillas.ts'
   }],
+  ['apps/backend/src/modulos/modulo_analiticas/servicioPlantillaCalificaciones.ts', {
+    tests: ['tests/analiticas.xlsx.plantilla.test.ts'],
+    include: 'src/modulos/modulo_analiticas/servicioPlantillaCalificaciones.ts'
+  }],
   ['apps/backend/src/app.ts', {
     tests: ['tests/app.cors.test.ts'],
     include: 'src/app.ts'
@@ -385,29 +389,50 @@ function buildFocusedTestArgsForFiles(sourceFiles, changedTestFiles = []) {
   return ['run', ...tests, '--pool=forks', '--reporter=default'];
 }
 
-function buildDifferentialCoveragePlan(changedFrom, changedFiles) {
+function buildDifferentialCoveragePlan(changedFrom, changedFiles, { resolved = true } = {}) {
   if (!String(changedFrom ?? '').trim()) throw new Error('referencia Git válida requerida para cobertura diferencial');
   if (!Array.isArray(changedFiles)) throw new TypeError('changedFiles debe ser un arreglo');
+  if (!resolved) return { mode: 'full-fallback', args: null, skipReason: null };
   if (changedFiles.length === 0) {
     return { mode: 'sin-fuentes-backend', args: null, skipReason: 'no-backend-source-files' };
   }
 
   const focusedArgs = buildFocusedCoverageArgsForFiles(changedFiles);
-  const args = focusedArgs ?? buildChangedCoverageArgs(changedFrom);
+  if (!focusedArgs) return { mode: 'full-fallback', args: null, skipReason: null };
   return {
-    mode: args.includes('--changed=' + changedFrom) ? 'diferencial por dependencias' : 'diferencial enfocado',
-    args,
+    mode: 'diferencial enfocado',
+    args: focusedArgs,
     skipReason: null
   };
 }
 
-async function resolveChangedSourceFiles(baseRef) {
-  const { stdout } = await execFile(
-    'git',
-    ['diff', '--name-only', `${baseRef}...HEAD`, '--', 'apps/backend/src'],
-    { cwd: rootDir, windowsHide: true, maxBuffer: 20 * 1024 * 1024 }
-  );
-  return stdout.split(String.fromCharCode(10)).map((file) => file.trim()).filter(Boolean);
+async function resolveChangedSourceFiles(baseRef, runGit = (args) => execFile(
+  'git',
+  args,
+  { cwd: rootDir, windowsHide: true, maxBuffer: 20 * 1024 * 1024 }
+)) {
+  const normalizedBaseRef = String(baseRef ?? '').trim();
+  if (!normalizedBaseRef || normalizedBaseRef.startsWith('-')) {
+    return { resolved: false, files: [] };
+  }
+
+  const queries = [
+    ['diff', '--name-only', '-z', `${normalizedBaseRef}...HEAD`, '--', 'apps/backend/src'],
+    ['diff', '--cached', '--name-only', '-z', '--', 'apps/backend/src'],
+    ['diff', '--name-only', '-z', '--', 'apps/backend/src'],
+    ['ls-files', '--others', '--exclude-standard', '-z', '--', 'apps/backend/src']
+  ];
+  const files = new Set();
+  for (const args of queries) {
+    try {
+      const result = await runGit(args);
+      if (typeof result?.stdout !== 'string') return { resolved: false, files: [] };
+      for (const file of result.stdout.split('\0')) if (file) files.add(file);
+    } catch {
+      return { resolved: false, files: [] };
+    }
+  }
+  return { resolved: true, files: [...files] };
 }
 
 function batchArgs(name, filters) {
@@ -837,17 +862,17 @@ async function main() {
   await prepareRun();
   const changedFrom = process.env.BACKEND_COVERAGE_CHANGED_FROM?.trim();
   if (changedFrom) {
-    const changedFiles = await resolveChangedSourceFiles(changedFrom);
-    const coveragePlan = buildDifferentialCoveragePlan(changedFrom, changedFiles);
+    const changes = await resolveChangedSourceFiles(changedFrom);
+    const coveragePlan = buildDifferentialCoveragePlan(changedFrom, changes.files, { resolved: changes.resolved });
     const { args, mode, skipReason } = coveragePlan;
-    process.stdout.write(`[backend-coverage] modo ${mode}; base=${changedFrom}; fuentes=${changedFiles.length}\n`);
+    process.stdout.write(`[backend-coverage] modo ${mode}; base=${changedFrom}; fuentes=${changes.files.length}\n`);
     if (skipReason) {
       await fs.writeFile(path.join(reportsDir, 'run-summary.json'), JSON.stringify({
         startedAt,
         finishedAt: new Date().toISOString(),
         durationMs: Date.now() - startedAtMs,
         changedFrom,
-        changedFiles,
+        changedFiles: changes.files,
         mode,
         skipped: true,
         skipReason,
@@ -857,21 +882,24 @@ async function main() {
       }, null, 2));
       process.exit(0);
     }
-    const code = await runVitest(args, 'backend-changed');
-    if (code !== 0) await emitFailureExcerpt('backend-changed', 1, 'backend-changed.log');
-    await fs.writeFile(path.join(reportsDir, 'run-summary.json'), JSON.stringify({
-      startedAt,
-      finishedAt: new Date().toISOString(),
-      durationMs: Date.now() - startedAtMs,
-      changedFrom,
-      changedFiles,
-      mode,
-      failureLog: path.relative(rootDir, path.join(logsDir, 'backend-changed.log')).replaceAll(path.sep, '/'),
-      results: [{ name: 'backend-changed', exitCode: code, durationMs: Date.now() - startedAtMs }],
-      failed: code !== 0,
-      failureStage: code === 0 ? null : 'changed-coverage'
-    }, null, 2));
-    process.exit(code);
+    if (args) {
+      const code = await runVitest(args, 'backend-changed');
+      if (code !== 0) await emitFailureExcerpt('backend-changed', 1, 'backend-changed.log');
+      await fs.writeFile(path.join(reportsDir, 'run-summary.json'), JSON.stringify({
+        startedAt,
+        finishedAt: new Date().toISOString(),
+        durationMs: Date.now() - startedAtMs,
+        changedFrom,
+        changedFiles: changes.files,
+        mode,
+        failureLog: path.relative(rootDir, path.join(logsDir, 'backend-changed.log')).replaceAll(path.sep, '/'),
+        results: [{ name: 'backend-changed', exitCode: code, durationMs: Date.now() - startedAtMs }],
+        failed: code !== 0,
+        failureStage: code === 0 ? null : 'changed-coverage'
+      }, null, 2));
+      process.exit(code);
+    }
+    process.stdout.write('[backend-coverage] sin perfil focal completo o diff no disponible; fallback a cobertura completa\n');
   }
 
   const plan = buildCoveragePlan();
@@ -929,7 +957,7 @@ async function main() {
   process.exit(mergeCode);
 }
 
-export { buildChangedCoverageArgs, buildCoveragePlan, buildDifferentialCoveragePlan, buildFocusedCoverageArgsForFiles, buildFocusedTestArgsForFiles, buildRecoveryBundleIsolationDiagnostic, buildRegenerarExamenIsolationDiagnostic, createSafeVitestProgressForwarder, formatFailureExcerpt, formatProgressHeartbeat, getCoverageDiagnosticEnvironment, getDefaultBatchConcurrency, resolveBatchConcurrency, runBatches, runCoverageFailureDiagnostics };
+export { buildChangedCoverageArgs, buildCoveragePlan, buildDifferentialCoveragePlan, buildFocusedCoverageArgsForFiles, buildFocusedTestArgsForFiles, buildRecoveryBundleIsolationDiagnostic, buildRegenerarExamenIsolationDiagnostic, createSafeVitestProgressForwarder, formatFailureExcerpt, formatProgressHeartbeat, getCoverageDiagnosticEnvironment, getDefaultBatchConcurrency, resolveBatchConcurrency, resolveChangedSourceFiles, runBatches, runCoverageFailureDiagnostics };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error) => {

@@ -1579,7 +1579,7 @@ test('presenta el error recuperable de Google Desktop en Login con fixture ficti
   }
 });
 
-test('audita conexión Classroom con fixture ficticia en móvil y ambos temas', async ({ page }) => {
+test('audita fallback de conexión Classroom cuando el navegador bloquea el popup en móvil y ambos temas', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   let puedeAdministrarClassroom = true;
   await page.addInitScript(() => localStorage.setItem('tokenDocente', 'token-classroom-ux-dummy'));
@@ -1647,11 +1647,14 @@ test('audita conexión Classroom con fixture ficticia en móvil y ambos temas', 
   await page.mouse.move(0, 0);
   await capture('320-dark-disconnected');
 
+  // Este caso verifica explícitamente la ruta de respaldo; el popup permitido
+  // se cubre por separado en seccionClassroom.test.tsx.
+  await page.evaluate(() => { window.open = () => null; });
   await panel.getByRole('button', { name: 'Conectar Google Classroom' }).click();
   const oauthLink = panel.getByRole('link', { name: /Continuar con Google.*pestaña nueva/i });
   await expect(oauthLink).toHaveAttribute('href', /^https:\/\/accounts\.google\.com\//);
   await expect(panel.getByRole('status')).toContainText(/vence en 10 minutos/i);
-  const renovarEnlace = panel.getByRole('button', { name: 'Solicitar otro enlace' });
+  const renovarEnlace = panel.getByRole('button', { name: 'Reintentar autorización' });
   await expect(renovarEnlace).toBeVisible();
   await expect(renovarEnlace).toHaveClass(/classroom-sync__renew-action/);
   await expect(renovarEnlace).toHaveClass(/secundario/);
@@ -1666,7 +1669,7 @@ test('audita conexión Classroom con fixture ficticia en móvil y ambos temas', 
   await assertSolidButtonTextContrast(oauthLink, 'Hover del enlace OAuth Classroom claro');
   await page.mouse.move(0, 0);
   await assertTextContrast(page.locator('.banco-section-pill:visible'), 'Etiquetas de Classroom al conectar en tema claro');
-  await capture('320-light-oauth-ready');
+  await capture('320-light-oauth-fallback');
 
   await page.setViewportSize({ width: 390, height: 844 });
   await assertFits(390);
@@ -1684,7 +1687,7 @@ test('audita conexión Classroom con fixture ficticia en móvil y ambos temas', 
   await assertSolidButtonTextContrast(panel.getByRole('button', { name: 'Revisar en Calificaciones' }), 'Hover CTA Calificaciones oscuro');
   await page.mouse.move(0, 0);
   await page.waitForTimeout(120);
-  await capture('390-dark-oauth-ready');
+  await capture('390-dark-oauth-fallback');
 
   puedeAdministrarClassroom = false;
   await page.setViewportSize({ width: 320, height: 800 });

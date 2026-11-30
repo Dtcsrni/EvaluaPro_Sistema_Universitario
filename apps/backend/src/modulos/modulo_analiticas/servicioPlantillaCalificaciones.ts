@@ -62,9 +62,80 @@ function atributosXml(fragmento: string): Record<string, string> {
 }
 
 function contenidoTextoXml(fragmento: string): string {
-  return [...fragmento.matchAll(/<(?:[\w.-]+:)?t\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?t>/g)]
-    .map((coincidencia) => decodificarXml(coincidencia[1].replace(/<[^>]+>/g, '')))
-    .join('');
+  const pila: string[] = [];
+  const textos: string[] = [];
+  let raiz: string | undefined;
+  let cursor = 0;
+  while (cursor < fragmento.length) {
+    if (fragmento.startsWith('<!--', cursor)) {
+      const finComentario = fragmento.indexOf('-->', cursor + 4);
+      if (finComentario < 0) errorPlantilla('La plantilla contiene estructura XML inválida.');
+      cursor = finComentario + 3;
+      continue;
+    }
+    if (fragmento.startsWith('<![CDATA[', cursor)) {
+      const finCdata = fragmento.indexOf(']]>', cursor + 9);
+      if (finCdata < 0) errorPlantilla('La plantilla contiene estructura XML inválida.');
+      if (pila[pila.length - 1] === 't') textos.push(fragmento.slice(cursor + 9, finCdata));
+      cursor = finCdata + 3;
+      continue;
+    }
+    if (fragmento[cursor] === '<') {
+      const finTag = buscarFinTagXml(fragmento, cursor);
+      if (finTag < 0) errorPlantilla('La plantilla contiene estructura XML inválida.');
+      const tag = fragmento.slice(cursor, finTag + 1);
+      if (tag.startsWith('<?')) {
+        cursor = finTag + 1;
+        continue;
+      }
+      const nombreTag = tag.match(/^<\s*\/?\s*((?:[\w.-]+:)?[\w.-]+)\b/)?.[1];
+      if (!nombreTag) errorPlantilla('La plantilla contiene estructura XML inválida.');
+      const nombre = nombreTag.slice(nombreTag.lastIndexOf(':') + 1).toLowerCase();
+      const esCierre = /^<\s*\//.test(tag);
+      const esAutocierre = !esCierre && /\/\s*>$/.test(tag);
+      if (esCierre) {
+        if (pila.pop() !== nombre) errorPlantilla('La plantilla contiene estructura XML inválida.');
+      } else {
+        if (pila[pila.length - 1] === 't') errorPlantilla('La plantilla contiene estructura XML inválida en un nodo de texto.');
+        const padre = pila[pila.length - 1];
+        if (!padre) {
+          if (raiz || !['si', 'is'].includes(nombre)) errorPlantilla('La plantilla contiene estructura XML inválida.');
+          raiz = nombre;
+        } else if (nombre === 't') {
+          const abuelo = pila[pila.length - 2];
+          const textoValido = padre === raiz || (['r', 'rph'].includes(padre) && abuelo === raiz);
+          if (!textoValido) errorPlantilla('La plantilla contiene estructura XML inválida en un nodo de texto.');
+        } else if (['r', 'rph'].includes(nombre) && padre !== raiz) {
+          errorPlantilla('La plantilla contiene estructura XML inválida.');
+        }
+        if (!esAutocierre) pila.push(nombre);
+      }
+      cursor = finTag + 1;
+      continue;
+    }
+    const siguienteTag = fragmento.indexOf('<', cursor);
+    const finTexto = siguienteTag < 0 ? fragmento.length : siguienteTag;
+    if (pila[pila.length - 1] === 't') textos.push(decodificarXml(fragmento.slice(cursor, finTexto)));
+    else if (!pila.length && fragmento.slice(cursor, finTexto).replace(/^\uFEFF/, '').trim()) errorPlantilla('La plantilla contiene estructura XML inválida.');
+    cursor = finTexto;
+  }
+  if (!raiz || pila.length) errorPlantilla('La plantilla contiene estructura XML inválida.');
+  return textos.join('');
+}
+
+function buscarFinTagXml(valor: string, inicio: number): number {
+  let comilla: string | undefined;
+  for (let indice = inicio + 1; indice < valor.length; indice += 1) {
+    const caracter = valor[indice];
+    if (comilla) {
+      if (caracter === comilla) comilla = undefined;
+    } else if (caracter === '"' || caracter === "'") {
+      comilla = caracter;
+    } else if (caracter === '>') {
+      return indice;
+    }
+  }
+  return -1;
 }
 
 function leerCeldas(cuerpo: string): Celda[] {

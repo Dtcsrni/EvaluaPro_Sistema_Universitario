@@ -1,7 +1,7 @@
 ---
 id: SPEC-158
 titulo: Ejecución local segura de pruebas por lotes
-version: 1.2.0
+version: 1.3.0
 fecha: 2026-11-30
 autor: Codex
 modulo: testing
@@ -23,6 +23,7 @@ Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin s
 - REQ-007: El lote exclusivo `omrJobsWorkflow.test.ts` usa el reporter verbose de Vitest para emitir el resultado de cada caso al concluirlo y conserva el reporter blob requerido para merge de cobertura.
 - REQ-008: El lote exclusivo `pdf.layout.visual.guard.test.ts` usa el reporter verbose tanto en la ejecución backend como en cobertura, para que casos de geometría de larga duración muestren actividad; conserva todos sus tests, su aislamiento, el número de workers y el artefacto blob de cobertura.
 - REQ-009: El runner de cobertura conserva stdout/stderr completos en su log, pero retransmite a consola únicamente un contador genérico por cada resultado individual de Vitest verbose (aprobado o fallido) y su duración. Nunca retransmite títulos de pruebas ni texto arbitrario del proceso.
+- REQ-010: El servicio `servicioPlantillaCalificaciones.ts` tiene un perfil backend focal que selecciona su prueba XLSX directa en los runners de pruebas y cobertura. La cobertura diferencial combina cambios confirmados, staged, worktree y archivos nuevos sin seguimiento. Un cambio en ese servicio no debe lanzar los 77 lotes completos si el perfil cubre todos sus consumidores directos; fuentes sin perfil o errores de Git fuerzan la suite completa.
 
 ## Criterios de Aceptación
 
@@ -35,6 +36,7 @@ Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin s
 7. `omrJobsWorkflow.test.ts` se conserva íntegro, corre de forma exclusiva con su límite vigente y muestra progreso por caso, sin imprimir salidas arbitrarias ni quitar pruebas.
 8. `pdf.layout.visual.guard.test.ts` conserva sus 42 casos y el lote exclusivo con un worker; los dos runners mantienen progreso por caso y el runner de cobertura conserva su blob.
 9. El parser de progreso funciona con líneas fragmentadas entre chunks, reconoce resultados con códigos ANSI y no expone contenido de líneas; la salida íntegra continúa disponible en el log para el diagnóstico de fallos.
+10. Al cambiar el lector de plantillas XLSX, el gate backend normal ejecuta la suite focal de plantilla y cobertura incluye el servicio modificado; el plan no cae a toda la suite. La cobertura recoge cambios staged, sin stage y nuevos; otros archivos del cambio se agregan a la selección. Una fuente sin perfil o un error al consultar Git fuerza la cobertura completa, nunca un falso `skip` ni el modo de dependencias amplio.
 
 ## Matriz de Trazabilidad
 
@@ -47,6 +49,7 @@ Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin s
 | REQ-007 | Progreso por caso de la suite OMR jobs y conservación de artifact blob | `scripts/tests/backend-coverage-batches.test.mjs` | Rojo: 3/4; verde focal: 4/4 y smoke Vitest verbose+blob 1/1. Cobertura local integral: 77/77 lotes backend, portal y frontend mínimo, merge exit 0. |
 | REQ-008 | Progreso por caso de la suite PDF visual de larga duración en CI backend y cobertura | `scripts/tests/backend-test-batches.test.mjs`; `scripts/tests/backend-coverage-batches.test.mjs` | Rojo: 19/21; verde focal: 21/21. Suite PDF visual: 42/42 normal y 42/42 con cobertura verbose+blob (611.15 s), blob confirmado; `npm run test:backend:ci` completo pasó con exit 0 tras el cambio |
 | REQ-009 | Progreso por caso filtrado; el log íntegro no aparece en consola | `scripts/tests/backend-coverage-batches.test.mjs` | TDD rojo por export ausente; verde 6/6. Prueba fragmentación, ANSI, sanitización, duración y flush; solo expone número/estado/tiempo |
+| REQ-010 | Perfil XLSX y selección de cambios locales segura para test y cobertura | `scripts/tests/backend-test-batches.test.mjs`; `scripts/tests/backend-coverage-batches.test.mjs` | TDD: Git no resuelto e inválido fallaron primero con excepción/falso `skip`; después runner contratos 26/26, backend focal 10/10 y cobertura focal exit 0 |
 
 ## Uso local
 

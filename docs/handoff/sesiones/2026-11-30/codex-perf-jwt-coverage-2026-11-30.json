@@ -2,7 +2,7 @@
   "traceSchemaVersion": "1.0.0",
   "sessionId": "codex-perf-jwt-coverage-2026-11-30",
   "status": "final",
-  "generatedAt": "2026-11-30T17:42:49.958Z",
+  "generatedAt": "2026-11-30T19:49:07.462Z",
   "validationProfile": "quick",
   "agent": {
     "name": "Codex",
@@ -12,23 +12,37 @@
     "channel": "Codex desktop"
   },
   "request": {
-    "summary": "Estabilizar EvaluaPro 1.2.32, transferir Revisar lote contestado, corregir el fallo de docs-check detectado por CI y mantener No-Go hasta la validación completa."
+    "summary": "Corregir y estabilizar la candidata docente 1.2.32; separar la configuración JWT instalada del estado de sesión/runtime y mantener la release No-Go hasta gates completos."
   },
-  "objective": "Conservar una candidata estable 1.2.32 con collectors de performance aislados, cobertura determinista y carga XLSX estrictamente validada; integrar el trabajo API del lote y promover solo tras gates exactos de release.",
+  "objective": "Corregir y estabilizar la candidata docente 1.2.32; separar la configuración JWT instalada del estado de sesión/runtime y mantener la release No-Go hasta gates completos.",
   "scope": [
     "Aislamiento de entorno JWT para benchmarks locales del producto Docente",
     "Runner de cobertura backend y pruebas modulares",
     "Suite de plantillas y capacidad física por examen",
     "Trazabilidad SDD/TDD y estado candidato de release",
     "Integración del contexto del hilo Revisar lote contestado y autenticación API local",
-    "Corrección multipart XLSX y routes-check a partir del fallo CI del SHA d059caf9"
+    "Corrección multipart XLSX y routes-check a partir del fallo CI del SHA d059caf9",
+    "Diagnóstico del E2E de popup Classroom en CI",
+    "Endurecimiento del parser de texto XML XLSX y regresión TDD",
+    "Actualización de estado de release y trazabilidad",
+    "E2E OAuth en popup permitido y bloqueado",
+    "Parser estricto del árbol XML de XLSX y regresiones TDD",
+    "Estado de release, traza y handoff",
+    "Validar el alcance del gate perf-business frente al producto docente-local",
+    "Verificación local modular de UI, parser XLSX, cobertura focal y rendimiento",
+    "Diagnóstico de JWT instalado mediante import seguro de configuración",
+    "Corrección del selector modular de cobertura backend para cambios locales",
+    "Estado real de arranque AppHost y de release"
   ],
   "constraints": [
     "No leer, copiar, inventar ni exponer secretos de producción",
     "No cambiar notas, Classroom ni datos de la instalación",
     "Preservar .tmp/, apps/backend/spa.traineddata y reports/qa/latest/global-grade.json fuera del commit",
     "No instalar ni publicar artefactos candidatos mientras falten gates obligatorios",
-    "No incrementar 1.2.32 por arreglos de tooling o documentación"
+    "No incrementar 1.2.32 por arreglos de tooling o documentación",
+    "No leer ni mostrar el valor JWT; no modificar notas ni usar Classroom OAuth",
+    "Preservar reports/qa/latest/global-grade.json, .tmp/ y apps/backend/spa.traineddata fuera del commit",
+    "No publicar ni instalar la candidata mientras no pasen los gates exactos del SHA, firma y E2E"
   ],
   "actions": [
     {
@@ -102,6 +116,72 @@
       "summary": "La prueba focal pasó primero en rojo por export faltante; validador multipart estricto y routes-check acotado dejaron el test XLSX 6/6, rutas 2/2, lint, typecheck y SDD en verde.",
       "timestamp": "2026-11-30T17:42:49.958Z",
       "status": "ok"
+    },
+    {
+      "type": "diagnóstico CI",
+      "summary": "En 1bbbb9a, el E2E responsive esperaba siempre el enlace y el botón anterior aunque el popup permitido no lo muestra; CodeQL señaló el stripping de tags seguido de decodificación XML en el exportador XLSX.",
+      "timestamp": "2026-11-30T18:31:52.704Z",
+      "status": "falla"
+    },
+    {
+      "type": "corrección E2E",
+      "summary": "La prueba responsive fuerza window.open a null y valida el fallback; la apertura exitosa sigue cubierta en la suite de componente. El runner admite bypass-lock solo con E2E_VITE_BYPASS_LOCK=1 para ejecutar en un puerto aislado.",
+      "timestamp": "2026-11-30T18:31:52.704Z",
+      "status": "ok"
+    },
+    {
+      "type": "corrección seguridad XLSX",
+      "summary": "TDD rojo confirmó que tags anidados en el texto de matrícula se eliminaban y reinterpretan; el parser ahora rechaza markup anidado, mantiene entidades/CDATA como texto y el preview solo devuelve conteos.",
+      "timestamp": "2026-11-30T18:31:52.704Z",
+      "status": "ok"
+    },
+    {
+      "type": "validación focal",
+      "summary": "E2E Edge 1/1, Classroom componente 16/16, XLSX backend 8/8, lint/typecheck frontend y backend, WCAG 103/103, SDD strict, docs-check y version:check pasaron.",
+      "timestamp": "2026-11-30T18:31:52.704Z",
+      "status": "ok"
+    },
+    {
+      "type": "revisión de regresión XML",
+      "summary": "Una prueba adicional detectó que un elemento podía envolver <t> y evitar el rechazo anterior; ambas variantes maliciosas fallaron en rojo.",
+      "timestamp": "2026-11-30T18:42:26.424Z",
+      "status": "falla"
+    },
+    {
+      "type": "cierre de parser XML",
+      "summary": "El lector ahora valida raíces/ancestros de texto, rechaza tags anidados no permitidos y preserva entidades y CDATA como texto literal; suite XLSX final 10/10.",
+      "timestamp": "2026-11-30T18:42:26.424Z",
+      "status": "ok"
+    },
+    {
+      "type": "typecheck de parser",
+      "summary": "La primera implementación usó Array.at no disponible en la lib objetivo; se sustituyó por índices compatibles y el typecheck final pasó.",
+      "timestamp": "2026-11-30T18:42:26.424Z",
+      "status": "ok"
+    },
+    {
+      "type": "diagnóstico JWT instalada",
+      "summary": "Importación de la configuración de producción cargando el .env instalado: jwtConfigured=true y sin fallback; nunca se imprimió el secreto.",
+      "timestamp": "2026-11-30T19:49:07.377Z",
+      "status": "ok"
+    },
+    {
+      "type": "separación de JWT y sesión",
+      "summary": "Logs históricos muestran GET /perfil 401, distinto de la clave de firma. El GET actual no llega a la API porque el runtime está detenido.",
+      "timestamp": "2026-11-30T19:49:07.377Z",
+      "status": "ok"
+    },
+    {
+      "type": "preflight de runtime local",
+      "summary": "API/UI/dashboard no responden; no se borraron locks ni se alteraron credenciales. El propietario de la ventana AppHost sigue sin confirmarse.",
+      "timestamp": "2026-11-30T19:49:07.377Z",
+      "status": "falla"
+    },
+    {
+      "type": "decisión de gate business",
+      "summary": "Se conserva porque mide rutas autenticadas del mismo producto docente-local; no es otra distribución.",
+      "timestamp": "2026-11-30T19:49:07.377Z",
+      "status": "ok"
     }
   ],
   "files": {
@@ -121,31 +201,44 @@
       "docs/specs/SPEC-156_aislamiento_preview_plantillas_cobertura.spec.md",
       "docs/specs/SPEC-158_pruebas_locales_concurrencia.spec.md",
       "docs/specs/SPEC-162_aislamiento_performance_jwt.spec.md",
-      "apps/backend/tests/integracion/plantillasCrudYPreview.test.ts"
+      "apps/backend/tests/integracion/plantillasCrudYPreview.test.ts",
+      "apps/frontend/src/apps/app_docente/SeccionClassroomSync.tsx",
+      "tests/gui-responsive/responsive-docente.spec.ts",
+      "apps/backend/src/modulos/modulo_analiticas/servicioPlantillaCalificaciones.ts",
+      "apps/backend/tests/analiticas.xlsx.plantilla.test.ts",
+      "docs/specs/SPEC-134_ux_conexion_classroom_docente.spec.md",
+      "docs/specs/SPEC-153_exportar_calificaciones_a_plantilla_existente.spec.md",
+      "docs/RELEASE_STATUS.md",
+      "scripts/testing/start-frontend-e2e-server.mjs",
+      "apps/backend/src/configuracion.ts",
+      "scripts/runtime-env.mjs",
+      "scripts/runtime-profiles.mjs"
     ],
     "changed": [
-      "apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts",
-      "apps/backend/tests/integracion/plantillasCrudYPreview.test.ts",
+      "apps/backend/src/modulos/modulo_analiticas/servicioPlantillaCalificaciones.ts",
+      "apps/backend/tests/analiticas.xlsx.plantilla.test.ts",
+      "docs/AUTO_ENV.md",
       "docs/RELEASE_STATUS.md",
+      "docs/handoff/sesiones/2026-11-30/codex-perf-jwt-coverage-2026-11-30.handoff.json",
       "docs/handoff/sesiones/2026-11-30/codex-perf-jwt-coverage-2026-11-30.json",
       "docs/handoff/sesiones/2026-11-30/codex-perf-jwt-coverage-2026-11-30.md",
-      "docs/specs/SPEC-101_experiencia_classroom_personas_agentes.spec.md",
-      "docs/specs/SPEC-103_classroom_oauth_distribuido_y_multinstalacion.spec.md",
-      "docs/specs/SPEC-156_aislamiento_preview_plantillas_cobertura.spec.md",
+      "docs/specs/SPEC-134_ux_conexion_classroom_docente.spec.md",
+      "docs/specs/SPEC-153_exportar_calificaciones_a_plantilla_existente.spec.md",
       "docs/specs/SPEC-158_pruebas_locales_concurrencia.spec.md",
       "reports/qa/latest/global-grade.json",
       "scripts/testing/run-backend-coverage-batches.mjs",
-      "scripts/testing/run-backend-test-batches.mjs",
+      "scripts/testing/start-frontend-e2e-server.mjs",
       "scripts/tests/backend-coverage-batches.test.mjs",
       "scripts/tests/backend-test-batches.test.mjs",
+      "tests/gui-responsive/responsive-docente.spec.ts",
       ".tmp/",
-      "apps/backend/spa.traineddata",
-      "docs/handoff/sesiones/2026-11-30/codex-perf-jwt-coverage-2026-11-30.handoff.json"
+      "apps/backend/spa.traineddata"
     ],
     "artifacts": [
       "docs/handoff/sesiones/2026-11-30/codex-perf-jwt-coverage-2026-11-30.json",
       "docs/handoff/sesiones/2026-11-30/codex-perf-jwt-coverage-2026-11-30.md",
-      "docs/handoff/sesiones/2026-11-30/codex-perf-jwt-coverage-2026-11-30.handoff.json"
+      "docs/RELEASE_STATUS.md",
+      "docs/specs/SPEC-158_pruebas_locales_concurrencia.spec.md"
     ]
   },
   "commands": [
@@ -267,15 +360,6 @@
       "timestamp": "2026-11-30T17:20:11.191Z"
     },
     {
-      "name": "policy_audit",
-      "command": "npm run ci:policy:audit",
-      "status": "ok",
-      "exitCode": 0,
-      "durationMs": 0,
-      "resultSummary": "Exit 0; políticas, SDD, trazabilidad y contratos.",
-      "timestamp": "2026-11-30T17:20:11.191Z"
-    },
-    {
       "name": "api_contract",
       "command": "npm run api:contract:check",
       "status": "ok",
@@ -391,6 +475,447 @@
       "durationMs": 0,
       "resultSummary": "routes-check detectó dos rutas POST multipart XLSX sin middleware nombrado estricto; fix aplicado en el worktree, CI nuevo pendiente.",
       "timestamp": "2026-11-30T17:42:49.958Z"
+    },
+    {
+      "name": "classroom_e2e_edge",
+      "command": "$env:GUI_RESPONSIVE_PORT=4374; $env:E2E_VITE_BYPASS_LOCK=1; $env:E2E_BROWSER_CHANNEL=msedge; npm run test:gui:responsive:e2e:docente -- --grep \"audita fallback de conexión Classroom cuando el navegador bloquea el popup\"",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 12437,
+      "resultSummary": "1/1 PASS; fixture local, popup bloqueado, fallback, URL, vigencia, contraste y reflow.",
+      "timestamp": "2026-11-30T18:31:52.704Z"
+    },
+    {
+      "name": "classroom_component",
+      "command": "npm -C apps/frontend test -- tests/seccionClassroom.test.tsx",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 6881,
+      "resultSummary": "1 archivo, 16/16 pruebas PASS; popup permitido y fallback accesible.",
+      "timestamp": "2026-11-30T18:31:52.704Z"
+    },
+    {
+      "name": "xlsx_tdd_red",
+      "command": "npm --prefix apps/backend test -- tests/analiticas.xlsx.plantilla.test.ts",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 6559,
+      "resultSummary": "La regresión recién añadida falló como se esperaba: el libro con tag XML anidado fue aceptado y reinterpretó matrícula alert(1).",
+      "timestamp": "2026-11-30T18:31:52.704Z"
+    },
+    {
+      "name": "xlsx_backend",
+      "command": "npm --prefix apps/backend test -- tests/analiticas.xlsx.plantilla.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 6342,
+      "resultSummary": "8/8 PASS; incluye tag anidado rechazado y entidad XML válida conservada como texto.",
+      "timestamp": "2026-11-30T18:31:52.704Z"
+    },
+    {
+      "name": "frontend_typecheck",
+      "command": "npm -C apps/frontend run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4003,
+      "resultSummary": "Typecheck frontend PASS.",
+      "timestamp": "2026-11-30T18:31:52.704Z"
+    },
+    {
+      "name": "frontend_lint",
+      "command": "npm -C apps/frontend run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 14900,
+      "resultSummary": "Lint frontend sin advertencias.",
+      "timestamp": "2026-11-30T18:31:52.704Z"
+    },
+    {
+      "name": "backend_typecheck",
+      "command": "npm --prefix apps/backend run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 8436,
+      "resultSummary": "Prisma Client generado y typecheck backend PASS.",
+      "timestamp": "2026-11-30T18:31:52.704Z"
+    },
+    {
+      "name": "backend_lint",
+      "command": "npm --prefix apps/backend run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 11100,
+      "resultSummary": "Lint backend sin errores.",
+      "timestamp": "2026-11-30T18:31:52.704Z"
+    },
+    {
+      "name": "wcag",
+      "command": "npm run guard:wcag -- --skip-lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3251,
+      "resultSummary": "103/103 pares PASS.",
+      "timestamp": "2026-11-30T18:31:52.704Z"
+    },
+    {
+      "name": "sdd_strict",
+      "command": "npm run sdd:audit -- --strict",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3804,
+      "resultSummary": "Auditoría estricta de specs PASS.",
+      "timestamp": "2026-11-30T18:31:52.704Z"
+    },
+    {
+      "name": "docs_generate",
+      "command": "npm run docs:generate",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3344,
+      "resultSummary": "AUTO_ENV.md y AUTO_DOCS_INDEX.md regenerados con script oficial.",
+      "timestamp": "2026-11-30T18:31:52.704Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3759,
+      "resultSummary": "Documentación generada sincronizada.",
+      "timestamp": "2026-11-30T18:31:52.704Z"
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3621,
+      "resultSummary": "Deuda de exclusiones validada (7); la secuencia Rojo-Verde consta en esta traza.",
+      "timestamp": "2026-11-30T18:31:52.704Z"
+    },
+    {
+      "name": "version_check",
+      "command": "npm run version:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2774,
+      "resultSummary": "Proyecciones alineadas en 1.2.32.",
+      "timestamp": "2026-11-30T18:31:52.704Z"
+    },
+    {
+      "name": "docs_check_initial",
+      "command": "npm run docs:check",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 4057,
+      "resultSummary": "AUTO_ENV.md desactualizado; corregido mediante docs:generate oficial y la verificación posterior pasó.",
+      "timestamp": "2026-11-30T18:31:52.704Z"
+    },
+    {
+      "name": "ci_extended_previous_sha",
+      "command": "GitHub PR #336 checks para 1bbbb9a201e8fd732c28bd67ae3426bf7b6c4d44",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "Extended Funcionales falló en el E2E obsoleto; Core y build Windows pasaron.",
+      "timestamp": "2026-11-30T18:31:52.704Z"
+    },
+    {
+      "name": "codeql_previous_sha",
+      "command": "GitHub CodeQL check run 142054999712 en 1bbbb9a201e8fd732c28bd67ae3426bf7b6c4d44",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "Una alerta alta en servicioPlantillaCalificaciones.ts:66; parche local por validar en el siguiente SHA.",
+      "timestamp": "2026-11-30T18:31:52.704Z"
+    },
+    {
+      "name": "xlsx_wrapper_tdd_red",
+      "command": "npm --prefix apps/backend test -- tests/analiticas.xlsx.plantilla.test.ts",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 6403,
+      "resultSummary": "La regresión de tag que envuelve t falló en rojo: el reader aceptó la matrícula alert(1).",
+      "timestamp": "2026-11-30T18:42:26.424Z"
+    },
+    {
+      "name": "xlsx_parser_10",
+      "command": "npm --prefix apps/backend test -- tests/analiticas.xlsx.plantilla.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 7707,
+      "resultSummary": "10/10 PASS: markup dentro y alrededor de t rechazado; entidades XML y CDATA válidos conservados.",
+      "timestamp": "2026-11-30T18:42:26.424Z"
+    },
+    {
+      "name": "backend_typecheck_parser_first",
+      "command": "npm --prefix apps/backend run typecheck",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 7830,
+      "resultSummary": "Array.at no pertenece a la lib TypeScript objetivo; se cambió a indexación compatible.",
+      "timestamp": "2026-11-30T18:42:26.424Z"
+    },
+    {
+      "name": "backend_typecheck_parser_final",
+      "command": "npm --prefix apps/backend run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 7614,
+      "resultSummary": "Prisma Client generado y typecheck backend PASS.",
+      "timestamp": "2026-11-30T18:42:26.424Z"
+    },
+    {
+      "name": "backend_lint_parser_final",
+      "command": "npm --prefix apps/backend run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 12164,
+      "resultSummary": "Lint backend sin errores.",
+      "timestamp": "2026-11-30T18:42:26.424Z"
+    },
+    {
+      "name": "wcag_final",
+      "command": "npm run guard:wcag -- --skip-lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2900,
+      "resultSummary": "103/103 pares PASS.",
+      "timestamp": "2026-11-30T18:58:24.390Z"
+    },
+    {
+      "name": "lint_final",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 29600,
+      "resultSummary": "Lint backend, frontend y portal PASS.",
+      "timestamp": "2026-11-30T18:58:24.390Z"
+    },
+    {
+      "name": "typecheck_final",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 10100,
+      "resultSummary": "Typecheck de backend, frontend y portal PASS; Prisma Client regenerado.",
+      "timestamp": "2026-11-30T18:58:24.390Z"
+    },
+    {
+      "name": "frontend_ci_final",
+      "command": "npm run test:frontend:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 108690,
+      "resultSummary": "112 archivos y 968/968 pruebas PASS.",
+      "timestamp": "2026-11-30T18:58:24.390Z"
+    },
+    {
+      "name": "xlsx_focused_final",
+      "command": "npm --prefix apps/backend test -- tests/analiticas.xlsx.plantilla.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 6500,
+      "resultSummary": "10/10 pruebas PASS; huella del evaluador OMR sin cambios.",
+      "timestamp": "2026-11-30T18:58:24.390Z"
+    },
+    {
+      "name": "perf_contract_sandbox",
+      "command": "npm run test:perf:contract",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 9700,
+      "resultSummary": "1 prueba falló al abrir loopback 127.0.0.1:9723 por EACCES del sandbox; dos pruebas pasaron.",
+      "timestamp": "2026-11-30T18:58:24.390Z"
+    },
+    {
+      "name": "perf_contract_loopback",
+      "command": "npm run test:perf:contract (loopback autorizado)",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 8400,
+      "resultSummary": "3/3 pruebas PASS; collector utiliza configuración y DB de prueba.",
+      "timestamp": "2026-11-30T18:58:24.390Z"
+    },
+    {
+      "name": "xlsx_focused_coverage",
+      "command": "npm -C apps/backend test -- --coverage --coverage.include=src/modulos/modulo_analiticas/servicioPlantillaCalificaciones.ts tests/analiticas.xlsx.plantilla.test.ts --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 --coverage.thresholds.statements=0 --coverage.reporter=text",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 10000,
+      "resultSummary": "10/10 PASS; servicio XLSX: 91.87% líneas, 82.72% statements, 66.02% branches, 100% funciones.",
+      "timestamp": "2026-11-30T18:58:24.390Z"
+    },
+    {
+      "name": "perf_business_sandbox",
+      "command": "npm run perf:check:business",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 13300,
+      "resultSummary": "Sandbox negó loopback de Supertest: EACCES 127.0.0.1:36453; sin datos productivos.",
+      "timestamp": "2026-11-30T18:58:24.390Z"
+    },
+    {
+      "name": "perf_business_loopback",
+      "command": "npm run perf:check:business (loopback autorizado)",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 11600,
+      "resultSummary": "6/6 budgets PASS sobre rutas autenticadas Docente y SQLite temporal; sin JWT productivo.",
+      "timestamp": "2026-11-30T18:58:24.390Z"
+    },
+    {
+      "name": "perf_check_final",
+      "command": "npm run perf:check (loopback autorizado)",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 7900,
+      "resultSummary": "4/4 budgets PASS.",
+      "timestamp": "2026-11-30T18:58:24.390Z"
+    },
+    {
+      "name": "tdd_enforcement_final",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3300,
+      "resultSummary": "Deuda de exclusiones validada (7); el ciclo Rojo-Verde se registra en spec y traza.",
+      "timestamp": "2026-11-30T18:58:24.390Z"
+    },
+    {
+      "name": "pipeline_contract_final",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 6000,
+      "resultSummary": "76/76 pruebas del contrato de pipeline PASS.",
+      "timestamp": "2026-11-30T18:58:24.390Z"
+    },
+    {
+      "name": "docs_check_final",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3500,
+      "resultSummary": "Documentación generada sincronizada.",
+      "timestamp": "2026-11-30T18:58:24.390Z"
+    },
+    {
+      "name": "sdd_strict_final",
+      "command": "npm run sdd:audit -- --strict",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3300,
+      "resultSummary": "Auditoría estricta SDD PASS.",
+      "timestamp": "2026-11-30T18:58:24.390Z"
+    },
+    {
+      "name": "version_check_final",
+      "command": "npm run version:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2700,
+      "resultSummary": "Proyecciones alineadas en 1.2.32.",
+      "timestamp": "2026-11-30T18:58:24.390Z"
+    },
+    {
+      "name": "runtime_listeners_readonly",
+      "command": "Get-NetTCPConnection -State Listen puertos 4000, 4001, 4173 y 4519",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2100,
+      "resultSummary": "Sin listeners API/UI/broker en los puertos inspeccionados; solo lectura.",
+      "timestamp": "2026-11-30T18:58:24.390Z"
+    },
+    {
+      "name": "jwt_installed_import_safe",
+      "command": "node instalado: cargar .env y configuración productiva; imprimir solo booleanos",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "production/docente-local; jwtConfigured=true; fallback=false; secreto no emitido.",
+      "timestamp": "2026-11-30T19:49:07.377Z"
+    },
+    {
+      "name": "runtime_health_get",
+      "command": "GET 127.0.0.1:4000/api/salud/live, 127.0.0.1:4173/ y 127.0.0.1:4519/api/status",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Consulta completada: conexión rechazada en los tres puertos; no hay runtime live.",
+      "timestamp": "2026-11-30T19:49:07.377Z"
+    },
+    {
+      "name": "runner_runtime_tests",
+      "command": "node --test scripts/tests/backend-coverage-batches.test.mjs scripts/tests/backend-test-batches.test.mjs scripts/tests/runtime-env.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "37/37 pruebas PASS; incluye selección de cambios staged/worktree/nuevos y fallback completo.",
+      "timestamp": "2026-11-30T19:49:07.377Z"
+    },
+    {
+      "name": "backend_focal",
+      "command": "npm -C apps/backend run test -- tests/configuracion.produccion.test.ts tests/analiticas.xlsx.plantilla.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "2 archivos; 26/26 pruebas PASS.",
+      "timestamp": "2026-11-30T19:49:07.377Z"
+    },
+    {
+      "name": "lint_typecheck",
+      "command": "npm run lint; npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Ambos comandos completaron sin errores.",
+      "timestamp": "2026-11-30T19:49:07.377Z"
+    },
+    {
+      "name": "docs_sdd",
+      "command": "npm run docs:check; npm run sdd:audit -- --strict",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "docs:check y auditoría SDD estricta PASS.",
+      "timestamp": "2026-11-30T19:49:07.377Z"
+    },
+    {
+      "name": "tdd_version",
+      "command": "npm run test:tdd:enforcement:ci; npm run version:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "7 exclusiones verificadas; versiones alineadas 1.2.32.",
+      "timestamp": "2026-11-30T19:49:07.377Z"
+    },
+    {
+      "name": "pipeline_contract",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "76/76 pruebas PASS.",
+      "timestamp": "2026-11-30T19:49:07.377Z"
+    },
+    {
+      "name": "policy_audit",
+      "command": "npm run ci:policy:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Auditoría de política completa PASS.",
+      "timestamp": "2026-11-30T19:49:07.377Z"
+    },
+    {
+      "name": "diff_check",
+      "command": "git -c core.fsmonitor=false diff --check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Sin errores de whitespace.",
+      "timestamp": "2026-11-30T19:49:07.377Z"
     }
   ],
   "decisions": [
@@ -400,25 +925,38 @@
     "No repetir los 76 lotes pesados ya aprobados; regenerar solo el blob fallido y fusionar el set completo.",
     "Distinguir la cobertura backend compuesta de blobs previos + lote corregido de una nueva ejecución integral desde cero.",
     "La recuperación de credencial de scripts/api/evaluapro-client.mjs ya está integrada en HEAD y las pruebas actuales cubren la restauración y reintento acotado.",
-    "El perfil perf:check:business se conserva porque mide rutas autenticadas del mismo producto Docente, no un producto de alcance separado.",
     "No se escribieron calificaciones del lote: el runtime no respondió y falta comprobar la sesión real.",
     "Los dos POST XLSX no llevan JSON: el cuerpo es un único archivo multipart. La ruta ahora valida presencia, buffer, extensión y límite; multer limita a un archivo/cero campos y el servicio valida la estructura XLSX.",
     "routes-check reconoce el middleware con allowlist explícita; no se omite la regla de entradas estrictas.",
-    "El PR #336 permanece borrador; el fallo de CI de d059caf9 se corrige en el siguiente SHA, aún no ejecutado."
+    "El PR #336 permanece borrador; el fallo de CI de d059caf9 se corrige en el siguiente SHA, aún no ejecutado.",
+    "No elevar la versión 1.2.32 por correcciones de candidata no publicada.",
+    "El E2E responsive debe probar explícitamente popup bloqueado; no asumir que el enlace aparece en el camino popup exitoso.",
+    "El parser XLSX rechaza markup anidado inválido y conserva texto codificado como dato; no lo convierte en HTML.",
+    "El parser valida la jerarquía del nodo <t> y nunca elimina tags para reconstruir texto.",
+    "Los lectores de prueba se ejecutan por módulo; la suite backend integral se reserva para CI exacto de la candidata.",
+    "No aumentar 1.2.32 por estas correcciones pre-release.",
+    "Conservar perf:check:business: sus seis rutas son operaciones autenticadas del mismo producto Docente, no una distribución Business distinta; el único instalador soportado es docente-local.",
+    "Se conserva perf:check:business: sus seis rutas autenticadas son del mismo producto docente-local.",
+    "No se rota ni modifica JWT: el .env y la configuración instalada prueban que está definido; un HTTP 401 de /perfil es estado de sesión distinto.",
+    "No se elimina lock ni se fuerza otro arranque mientras el AppHost no permita identificar con seguridad al propietario de la ventana detectada."
   ],
-  "assumptions": [],
+  "assumptions": [
+    "La UI visible puede conservar una vista ya cargada; su apariencia no prueba que API o sesión estén activas."
+  ],
   "risks": [
-    "El cierre de cobertura se compuso con 76 blobs de la corrida integral anterior y el blob nuevo del lote corregido; el runner completo no se repitió desde cero.",
-    "La sesión Classroom previamente disponible respondió 401 y no hay evidencia live de esta candidata.",
-    "La rama requiere GitHub CI para el SHA que se commitee, instalador firmado, checksum/manifiesto y E2E aislada de instalación/actualización/preservación/rollback.",
-    "El runtime local no tenía listeners en la última comprobación; la versión instalada 1.2.31 proviene de la observación previa y no fue revalidada en este turno.",
-    "test:tdd:enforcement:ci valida deuda de exclusiones de cobertura; el orden Rojo-Verde se documenta como evidencia de sesión y no queda probado automáticamente por ese alias.",
-    "El lote Documento 20-nov-26.pdf del hilo Revisar lote contestado sigue pendiente: API/UI/broker no respondieron en los GET actuales, por lo que no se pudo validar autenticación real ni calificar/leer de retorno.",
-    "El cambio de recuperación API ya está en el checkout y la suite cliente pasó 52/52; la prueba live del runtime y el lote siguen siendo evidencia pendiente.",
-    "CI run 2134 del SHA d059caf9 falló en docs-check/routes-check porque no reconocía el validador multipart XLSX. Fix focal aprobado localmente; el SHA corregido aún requiere CI.",
-    "El ejecutable instalado y package.json 1.2.31 existen, pero no se halló manifest.json y no hay procesos/listeners locales; instalación de 1.2.32 y batch live siguen bloqueados."
+    "El código local pasó los gates focales, pero CodeQL y workflows aún deben volver a ejecutarse en el SHA que se commitee.",
+    "La última release pública verificada sigue hub-v1.2.29; publicación, artefacto firmado y E2E del asset continúan pendientes.",
+    "El runtime API/UI/broker local no respondió; Classroom devolvió 401 y no se hizo OAuth ni escritura.",
+    "Documento 20-nov-26.pdf sigue pendiente; no se revisaron ni persistieron calificaciones.",
+    "Cobertura backend global compuesta de blobs previos + shard corregido; el runner completo no se repitió desde cero.",
+    "Sin CI/CodeQL del SHA corregido; aún sin firma, asset E2E, instalación/actualización aisladas ni validación real Classroom.",
+    "La cobertura de este turno fue focal del lector XLSX; no se repitió la suite global compuesta de 77 lotes.",
+    "No hay listeners locales en 4000/4001/4173/4519; no se pudo validar API/Classroom ni la versión instalada en runtime.",
+    "GET preflight actual no conecta a API 4000, UI 4173 ni dashboard 4519; AppHost reportó una ventana de instancia previa y no se recuperó el runtime.",
+    "La instalación permanece en 1.2.31 y la candidata 1.2.32 no está publicada; siguen pendientes CI exacto, artefacto firmado y E2E aislada de instalación/actualización.",
+    "Classroom live devolvió 401 en la evidencia previa; no se intentó OAuth, importación ni escritura."
   ],
-  "nextStep": "Cometer selectivamente la validación multipart y su TDD/SDD, subir el nuevo SHA y seguir los workflows de la PR #336. No publicar ni instalar mientras falte CI completo, instalador firmado, E2E de actualización/rollback y runtime API autenticado.",
+  "nextStep": "Commit y push selectivos excluyendo artifacts protegidos; revisar CI/CodeQL del SHA exacto. Mantener No-Go y no instalar/publicar hasta CI verde, bundle firmado y E2E aislada; resolver el bloqueo AppHost sin borrar locks ni tocar secretos.",
   "completion": {
     "isComplete": true,
     "pendingFields": []
@@ -426,7 +964,7 @@
   "repo": {
     "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\integrate-pending-20261129\\EvaluaPro",
     "branch": "codex/integrate-export-main-20261129",
-    "commit": "e429bd25",
-    "workingTreeStatus": "M docs/RELEASE_STATUS.md\n M docs/specs/SPEC-158_pruebas_locales_concurrencia.spec.md\n M reports/qa/latest/global-grade.json\n?? .tmp/\n?? apps/backend/spa.traineddata"
+    "commit": "1bbbb9a201e8fd732c28bd67ae3426bf7b6c4d44",
+    "workingTreeStatus": "16 archivos rastreados modificados; reports/qa/latest/global-grade.json, .tmp/ y apps/backend/spa.traineddata preservados y excluidos del commit."
   }
 }

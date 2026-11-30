@@ -11,6 +11,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { buildBackendTestSelection, buildChangedTestArgs, collectBackendChangedFiles, resolveBatchConcurrency, runBatches, toTestArgs } from '../testing/run-backend-test-batches.mjs';
 import {
   buildFocusedTestArgsForFiles,
+  buildDifferentialCoveragePlan,
   formatProgressHeartbeat,
   getDefaultBatchConcurrency as getCoverageDefaultConcurrency,
   resolveBatchConcurrency as resolveCoverageConcurrency,
@@ -266,4 +267,19 @@ test('backend test selection runs only profiled tests and falls back safely', ()
   assert.deepEqual(buildBackendTestSelection(['docs/PRUEBAS.md']), { mode: 'skip', args: null });
   assert.deepEqual(buildBackendTestSelection(['apps/backend/src/nuevo-modulo.ts']), { mode: 'related', args: null });
   assert.deepEqual(buildBackendTestSelection([], false), { mode: 'full', args: null });
+});
+
+test('el cambio del lector XLSX selecciona su contrato focal en pruebas y cobertura', () => {
+  const source = 'apps/backend/src/modulos/modulo_analiticas/servicioPlantillaCalificaciones.ts';
+  const testFile = 'apps/backend/tests/analiticas.xlsx.plantilla.test.ts';
+  const selection = buildBackendTestSelection([source, testFile]);
+  assert.equal(selection.mode, 'focused');
+  assert.ok(selection.args.includes('tests/analiticas.xlsx.plantilla.test.ts'));
+  assert.equal(selection.args.filter((arg) => arg.endsWith('.test.ts')).length, 1);
+
+  const coverage = buildDifferentialCoveragePlan('HEAD', [source]);
+  assert.equal(coverage.mode, 'diferencial enfocado');
+  assert.ok(coverage.args.includes('tests/analiticas.xlsx.plantilla.test.ts'));
+  assert.ok(coverage.args.includes('--coverage.include=src/modulos/modulo_analiticas/servicioPlantillaCalificaciones.ts'));
+  assert.equal(coverage.args.some((arg) => arg.startsWith('--changed=')), false);
 });
