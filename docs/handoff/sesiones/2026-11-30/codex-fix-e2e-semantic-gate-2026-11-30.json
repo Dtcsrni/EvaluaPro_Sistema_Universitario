@@ -1,0 +1,171 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "codex-fix-e2e-semantic-gate-2026-11-30",
+  "status": "final",
+  "generatedAt": "2026-11-30T20:39:20.086Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "OpenAI",
+    "kind": "assistant",
+    "channel": "Codex desktop"
+  },
+  "request": {
+    "summary": "Corregir el 409 del E2E funcional: su fixture debe registrar verificación semántica vigente antes de revisar y publicar reactivos importados."
+  },
+  "objective": "Alinear el fixture E2E integral con el gate de verificación de SPEC-152 sin debilitar el backend ni elevar la versión candidata.",
+  "scope": [
+    "Diagnóstico del fallo Extended Funcionales del SHA 09ac612d8747b37ea8df48032d32e059f0bcab46.",
+    "Corrección del fixture docente integral y trazabilidad de SPEC-152/estado de release.",
+    "Pruebas locales focales y preservación del No-Go de release hasta CI del SHA corregido."
+  ],
+  "constraints": [
+    "No debilitar el gate de verificación semántica ni cambiar código de producción.",
+    "No modificar calificaciones, Classroom ni la instalación local.",
+    "No publicar ni instalar la candidata; conservar la versión 1.2.32.",
+    "Conservar .tmp/, apps/backend/spa.traineddata y reports/qa/latest/global-grade.json fuera del commit."
+  ],
+  "actions": [
+    {
+      "type": "diagnóstico CI",
+      "summary": "Extended Funcionales falló porque el fixture intentó revisar un reactivo sintético sin verificación vigente; el backend respondió 409 conforme a SPEC-152.",
+      "timestamp": "2026-11-30T20:39:20.086Z",
+      "status": "falla"
+    },
+    {
+      "type": "corrección de fixture",
+      "summary": "Antes de revisar/publicar, el fixture obtiene el detalle actual y registra evidencia para su contentHash y las cinco opciones; el API no se relajó.",
+      "timestamp": "2026-11-30T20:39:20.086Z",
+      "status": "ok"
+    },
+    {
+      "type": "pruebas focales",
+      "summary": "Prueba de contrato API 1/1 y recorrido E2E integral en Edge 1/1 con SQLite/servicios aislados.",
+      "timestamp": "2026-11-30T20:39:20.086Z",
+      "status": "ok"
+    },
+    {
+      "type": "gates locales",
+      "summary": "Lint, typecheck, docs:check, SDD estricto, TDD enforcement y auditoría de políticas pasaron.",
+      "timestamp": "2026-11-30T20:39:20.086Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "tests/gui-responsive/journey-docente-integral.spec.ts",
+      "apps/backend/tests/integracion/reactivosIngesta.test.ts",
+      "apps/backend/src/modulos/modulo_banco_preguntas/servicioReactivos.ts",
+      "docs/specs/SPEC-152_verificacion-semantica-claves-reactivos.spec.md",
+      "docs/RELEASE_STATUS.md",
+      "docs/POLITICA_SDD.md",
+      "docs/POLITICA_TDD.md"
+    ],
+    "changed": [
+      "tests/gui-responsive/journey-docente-integral.spec.ts",
+      "docs/specs/SPEC-152_verificacion-semantica-claves-reactivos.spec.md",
+      "docs/RELEASE_STATUS.md"
+    ],
+    "artifacts": []
+  },
+  "commands": [
+    {
+      "name": "integracion-reactivos",
+      "command": "npm -C apps/backend run test -- tests/integracion/reactivosIngesta.test.ts -t \"bloquea publicación hasta verificar semánticamente la versión exacta\"",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "1 passed; 16 skipped por filtro.",
+      "timestamp": "2026-11-30T20:39:20.086Z"
+    },
+    {
+      "name": "e2e-integral-edge",
+      "command": "npm run test:gui:cycle:e2e:ci -- --grep 'recorre diseño, generación, entrega, evaluación, calificación y publicación' (E2E_BROWSER_CHANNEL=msedge, puertos y SQLite temporales)",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Playwright 1 passed; recorrido completo reportó 1.2m, total 1.5m.",
+      "timestamp": "2026-11-30T20:39:20.086Z"
+    },
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Workspaces backend, frontend y portal sin errores.",
+      "timestamp": "2026-11-30T20:39:20.086Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Typecheck backend, frontend y portal completado.",
+      "timestamp": "2026-11-30T20:39:20.086Z"
+    },
+    {
+      "name": "docs-check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "[docs] ok.",
+      "timestamp": "2026-11-30T20:39:20.086Z"
+    },
+    {
+      "name": "sdd-strict",
+      "command": "npm run sdd:audit -- --strict",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Todas las especificaciones cumplen la política.",
+      "timestamp": "2026-11-30T20:39:20.086Z"
+    },
+    {
+      "name": "tdd-enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "[coverage-exclusions-debt] OK (7 entradas verificadas).",
+      "timestamp": "2026-11-30T20:39:20.086Z"
+    },
+    {
+      "name": "policy-audit",
+      "command": "npm run ci:policy:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Pipeline contract, políticas, trazabilidad, handoff y SDD pasaron.",
+      "timestamp": "2026-11-30T20:39:20.086Z"
+    }
+  ],
+  "decisions": [
+    "El 409 es el comportamiento correcto del backend; corregir el fixture para producir evidencia sintética explícita ligada a la versión vigente.",
+    "No cambiar la lógica de publicación, verificación ni calificación.",
+    "Mantener 1.2.32 y No-Go hasta que CI pase sobre el SHA corregido y se completen los gates de release restantes."
+  ],
+  "assumptions": [
+    "Las verificaciones del E2E son datos sintéticos controlados; no representan revisión de contenido real."
+  ],
+  "risks": [
+    "El CI del SHA corregido todavía está pendiente; el SHA 09ac612d quedó rojo en Extended Funcionales.",
+    "La sesión Classroom live permanece sin validar según el preflight previo; no se intentó OAuth ni escritura.",
+    "Firma/asset y E2E de instalación, actualización, preservación y rollback aún bloquean la promoción estable."
+  ],
+  "nextStep": "Hacer commit y push selectivos del fixture y su trazabilidad, verificar los workflows del SHA resultante y mantener No-Go hasta completar evidencia de release y Classroom autorizada.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\integrate-pending-20261129\\EvaluaPro",
+    "branch": "codex/integrate-export-main-20261129",
+    "commit": "09ac612d",
+    "workingTreeStatus": "M docs/RELEASE_STATUS.md\n M docs/specs/SPEC-152_verificacion-semantica-claves-reactivos.spec.md\n M reports/qa/latest/global-grade.json\n M tests/gui-responsive/journey-docente-integral.spec.ts\n?? .tmp/\n?? apps/backend/spa.traineddata"
+  },
+  "parentSessionId": "codex-perf-jwt-coverage-2026-11-30"
+}

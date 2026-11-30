@@ -76,6 +76,14 @@
   versión para cada arreglo. En la consulta previa a GitHub no se encontraron
   tags/releases `1.2.31` o `1.2.32`; verificar el estado remoto de nuevo antes de
   promover.
+- El CI de `09ac612d8747b37ea8df48032d32e059f0bcab46` detectó que el fixture del
+  recorrido integral importaba reactivos sintéticos e intentaba pasarlos a
+  revisión sin registrar la verificación semántica exigida por SPEC-152; el API
+  respondió 409 correctamente. Se corrigió solo el fixture para leer la versión
+  vigente, registrar una verificación ligada a `contentHash` y revisar las cinco
+  opciones antes de revisar/publicar. La prueba de contrato backend pasó 1/1 y el
+  E2E integral pasó 1/1 local en Edge con datos aislados. Falta ejecutar CI sobre
+  el SHA del arreglo; la candidata permanece No-Go y conserva `1.2.32`.
 - El preflight Classroom disponible respondió 401; por tanto no existe evidencia
   de E2E real para esta candidata. Los tests y mocks no satisfacen ese requisito.
 
