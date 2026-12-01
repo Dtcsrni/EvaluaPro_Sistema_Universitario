@@ -24,6 +24,7 @@ Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin s
 - REQ-008: El lote exclusivo `pdf.layout.visual.guard.test.ts` usa el reporter verbose tanto en la ejecución backend como en cobertura, para que casos de geometría de larga duración muestren actividad; conserva todos sus tests, su aislamiento, el número de workers y el artefacto blob de cobertura.
 - REQ-009: El runner de cobertura conserva stdout/stderr completos en su log, pero retransmite a consola únicamente un contador genérico por cada resultado individual de Vitest verbose (aprobado o fallido) y su duración. Nunca retransmite títulos de pruebas ni texto arbitrario del proceso.
 - REQ-010: El servicio `servicioPlantillaCalificaciones.ts` tiene un perfil backend focal que selecciona su prueba XLSX directa en los runners de pruebas y cobertura. La cobertura diferencial combina cambios confirmados, staged, worktree y archivos nuevos sin seguimiento. Un cambio en ese servicio no debe lanzar los 77 lotes completos si el perfil cubre todos sus consumidores directos; fuentes sin perfil o errores de Git fuerzan la suite completa.
+- REQ-011: Cada ejecución completa de cobertura guarda sus reporter blobs en un directorio exclusivo del run y fusiona únicamente esos blobs. Los artefactos anteriores se conservan, pero no pueden contaminar la fusión aunque provengan de otra versión de Vitest.
 
 ## Criterios de Aceptación
 
@@ -37,6 +38,7 @@ Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin s
 8. `pdf.layout.visual.guard.test.ts` conserva sus 42 casos y el lote exclusivo con un worker; los dos runners mantienen progreso por caso y el runner de cobertura conserva su blob.
 9. El parser de progreso funciona con líneas fragmentadas entre chunks, reconoce resultados con códigos ANSI y no expone contenido de líneas; la salida íntegra continúa disponible en el log para el diagnóstico de fallos.
 10. Al cambiar el lector de plantillas XLSX, el gate backend normal ejecuta la suite focal de plantilla y cobertura incluye el servicio modificado; el plan no cae a toda la suite. La cobertura recoge cambios staged, sin stage y nuevos; otros archivos del cambio se agregan a la selección. Una fuente sin perfil o un error al consultar Git fuerza la cobertura completa, nunca un falso `skip` ni el modo de dependencias amplio.
+11. Un test del plan comprueba que todos los `--outputFile.blob` y `--merge-reports` apuntan al directorio único de la ejecución, distinto de la carpeta compartida histórica; el merge excluye archivos preexistentes sin borrarlos.
 
 ## Matriz de Trazabilidad
 
@@ -50,6 +52,7 @@ Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin s
 | REQ-008 | Progreso por caso de la suite PDF visual de larga duración en CI backend y cobertura | `scripts/tests/backend-test-batches.test.mjs`; `scripts/tests/backend-coverage-batches.test.mjs` | Rojo: 19/21; verde focal: 21/21. Suite PDF visual: 42/42 normal y 42/42 con cobertura verbose+blob (611.15 s), blob confirmado; `npm run test:backend:ci` completo pasó con exit 0 tras el cambio |
 | REQ-009 | Progreso por caso filtrado; el log íntegro no aparece en consola | `scripts/tests/backend-coverage-batches.test.mjs` | TDD rojo por export ausente; verde 6/6. Prueba fragmentación, ANSI, sanitización, duración y flush; solo expone número/estado/tiempo |
 | REQ-010 | Perfil XLSX y selección de cambios locales segura para test y cobertura | `scripts/tests/backend-test-batches.test.mjs`; `scripts/tests/backend-coverage-batches.test.mjs` | TDD: Git no resuelto e inválido fallaron primero con excepción/falso `skip`; después runner contratos 26/26, backend focal 10/10 y cobertura focal exit 0 |
+| REQ-011 | Aislamiento de reporter blobs y merge de cobertura entre ejecuciones/versiones de Vitest | `scripts/tests/backend-coverage-batches.test.mjs` | TDD rojo: el plan usaba la carpeta compartida y la regresión falló. Verde: runner focal 10/10; el writer creó blob en ruta absoluta aislada (4/4 test de smoke); 77 blobs Vitest 5.0.5 de la suite backend se copiaron al directorio exclusivo del run y el merge oficial pasó (74.18% statements, 76.8% líneas). El blob histórico Vitest 5.1.2 quedó intacto y excluido; CI pendiente. |
 
 ## Uso local
 

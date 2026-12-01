@@ -1,0 +1,233 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "sesion-2026-12-01T20-23-21.896Z",
+  "status": "final",
+  "generatedAt": "2026-12-01T20:48:01.949Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "OpenAI",
+    "kind": "assistant",
+    "channel": "Codex Desktop"
+  },
+  "request": {
+    "summary": "Estabilizar cobertura local, verificar remediación de dependencias y avanzar la release 1.2.32 sin publicar antes de completar sus gates."
+  },
+  "objective": "Aislar los blobs de cobertura por ejecución para evitar fallas cruzadas entre versiones de Vitest, comprobar las vulnerabilidades npm y dejar evidencia precisa del estado de release e instalación local.",
+  "scope": [
+    "Aislamiento por run del reporter blob y merge de cobertura backend.",
+    "Pruebas TV4 bajo coverage sin cambiar el motor OMR, quitar aserciones o aumentar timeouts.",
+    "Verificación de dependencias en los cuatro lockfiles y evaluación de gates de release 1.2.32."
+  ],
+  "constraints": [
+    "Preservar .tmp/, spa.traineddata y reportes QA ajenos; no usar git add . ni limpiar artefactos históricos.",
+    "No escribir calificaciones ni ejecutar POST/importaciones Classroom.",
+    "No aceptar consentimiento OAuth de Google en nombre del usuario.",
+    "No publicar ni instalar una candidata hasta completar gates del SHA final."
+  ],
+  "actions": [
+    {
+      "type": "diagnosis",
+      "summary": "Aislé el blob de cada ejecución en un directorio exclusivo y el merge lee solo ese directorio; no eliminé el blob histórico Vitest 5.1.2.",
+      "timestamp": "2026-12-01T20:44:01.419Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Los 77 lotes backend previos pasaron; el merge de esos mismos 77 blobs pasó al reproducirse en directorio aislado. No repetí todos los lotes tras el arreglo.",
+      "timestamp": "2026-12-01T20:44:01.419Z",
+      "status": "ok"
+    },
+    {
+      "type": "security",
+      "summary": "Los lockfiles actuales resuelven cross-spawn 7.1.2 y 6.0.10; la prueba de política pasó 9/9 y CI run 46667160542 reportó npm audit con cero vulnerabilidades de producción.",
+      "timestamp": "2026-12-01T20:44:01.419Z",
+      "status": "ok"
+    },
+    {
+      "type": "release",
+      "summary": "Aprobé el rollback readiness con la autorización explícita del usuario; la release permanece No-Go por candidato desfasado, QA fresca y Classroom real pendientes.",
+      "timestamp": "2026-12-01T20:44:01.419Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "La prueba de servicioClassroomGoogle primero quedó bloqueada por EACCES del sandbox y pasó al repetir con loopback local habilitado: 21/21; sin conexión con Google.",
+      "timestamp": "2026-12-01T20:48:01.949Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "AGENTS.md",
+      "README.md",
+      "docs/README.md",
+      "docs/IA_TRAZABILIDAD_AGENTES.md",
+      "docs/POLITICA_SDD.md",
+      "docs/RELEASE_GATE_STABLE.md",
+      "docs/VERSIONADO.md",
+      "docs/specs/SPEC-142_calificacion_automatica_ingestas_omr.spec.md",
+      "docs/specs/SPEC-158_pruebas_locales_concurrencia.spec.md",
+      "docs/specs/SPEC-164_cross_spawn_critical_advisory.spec.md",
+      "docs/release/evidencias/1.2.32/manifest.json",
+      "scripts/release/check-release-evidence.mjs"
+    ],
+    "changed": [
+      "apps/backend/tests/omr.tv4.synthetic.metrics.test.ts",
+      "docs/RELEASE_STATUS.md",
+      "docs/specs/SPEC-142_calificacion_automatica_ingestas_omr.spec.md",
+      "docs/specs/SPEC-158_pruebas_locales_concurrencia.spec.md",
+      "scripts/testing/run-backend-coverage-batches.mjs",
+      "scripts/tests/backend-coverage-batches.test.mjs",
+      "docs/release/evidencias/1.2.32/rollback_readiness.json",
+      "docs/release/evidencias/1.2.32/timeline.md"
+    ],
+    "artifacts": [
+      "docs/release/evidencias/1.2.32/manifest.json"
+    ]
+  },
+  "commands": [
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 39300,
+      "resultSummary": "Lint de backend, frontend y portal pasó.",
+      "timestamp": "2026-12-01T20:44:01.419Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 17094,
+      "resultSummary": "Typecheck de backend, frontend y portal pasó; Prisma client generado.",
+      "timestamp": "2026-12-01T20:44:01.419Z"
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 6729,
+      "resultSummary": "Exclusiones verificadas: 7 entradas.",
+      "timestamp": "2026-12-01T20:44:01.419Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit -- --strict",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 6928,
+      "resultSummary": "Auditoría estricta exitosa; specs cumplen política.",
+      "timestamp": "2026-12-01T20:44:01.419Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 7743,
+      "resultSummary": "docs:check OK.",
+      "timestamp": "2026-12-01T20:44:01.419Z"
+    },
+    {
+      "name": "version_check",
+      "command": "npm run version:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 5565,
+      "resultSummary": "Versiones alineadas: 1.2.32.",
+      "timestamp": "2026-12-01T20:44:01.419Z"
+    },
+    {
+      "name": "coverage_runner_tests",
+      "command": "node --test scripts/tests/backend-coverage-batches.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1696,
+      "resultSummary": "10/10 tests.",
+      "timestamp": "2026-12-01T20:44:01.419Z"
+    },
+    {
+      "name": "dependency_policy_tests",
+      "command": "node --test scripts/tests/dependency-toolchain-policy.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1739,
+      "resultSummary": "9/9 tests.",
+      "timestamp": "2026-12-01T20:44:01.419Z"
+    },
+    {
+      "name": "release_evidence",
+      "command": "node scripts/release/check-release-evidence.mjs --version=1.2.32",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1404,
+      "resultSummary": "Contrato de evidencia y rollback readiness válido.",
+      "timestamp": "2026-12-01T20:44:01.419Z"
+    },
+    {
+      "name": "npm_audit_local",
+      "command": "npm audit --json",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 4800,
+      "resultSummary": "Registry inaccesible por DNS ENOTFOUND registry.npmjs.org; no evaluable localmente.",
+      "timestamp": "2026-12-01T20:44:01.419Z"
+    },
+    {
+      "name": "cross_spawn_tree",
+      "command": "npm ls cross-spawn --all --json",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 6181,
+      "resultSummary": "Resuelve cross-spawn 7.1.2 y 6.0.10.",
+      "timestamp": "2026-12-01T20:44:01.419Z"
+    },
+    {
+      "name": "git_diff_check",
+      "command": "git -c core.fsmonitor=false diff --check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1380,
+      "resultSummary": "Sin errores de whitespace; Git avisó conversión CRLF a LF en docs/RELEASE_STATUS.md.",
+      "timestamp": "2026-12-01T20:44:01.419Z"
+    },
+    {
+      "name": "classroom_google_focal",
+      "command": "npm -C apps/backend run test -- tests/servicioClassroomGoogle.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2652,
+      "resultSummary": "21/21 tests; la ejecución Vitest reportó 570 ms; loopback local permitido, sin acceso externo a Google."
+    }
+  ],
+  "decisions": [
+    "Mantener cada aserción OMR y el timeout original; separar los casos pesados por captura y compartir una sola lectura OMR por caso.",
+    "Usar directorio de blobs único por ejecución, no borrar ni reutilizar el directorio histórico.",
+    "No cambiar dependencias ahora: los cuatro lockfiles ya están corregidos por el commit 80c4f748; el CI correspondiente auditó 0 vulnerabilidades en producción.",
+    "Mantener 1.2.32 sin bump adicional; el SHA final debe integrar los cambios posteriores antes de regenerar evidencia y ejecutar CI."
+  ],
+  "assumptions": [],
+  "risks": [
+    "npm audit local no pudo consultar registry.npmjs.org por DNS ENOTFOUND; la evidencia de auditoría verde corresponde al run 46667160542 y SHA 7d4a469, anterior al candidato final.",
+    "El merge de coverage fue replay con 77 blobs de una ejecución cuyos lotes pasaron; el comando integral completo no se repitió tras el fix.",
+    "El branch c6b17714 y los cambios locales de coverage todavía no están integrados en main ni tienen CI para su SHA final.",
+    "Classroom no está conectado y requiere decisión OAuth manual del usuario para la E2E real de solo lectura.",
+    "La instalación conserva 1.2.31 y la comprobación actual no encuentra listeners API/UI/broker; no se actualizó ni se reinició."
+  ],
+  "nextStep": "Completar la integración selectiva y crear PR contra main; después de mergear, generar QA y CI/instalador para el SHA exacto, completar Classroom read-only tras consentimiento del usuario, ejecutar el gate estable y solo entonces publicar e instalar.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\integrate-pending-20261129\\EvaluaPro",
+    "branch": "codex/integrate-export-main-20261129",
+    "commit": "c6b17714",
+    "workingTreeStatus": "dirty; task edits and independent QA/temp artifacts preserved"
+  }
+}
