@@ -71,7 +71,7 @@
     "exceljs": "^4.4.0",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.1",
-    "google-auth-library": "^11.3.2",
+    "google-auth-library": "^11.3.4",
     "helmet": "^8.3.0",
     "jszip": "^3.10.1",
     "jsonwebtoken": "^9.0.3",
