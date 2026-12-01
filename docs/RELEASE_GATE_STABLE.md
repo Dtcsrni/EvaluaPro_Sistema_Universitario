@@ -36,7 +36,18 @@ Artefactos obligatorios:
 
 El manifiesto `reports/qa/latest/manifest.json` debe declarar `resumen.estado=ok`, `resumen.faltantes=0` y todos los artefactos anteriores presentes. Cuando un artefacto incluya propiedad `ok`, debe ser `true`.
 
-## Script de evidencia
+## Evidencia versionada requerida
+
+La promoción estable requiere un paquete con `manifest.json`, `timeline.md`,
+`rollback_readiness.json` y el archivo de evidencia Windows apuntado por
+`manifest.evidenciaWindows.path`. El manifest debe identificar versión visible,
+versión de producto y SHA candidato. El smoke humano docente general es opcional;
+por eso, la evidencia mínima no debe declarar `gateHumanoProduccion` ni necesita
+artefactos de exportación CSV/DOCX.
+
+## Smoke docente productivo opcional
+
+Cuando se ejecute el smoke operativo humano en una ventana controlada, el comando es:
 Comando:
 
 ```bash
@@ -51,7 +62,7 @@ Variables opcionales:
 - `RELEASE_GATE_DOCENTE_HASH_SALT`
 - `RELEASE_GATE_CI_GREEN`
 
-El script genera:
+El script opcional genera:
 
 - `docs/release/evidencias/<version>/manifest.json`
 - `docs/release/evidencias/<version>/timeline.md`
@@ -60,11 +71,19 @@ El script genera:
 - requiere `docs/release/evidencias/<version>/rollback_readiness.json`
 - valida referencia a evidencia Windows de install/repair/launcher/Hub
 
+Si el manifest declara `gateHumanoProduccion`, el contrato valida ese bloque y
+requiere sus métricas e integridad CSV/DOCX. Omitir el smoke no exime de QA fresca,
+evidencia real obligatoria de Classroom, firma/manifiesto del instalador ni rollback.
+
 El gate estable genera ademas:
 - `reports/release/stable-gate/<version>/decision.json` con decision `Go/No-Go`.
 
-## Evidencia manual opcional
-El flujo humano productivo general puede ejecutarse como smoke operativo opcional. La evidencia E2E real de Google Classroom es obligatoria para promover una versión estable y debe estar ligada a la misma versión candidata; las pruebas con mocks o fixtures no la sustituyen.
+## Evidencia Classroom obligatoria
+
+La E2E real de Google Classroom es obligatoria para promover una versión estable y
+debe estar ligada a la misma versión candidata; las pruebas con mocks o fixtures no
+la sustituyen. Validar el archivo con `npm run release:check:classroom-e2e --
+--candidate-sha=<sha> --manual=docs/release/manual/classroom-e2e-real-mayo-junio.json`.
 
 Checklist base de rollback:
 

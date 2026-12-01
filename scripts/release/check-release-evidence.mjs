@@ -52,10 +52,9 @@ export function validateEvidenceContract(baseDir) {
   const rollbackPath = path.join(baseDir, 'rollback_readiness.json');
 
   const manifest = readJson(manifestPath, 'manifest.json');
-  const integrity = readJson(integrityPath, 'integridad_sha256.json');
   const rollback = readJson(rollbackPath, 'rollback_readiness.json');
   const timeline = readText(timelinePath, 'timeline.md');
-  const metrics = readText(metricsPath, 'metrics_snapshot.txt');
+  const hasProductionFlow = Object.hasOwn(manifest, 'gateHumanoProduccion');
 
   if (typeof manifest.version !== 'string' || !manifest.version.trim()) {
     throw new Error('manifest.json: campo version invalido');
@@ -66,18 +65,43 @@ export function validateEvidenceContract(baseDir) {
   if (typeof manifest.commit !== 'string' || !manifest.commit.trim()) {
     throw new Error('manifest.json: campo commit invalido');
   }
-  const gate = manifest.gateHumanoProduccion || {};
-  if (typeof gate.periodoId !== 'string' || !gate.periodoId.trim()) {
-    throw new Error('manifest.json: gateHumanoProduccion.periodoId invalido');
-  }
-  if (!['ok', 'fallo'].includes(String(gate.resultado || ''))) {
-    throw new Error('manifest.json: gateHumanoProduccion.resultado invalido');
-  }
-  if (typeof gate.displayVersion !== 'string' || !gate.displayVersion.trim()) {
-    throw new Error('manifest.json: gateHumanoProduccion.displayVersion invalido');
-  }
-  if (!Array.isArray(gate.pasos) || gate.pasos.length < 10) {
-    throw new Error('manifest.json: gateHumanoProduccion.pasos incompleto');
+  if (hasProductionFlow) {
+    const gate = manifest.gateHumanoProduccion;
+    if (typeof gate !== 'object' || gate === null || Array.isArray(gate)) {
+      throw new Error('manifest.json: gateHumanoProduccion invalido');
+    }
+    if (typeof gate.periodoId !== 'string' || !gate.periodoId.trim()) {
+      throw new Error('manifest.json: gateHumanoProduccion.periodoId invalido');
+    }
+    if (!['ok', 'fallo'].includes(String(gate.resultado || ''))) {
+      throw new Error('manifest.json: gateHumanoProduccion.resultado invalido');
+    }
+    if (typeof gate.displayVersion !== 'string' || !gate.displayVersion.trim()) {
+      throw new Error('manifest.json: gateHumanoProduccion.displayVersion invalido');
+    }
+    if (!Array.isArray(gate.pasos) || gate.pasos.length < 10) {
+      throw new Error('manifest.json: gateHumanoProduccion.pasos incompleto');
+    }
+
+    const metrics = readText(metricsPath, 'metrics_snapshot.txt');
+    const integrity = readJson(integrityPath, 'integridad_sha256.json');
+    const metricLines = metrics
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (metricLines.length === 0) {
+      throw new Error('metrics_snapshot.txt: vacio');
+    }
+
+    if (typeof integrity !== 'object' || integrity === null || Array.isArray(integrity)) {
+      throw new Error('integridad_sha256.json: formato invalido');
+    }
+    if (!integrity.csv || !integrity.docx) {
+      throw new Error('integridad_sha256.json: faltan bloques csv/docx');
+    }
+    if (typeof integrity.csv.hashCalculado !== 'string' || typeof integrity.docx.hashCalculado !== 'string') {
+      throw new Error('integridad_sha256.json: hashCalculado invalido');
+    }
   }
   const windowsEvidencePath = String(manifest?.evidenciaWindows?.path || '').trim();
   if (!windowsEvidencePath) {
@@ -90,24 +114,6 @@ export function validateEvidenceContract(baseDir) {
   }
   if (!timeline.includes('Resultado:')) {
     throw new Error('timeline.md: falta resumen de resultado');
-  }
-
-  const metricLines = metrics
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  if (metricLines.length === 0) {
-    throw new Error('metrics_snapshot.txt: vacio');
-  }
-
-  if (typeof integrity !== 'object' || integrity === null || Array.isArray(integrity)) {
-    throw new Error('integridad_sha256.json: formato invalido');
-  }
-  if (!integrity.csv || !integrity.docx) {
-    throw new Error('integridad_sha256.json: faltan bloques csv/docx');
-  }
-  if (typeof integrity.csv.hashCalculado !== 'string' || typeof integrity.docx.hashCalculado !== 'string') {
-    throw new Error('integridad_sha256.json: hashCalculado invalido');
   }
 
   if (typeof rollback.version !== 'string' || rollback.version.trim() !== manifest.version.trim()) {
@@ -138,8 +144,8 @@ export function validateEvidenceContract(baseDir) {
   return {
     manifestPath,
     timelinePath,
-    metricsPath,
-    integrityPath,
+    metricsPath: hasProductionFlow ? metricsPath : null,
+    integrityPath: hasProductionFlow ? integrityPath : null,
     rollbackPath
   };
 }

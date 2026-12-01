@@ -57,6 +57,13 @@ jobs:
             'scripts/tests/ci-workflow-contract.test.mjs'
             'scripts/tests/installer-upgrade-e2e-contract.test.mjs'
             'docs/specs/SPEC-122_estabilizacion_release_1_2_8.spec.md'
+            'scripts/release/check-release-evidence.mjs'
+            'scripts/tests/release-evidence-contract.test.mjs'
+            'scripts/tests/release-stable-promotion.test.mjs'
+            'ci/pipeline.matrix.json'
+            'docs/RELEASE_GATE_STABLE.md'
+            'docs/RELEASE_STATUS.md'
+            'docs/specs/SPEC-163_evidencia_release_sin_smoke_productivo.spec.md'
           )
           if [[ ${#PR_CHANGED_PATHS[@]} -eq 0 ]]; then
             RELEASE_CONTROL_ONLY=false
@@ -105,6 +112,13 @@ jobs:
                 'scripts/tests/ci-workflow-contract.test.mjs'
                 'scripts/tests/installer-upgrade-e2e-contract.test.mjs'
                 'docs/specs/SPEC-122_estabilizacion_release_1_2_8.spec.md'
+                'scripts/release/check-release-evidence.mjs'
+                'scripts/tests/release-evidence-contract.test.mjs'
+                'scripts/tests/release-stable-promotion.test.mjs'
+                'ci/pipeline.matrix.json'
+                'docs/RELEASE_GATE_STABLE.md'
+                'docs/RELEASE_STATUS.md'
+                'docs/specs/SPEC-163_evidencia_release_sin_smoke_productivo.spec.md'
               )
               RELEASE_CONTROL_ONLY=true
               for changed_path in "${CHANGED_PATHS[@]}"; do
@@ -173,7 +187,14 @@ jobs:
               '.github/workflows/release-stable-gate.yml',
               'scripts/tests/ci-workflow-contract.test.mjs',
               'scripts/tests/installer-upgrade-e2e-contract.test.mjs',
-              'docs/specs/SPEC-122_estabilizacion_release_1_2_8.spec.md'
+              'docs/specs/SPEC-122_estabilizacion_release_1_2_8.spec.md',
+              'scripts/release/check-release-evidence.mjs',
+              'scripts/tests/release-evidence-contract.test.mjs',
+              'scripts/tests/release-stable-promotion.test.mjs',
+              'ci/pipeline.matrix.json',
+              'docs/RELEASE_GATE_STABLE.md',
+              'docs/RELEASE_STATUS.md',
+              'docs/specs/SPEC-163_evidencia_release_sin_smoke_productivo.spec.md'
             )
             $unexpectedChangedPaths = @($changed | Where-Object {
               -not ($_.StartsWith($expectedPrefix, [System.StringComparison]::Ordinal) -or $allowedPostCandidatePaths -ccontains $_)
@@ -649,6 +670,13 @@ jobs:
             'scripts/tests/ci-workflow-contract.test.mjs'
             'scripts/tests/installer-upgrade-e2e-contract.test.mjs'
             'docs/specs/SPEC-122_estabilizacion_release_1_2_8.spec.md'
+            'scripts/release/check-release-evidence.mjs'
+            'scripts/tests/release-evidence-contract.test.mjs'
+            'scripts/tests/release-stable-promotion.test.mjs'
+            'ci/pipeline.matrix.json'
+            'docs/RELEASE_GATE_STABLE.md'
+            'docs/RELEASE_STATUS.md'
+            'docs/specs/SPEC-163_evidencia_release_sin_smoke_productivo.spec.md'
           )
           while IFS= read -r changed_path; do
             [[ -z "$changed_path" ]] && continue

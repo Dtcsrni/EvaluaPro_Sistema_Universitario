@@ -951,7 +951,14 @@ test('la deriva posterior al candidato se limita a controles exactos y omite E2E
     '.github/workflows/release-stable-gate.yml',
     'scripts/tests/ci-workflow-contract.test.mjs',
     'scripts/tests/installer-upgrade-e2e-contract.test.mjs',
-    'docs/specs/SPEC-122_estabilizacion_release_1_2_8.spec.md'
+    'docs/specs/SPEC-122_estabilizacion_release_1_2_8.spec.md',
+    'scripts/release/check-release-evidence.mjs',
+    'scripts/tests/release-evidence-contract.test.mjs',
+    'scripts/tests/release-stable-promotion.test.mjs',
+    'ci/pipeline.matrix.json',
+    'docs/RELEASE_GATE_STABLE.md',
+    'docs/RELEASE_STATUS.md',
+    'docs/specs/SPEC-163_evidencia_release_sin_smoke_productivo.spec.md'
   ];
   const extractQuotedPaths = (block) => [...block.matchAll(/^\s*'([^']+)'\s*,?\s*$/gm)].map((match) => match[1]);
   const installerAllowlist = installerWorkflow.match(/\$allowedPostCandidatePaths = @\(([\s\S]*?)\n\s*\)/);
@@ -1039,4 +1046,15 @@ test('el gate estable instala Poppler en el runner que genera el preview PDF', (
 
   assert.ok(popplerIndex >= 0, 'el runner debe instalar Poppler antes del E2E que llama al endpoint PDF');
   assert.ok(previewE2eIndex > popplerIndex, 'Poppler debe estar disponible antes de iniciar el E2E del preview');
+});
+
+test('la matriz deja el smoke productivo opcional y conserva Classroom como bloqueante', () => {
+  const pipeline = JSON.parse(fs.readFileSync(path.join(root, 'ci', 'pipeline.matrix.json'), 'utf8'));
+  const gates = pipeline.post_release_gates;
+  const productionSmoke = gates.find((gate) => gate.name === 'prod-flow-smoke-optional');
+  const classroomE2e = gates.find((gate) => gate.name === 'classroom-real-e2e');
+
+  assert.equal(productionSmoke?.blocking_for_stable, false);
+  assert.equal(classroomE2e?.blocking_for_stable, true);
+  assert.match(classroomE2e?.commands.join(' ') || '', /release:check:classroom-e2e/);
 });
