@@ -26,6 +26,8 @@
       "global-grade-check",
       "pdf-print-check",
       "ux-visual-check",
+      "evaluaciones-policy-check",
+      "evaluaciones-e2e-check",
       "perf-check",
       "perf-business-check",
       "clean-architecture-check",
@@ -160,6 +162,24 @@
       ],
       "artifacts": [
         "reports/qa/latest/ux-visual.json"
+      ]
+    },
+    {
+      "name": "evaluaciones-policy-check",
+      "commands": [
+        "npm run test:evaluaciones:policy:ci"
+      ],
+      "artifacts": [
+        "reports/qa/latest/evaluaciones-policy.json"
+      ]
+    },
+    {
+      "name": "evaluaciones-e2e-check",
+      "commands": [
+        "npm run test:evaluaciones:e2e:ci"
+      ],
+      "artifacts": [
+        "reports/qa/latest/evaluaciones-e2e.json"
       ]
     },
     {
@@ -325,17 +345,38 @@
       "blocking_for_stable": false
     },
     {
-      "name": "stable-gate-manual",
+      "name": "stable-gate-promotion",
       "commands": [
-        "npm run release:gate:prod-flow -- --version=<version> --periodo-id=<periodoId> --manual=docs/release/manual/prod-flow.json"
+        "npm run release:validate:stable -- --version=<version> --repo=<owner/repo> --candidate-sha=<sha> --installer-run-id=<runId> --evidence-dir=docs/release/evidencias/<version>"
       ],
       "artifacts": [
         "docs/release/evidencias/<version>/manifest.json",
         "docs/release/evidencias/<version>/timeline.md",
+        "docs/release/evidencias/<version>/rollback_readiness.json",
+        "docs/release/evidencias/<version>/ci-installer-candidate-<runId>.md"
+      ],
+      "blocking_for_stable": true
+    },
+    {
+      "name": "classroom-real-e2e",
+      "commands": [
+        "npm run release:check:classroom-e2e -- --candidate-sha=<sha> --manual=docs/release/manual/classroom-e2e-real-mayo-junio.json"
+      ],
+      "artifacts": [
+        "docs/release/manual/classroom-e2e-real-mayo-junio.json"
+      ],
+      "blocking_for_stable": true
+    },
+    {
+      "name": "prod-flow-smoke-optional",
+      "commands": [
+        "npm run release:gate:prod-flow -- --version=<version> --periodo-id=<periodoId> --manual=docs/release/manual/prod-flow.json"
+      ],
+      "artifacts": [
         "docs/release/evidencias/<version>/metrics_snapshot.txt",
         "docs/release/evidencias/<version>/integridad_sha256.json"
       ],
-      "blocking_for_stable": true
+      "blocking_for_stable": false
     }
   ]
 }

@@ -94,9 +94,16 @@ for (const filePath of removedFiles) {
 }
 
 const ok = checks.every((c) => c.ok);
+let commit = null;
+try {
+  commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim().toLowerCase();
+} catch {
+  // La validación de manifiesto rechazará evidencia sin procedencia.
+}
 const report = {
   version: 1,
   gate: 'clean-architecture',
+  commit,
   strict,
   generatedAt: new Date().toISOString(),
   ok,

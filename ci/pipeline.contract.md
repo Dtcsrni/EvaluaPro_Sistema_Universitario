@@ -29,12 +29,14 @@ Define a single CI/CD contract that any runner can execute 1:1 (GitHub Actions, 
 6. `global-grade-check`
 7. `pdf-print-check`
 8. `ux-visual-check`
-9. `perf-check`
-10. `perf-business-check`
-11. `clean-architecture-check`
-12. `qa-manifest`
-13. `dsr-flow-test`
-14. `compliance-evidence`
+9. `evaluaciones-policy-check`
+10. `evaluaciones-e2e-check`
+11. `perf-check`
+12. `perf-business-check`
+13. `clean-architecture-check`
+14. `qa-manifest`
+15. `dsr-flow-test`
+16. `compliance-evidence`
 
 ### Profile `package`
 1. `package`
@@ -124,6 +126,14 @@ Policy:
   - `npm run test:e2e:journeys:ci`
 - Output: `reports/qa/latest/ux-visual.json`
 
+### evaluaciones-policy-check
+- Command: `npm run test:evaluaciones:policy:ci`
+- Output: `reports/qa/latest/evaluaciones-policy.json`
+
+### evaluaciones-e2e-check
+- Command: `npm run test:evaluaciones:e2e:ci`
+- Output: `reports/qa/latest/evaluaciones-e2e.json`
+
 ### perf-check
 - Command: `npm run perf:check`
 - Runtime dependencies, incluido `sharp`, se instalan con `npm ci` desde el lockfile raíz; el chequeo de performance sirve también como smoke de la dependencia nativa.
@@ -138,6 +148,11 @@ Policy:
 ### clean-architecture-check
 - Commands: `npm run test:module-contracts`, `npm run qa:module-contracts:check`, `npm run qa:clean-architecture:strict`
 - Outputs: `reports/qa/latest/module-contracts.json`, `reports/qa/latest/clean-architecture.json`
+
+### qa-manifest
+- Command: `npm run test:qa:manifest`
+- Inputs: reports transferred from the functional and architecture jobs of the same workflow run.
+- Required reports record the Git commit used when the gate ran; the manifest fails if any report is missing, lacks valid commit provenance, or does not match the manifest commit. File timestamps alone are not evidence of freshness.
 
 ### docs-check
 - Commands:

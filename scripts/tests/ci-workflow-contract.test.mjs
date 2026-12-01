@@ -652,6 +652,50 @@ test('qa:full usa el runner fail-closed que conserva diagnósticos y valida repo
   assert.doesNotMatch(runner, /break;|return 1;\s*\/\/ stop/);
 });
 
+test('qa manifest consolida evidencia fresca transferida desde todos sus jobs productores', () => {
+  const workflow = fs.readFileSync(workflowPath, 'utf8');
+  const functional = extractJobBlock(workflow, 'ext_funcionales');
+  const performance = extractJobBlock(workflow, 'ext_perf_arquitectura');
+  const compliance = extractJobBlock(workflow, 'ext_compliance_evidencia');
+  const manifestStep = extractStepBlock(compliance, 'Consolidar manifiesto QA');
+
+  assert.match(functional, /gate_qa_manifest == 'true'/);
+  assert.match(performance, /gate_qa_manifest == 'true'/);
+  for (const [step, command] of [
+    ['Etapa dataset-prodlike-check', 'test:dataset-prodlike:ci'],
+    ['Etapa docente-alumno-e2e-check', 'test:e2e:docente-alumno:ci'],
+    ['Etapa global-grade-check', 'test:global-grade:ci'],
+    ['Etapa evaluaciones-policy-check', 'test:evaluaciones:policy:ci'],
+    ['Etapa evaluaciones-e2e-check', 'test:evaluaciones:e2e:ci'],
+    ['Etapa pdf-print-check', 'test:pdf-print:ci'],
+    ['Etapa ux-visual-check', 'test:ux-visual:ci']
+  ]) {
+    const block = extractStepBlock(functional, step);
+    assert.match(block, /gate_qa_manifest == 'true'/, `${step} debe ejecutarse al solicitar el manifiesto`);
+    assert.match(block, new RegExp(`npm run ${command.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+  }
+  const architectureStep = extractStepBlock(performance, 'Etapa clean-architecture-check');
+  assert.match(architectureStep, /gate_qa_manifest == 'true'/);
+  assert.match(architectureStep, /npm run test:module-contracts/);
+  assert.match(architectureStep, /npm run qa:module-contracts:check/);
+  assert.match(architectureStep, /npm run qa:clean-architecture:strict/);
+  const functionalArtifact = extractStepBlock(functional, 'Publicar reportes QA funcionales');
+  assert.match(functionalArtifact, /name: qa-reports-functional-/);
+  for (const report of [
+    'dataset-prodlike', 'e2e-docente-alumno', 'global-grade', 'evaluaciones-policy',
+    'evaluaciones-e2e', 'pdf-print', 'ux-visual'
+  ]) assert.match(functionalArtifact, new RegExp(`${report}\\.json`));
+  const architectureArtifact = extractStepBlock(performance, 'Publicar reporte QA de arquitectura');
+  assert.match(architectureArtifact, /name: qa-reports-perf-/);
+  assert.match(performance, /name: qa-reports-perf-/);
+  assert.match(compliance, /- ext_funcionales\n\s+- ext_perf_arquitectura/);
+  assert.match(compliance, /name: Descargar reportes QA funcionales/);
+  assert.match(compliance, /name: Descargar reporte QA de arquitectura/);
+  assert.ok(compliance.indexOf('name: Descargar reportes QA funcionales') < compliance.indexOf('name: Consolidar manifiesto QA'));
+  assert.ok(compliance.indexOf('name: Descargar reporte QA de arquitectura') < compliance.indexOf('name: Consolidar manifiesto QA'));
+  assert.match(manifestStep, /npm run test:qa:manifest/);
+});
+
 test('release stable gate consume build inmutable y delega E2E única más validación pública ligera', () => {
   const workflow = fs.readFileSync(path.join(workflowDir, 'release-stable-gate.yml'), 'utf8');
   const downloadIndex = workflow.indexOf('name: Descargar artefacto inmutable del build candidato');
@@ -951,7 +995,14 @@ test('la deriva posterior al candidato se limita a controles exactos y omite E2E
     '.github/workflows/release-stable-gate.yml',
     'scripts/tests/ci-workflow-contract.test.mjs',
     'scripts/tests/installer-upgrade-e2e-contract.test.mjs',
-    'docs/specs/SPEC-122_estabilizacion_release_1_2_8.spec.md'
+    'docs/specs/SPEC-122_estabilizacion_release_1_2_8.spec.md',
+    'scripts/release/check-release-evidence.mjs',
+    'scripts/tests/release-evidence-contract.test.mjs',
+    'scripts/tests/release-stable-promotion.test.mjs',
+    'ci/pipeline.matrix.json',
+    'docs/RELEASE_GATE_STABLE.md',
+    'docs/RELEASE_STATUS.md',
+    'docs/specs/SPEC-163_evidencia_release_sin_smoke_productivo.spec.md'
   ];
   const extractQuotedPaths = (block) => [...block.matchAll(/^\s*'([^']+)'\s*,?\s*$/gm)].map((match) => match[1]);
   const installerAllowlist = installerWorkflow.match(/\$allowedPostCandidatePaths = @\(([\s\S]*?)\n\s*\)/);
@@ -1039,4 +1090,15 @@ test('el gate estable instala Poppler en el runner que genera el preview PDF', (
 
   assert.ok(popplerIndex >= 0, 'el runner debe instalar Poppler antes del E2E que llama al endpoint PDF');
   assert.ok(previewE2eIndex > popplerIndex, 'Poppler debe estar disponible antes de iniciar el E2E del preview');
+});
+
+test('la matriz deja el smoke productivo opcional y conserva Classroom como bloqueante', () => {
+  const pipeline = JSON.parse(fs.readFileSync(path.join(root, 'ci', 'pipeline.matrix.json'), 'utf8'));
+  const gates = pipeline.post_release_gates;
+  const productionSmoke = gates.find((gate) => gate.name === 'prod-flow-smoke-optional');
+  const classroomE2e = gates.find((gate) => gate.name === 'classroom-real-e2e');
+
+  assert.equal(productionSmoke?.blocking_for_stable, false);
+  assert.equal(classroomE2e?.blocking_for_stable, true);
+  assert.match(classroomE2e?.commands.join(' ') || '', /release:check:classroom-e2e/);
 });

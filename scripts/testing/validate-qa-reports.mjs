@@ -23,6 +23,10 @@ export function validateQaReports(manifestPath) {
   }
 
   const artifacts = Array.isArray(manifest.artefactos) ? manifest.artefactos : [];
+  const manifestCommit = typeof manifest.commit === 'string' ? manifest.commit.trim().toLowerCase() : '';
+  if (!/^[a-f0-9]{40}$/.test(manifestCommit)) {
+    errors.push('manifest.json: commit debe ser un SHA Git de 40 caracteres hexadecimales');
+  }
   if (manifest.resumen?.estado !== 'ok' || manifest.resumen?.faltantes !== 0) {
     errors.push(`manifest.json: resumen.estado=${manifest.resumen?.estado ?? 'ausente'}, faltantes=${manifest.resumen?.faltantes ?? 'ausente'}`);
   }
@@ -49,6 +53,12 @@ export function validateQaReports(manifestPath) {
     if (!report || typeof report !== 'object' || Array.isArray(report)) continue;
     if (Object.hasOwn(report, 'ok') && report.ok !== true) {
       errors.push(`${id} (${artifactPath}): ok debe ser true; recibido ${String(report.ok)}`);
+    }
+    const reportCommit = typeof report.commit === 'string' ? report.commit.trim().toLowerCase() : '';
+    if (!/^[a-f0-9]{40}$/.test(reportCommit)) {
+      errors.push(`${id} (${artifactPath}): falta SHA Git válido en commit`);
+    } else if (manifestCommit && reportCommit !== manifestCommit) {
+      errors.push(`${id} (${artifactPath}): commit ${reportCommit} no coincide con manifest ${manifestCommit}`);
     }
   }
 

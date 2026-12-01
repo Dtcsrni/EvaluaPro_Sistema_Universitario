@@ -116,7 +116,7 @@
     "test:e2e:journeys:ci": "npm-run-all -s test:gui:responsive:e2e:ci test:gui:cycle:e2e:ci",
     "test:dataset-prodlike:ci": "node --test scripts/tests/prodlike-dataset-ci.test.mjs && node scripts/testing/run-dataset-prodlike-ci.mjs",
     "test:qa:manifest": "node scripts/testing/generar-qa-manifest.mjs",
-    "test:qa:runner": "node --test scripts/tests/qa-full-runner.test.mjs",
+    "test:qa:runner": "node --test scripts/tests/qa-full-runner.test.mjs scripts/tests/qa-manifest-generation.test.mjs scripts/tests/qa-report-writer.contract.test.mjs",
     "qa:evidence:quick": "npm-run-all -s test:dataset-prodlike:ci test:e2e:docente-alumno:ci test:global-grade:ci test:evaluaciones:policy:ci test:evaluaciones:e2e:ci test:pdf-print:ci test:ux-visual:ci test:qa:manifest",
     "qa:full": "node scripts/testing/run-qa-full.mjs",
     "test:coverage:ci": "npm -C apps/backend run test:coverage && npm -C apps/portal_alumno_cloud run test:coverage && npm run test:frontend:coverage:min",
@@ -268,11 +268,14 @@
     "mysql2": "^3.24.6",
     "shell-quote": "^1.12.0",
     "katex": "^0.19.0",
-    "google-auth-library": {
-      "gcp-metadata": "8.1.4"
-    },
     "exceljs": {
       "uuid": "^11.1.1"
+    },
+    "@prisma/config": {
+      "effect": "3.22.1"
+    },
+    "readdir-glob@3": {
+      "minimatch": "11.0.1"
     }
   },
   "allowScripts": {

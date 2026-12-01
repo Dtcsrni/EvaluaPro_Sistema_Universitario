@@ -1072,16 +1072,40 @@ function Resize-WindowForEvidence {
 function Get-WindowTextSnapshot {
   param([System.Windows.Automation.AutomationElement]$Window)
   if (-not $Window) { return '' }
+  $windowHandle = [IntPtr]::Zero
+  try {
+    $candidateHandle = [int]$Window.Current.NativeWindowHandle
+    if ($candidateHandle -gt 0) { $windowHandle = [IntPtr]$candidateHandle }
+  } catch {}
   $condition = [System.Windows.Automation.Condition]::TrueCondition
-  $all = $Window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
-  $texts = @()
-  foreach ($el in $all) {
+  for ($attempt = 0; $attempt -lt 3; $attempt++) {
     try {
-      $name = [string]$el.Current.Name
-      if (-not [string]::IsNullOrWhiteSpace($name)) { $texts += $name }
-    } catch {}
+      # WPF puede reemplazar el árbol UIA durante una navegación. Consultar de
+      # nuevo el HWND evita conservar un AutomationElement ya desconectado.
+      $snapshotWindow = $Window
+      if ($windowHandle.ToInt64() -ne 0) {
+        $freshWindow = [System.Windows.Automation.AutomationElement]::FromHandle($windowHandle)
+        if ($freshWindow) { $snapshotWindow = $freshWindow }
+      }
+      $all = $snapshotWindow.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+      $texts = @()
+      foreach ($el in $all) {
+        try {
+          $name = [string]$el.Current.Name
+          if (-not [string]::IsNullOrWhiteSpace($name)) { $texts += $name }
+        } catch {}
+      }
+      return ($texts -join "`n")
+    } catch [System.Windows.Automation.ElementNotAvailableException] {
+      if ($attempt -ge 2) {
+        $handleText = if ($windowHandle.ToInt64() -ne 0) { '0x{0:X}' -f $windowHandle.ToInt64() } else { 'unknown' }
+        Write-E2ELog "UIA no disponible tras 3 intentos para snapshot de ventana hwnd=$handleText; se propaga el fallo."
+        throw
+      }
+      Start-Sleep -Milliseconds 200
+    }
   }
-  return ($texts -join "`n")
+  throw 'UIA snapshot finalizó sin resultado después de los reintentos.'
 }
 
 function Wait-InstallerStableState {

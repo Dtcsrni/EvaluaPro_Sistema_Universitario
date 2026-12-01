@@ -91,10 +91,25 @@ function fixture({
 
 const inspect = (root) => inspectModuleContracts({
   root,
+  baseRef: '',
   moduleRoot: 'src/modulos',
   manifestPath: 'contracts.json',
   prismaSchemaPath: 'apps/backend/prisma/schema.prisma',
   tsconfigPath: 'tsconfig.fixture.json'
+});
+
+test('fixtures temporales no consultan el ref base heredado por GitHub Actions', () => {
+  const root = fixture();
+  const previousBaseRef = process.env.GITHUB_BASE_REF;
+  process.env.GITHUB_BASE_REF = 'main';
+  try {
+    const result = inspect(root);
+    assert.equal(result.ok, true, result.errors.join('\n'));
+    assert.ok(!result.errors.some((error) => error.startsWith('registry.base:')));
+  } finally {
+    if (previousBaseRef === undefined) delete process.env.GITHUB_BASE_REF;
+    else process.env.GITHUB_BASE_REF = previousBaseRef;
+  }
 });
 
 test('normaliza rutas de tipos externos igual con node_modules local o junction', () => {

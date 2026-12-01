@@ -20,6 +20,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { spawnSync } from 'node:child_process';
 
 const inputPath = path.resolve(process.cwd(), process.env.ANON_INPUT_GZ || 'tests/fixtures/prodlike/prodlike-anon.json.gz');
 const reportPath = path.resolve(process.cwd(), process.env.ANON_REPORT_JSON || 'reports/qa/latest/dataset-prodlike.json');
@@ -71,6 +72,10 @@ async function main() {
 
   const resultado = {
     version: '1',
+    commit: (() => {
+      const revision = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: process.cwd(), encoding: 'utf8' });
+      return revision.status === 0 ? (revision.stdout || '').trim().toLowerCase() : null;
+    })(),
     ejecutadoEn: new Date().toISOString(),
     archivo: path.relative(process.cwd(), inputPath),
     conteos,

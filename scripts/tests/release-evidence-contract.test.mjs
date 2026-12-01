@@ -71,3 +71,19 @@ test('release evidence pasa con estructura completa', () => {
   assert.equal(Boolean(result.manifestPath), true);
   assert.equal(Boolean(result.integrityPath), true);
 });
+
+test('release evidence no exige smoke productivo opcional ni sus exportaciones', () => {
+  const dir = mkEvidenceDir();
+  writeEvidence(dir, { includeIntegrity: true });
+  const manifestPath = path.join(dir, 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  delete manifest.gateHumanoProduccion;
+  fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  fs.rmSync(path.join(dir, 'metrics_snapshot.txt'), { force: true });
+  fs.rmSync(path.join(dir, 'integridad_sha256.json'), { force: true });
+
+  const result = validateEvidenceContract(dir);
+  assert.equal(Boolean(result.manifestPath), true);
+  assert.equal(result.metricsPath, null);
+  assert.equal(result.integrityPath, null);
+});

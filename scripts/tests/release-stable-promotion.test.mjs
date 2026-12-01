@@ -123,7 +123,7 @@ function mkTempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
-function writeEvidenceDir(baseDir) {
+function writeEvidenceDir(baseDir, { includeProductionFlow = true } = {}) {
   const pasos = Array.from({ length: 10 }).map((_, index) => ({
     id: `p${index + 1}`,
     nombre: `Paso ${index + 1}`,
@@ -136,20 +136,24 @@ function writeEvidenceDir(baseDir) {
     evidenciaWindows: {
       path: 'docs/release/evidencias/1.1.1/windows-release-smoke.md'
     },
-    gateHumanoProduccion: {
-      periodoId: 'periodo-001',
-      displayVersion: '1.0.0b',
-      resultado: 'ok',
-      pasos
-    }
+    ...(includeProductionFlow ? {
+      gateHumanoProduccion: {
+        periodoId: 'periodo-001',
+        displayVersion: '1.0.0b',
+        resultado: 'ok',
+        pasos
+      }
+    } : {})
   };
   fs.writeFileSync(path.join(baseDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   fs.writeFileSync(path.join(baseDir, 'timeline.md'), '# Timeline Gate Estable 1.0.0\n\nResultado: OK\n');
-  fs.writeFileSync(path.join(baseDir, 'metrics_snapshot.txt'), 'evaluapro_lista_export_csv_total 1\n');
-  fs.writeFileSync(path.join(baseDir, 'integridad_sha256.json'), `${JSON.stringify({
-    csv: { hashCalculado: 'abc' },
-    docx: { hashCalculado: 'def' }
-  }, null, 2)}\n`);
+  if (includeProductionFlow) {
+    fs.writeFileSync(path.join(baseDir, 'metrics_snapshot.txt'), 'evaluapro_lista_export_csv_total 1\n');
+    fs.writeFileSync(path.join(baseDir, 'integridad_sha256.json'), `${JSON.stringify({
+      csv: { hashCalculado: 'abc' },
+      docx: { hashCalculado: 'def' }
+    }, null, 2)}\n`);
+  }
   fs.writeFileSync(path.join(baseDir, 'rollback_readiness.json'), `${JSON.stringify({
     version: '1.0.0',
     status: 'ready',
@@ -175,11 +179,12 @@ function writeQaEvidence(baseDir, overrides = {}) {
     'ux-visual',
     'clean-architecture'
   ];
+  const reportCommit = overrides.commit || CANDIDATE_SHA;
   const artefactos = [];
   for (const gate of gates) {
     const rel = `reports/qa/latest/${gate}.json`;
     const abs = path.join(baseDir, rel);
-    fs.writeFileSync(abs, `${JSON.stringify({ version: '1', gate, ok: true }, null, 2)}\n`);
+    fs.writeFileSync(abs, `${JSON.stringify({ version: '1', gate, ok: true, commit: reportCommit }, null, 2)}\n`);
     const stat = fs.statSync(abs);
     artefactos.push({ archivo: rel, existe: true, bytes: stat.size, actualizadoEn: stat.mtime.toISOString() });
   }
@@ -202,7 +207,7 @@ test('el manifiesto QA conserva commit candidato y fecha de generación', () => 
   const generadoEn = '2026-09-25T00:00:00.000Z';
   const commit = 'a'.repeat(40);
   const { payload, faltantes } = crearQaManifest([
-    { archivo: 'reports/qa/latest/global-grade.json', existe: true, bytes: 42, actualizadoEn: generadoEn },
+    { archivo: 'reports/qa/latest/global-grade.json', existe: true, bytes: 42, actualizadoEn: generadoEn, commit },
     { archivo: 'reports/qa/latest/pdf-print.json', existe: false }
   ], commit, generadoEn, { workingTreeClean: true, dirtyPathCount: 0 });
 
@@ -211,7 +216,7 @@ test('el manifiesto QA conserva commit candidato y fecha de generación', () => 
   assert.equal(payload.workingTreeClean, true);
   assert.equal(payload.dirtyPathCount, 0);
   assert.deepEqual(faltantes, ['reports/qa/latest/pdf-print.json']);
-  assert.deepEqual(payload.resumen, { total: 2, presentes: 1, faltantes: 1, estado: 'missing-artifacts' });
+  assert.deepEqual(payload.resumen, { total: 2, presentes: 1, faltantes: 1, obsoletos: 0, estado: 'missing-artifacts' });
   assert.equal(contarCambiosFuente([
     'apps/backend/src/index.ts',
     'reports/qa/latest/global-grade.json',
@@ -647,6 +652,27 @@ test('stable promotion valida presencia y estructura del gate de release', () =>
   assert.equal(result.ok, true);
 });
 
+test('stable promotion no exige smoke productivo y mantiene Classroom obligatorio', () => {
+  const evidenceDir = mkTempDir('evaluapro-stable-evidence-without-prod-flow-');
+  const installerDir = mkTempDir('evaluapro-installer-manifest-without-prod-flow-');
+  const qaDir = mkTempDir('evaluapro-qa-evidence-without-prod-flow-');
+  writeEvidenceDir(evidenceDir, { includeProductionFlow: false });
+  const installerManifestPath = writeInstallerManifest(installerDir);
+  const qaManifestPath = writeQaEvidence(qaDir);
+  const classroomE2eManualPath = path.join(qaDir, 'classroom-evidence-missing.json');
+
+  const result = evaluateStablePromotion({
+    version: '1.0.0',
+    evidenceDir,
+    installerManifestPath,
+    qaManifestPath,
+    classroomE2eManualPath
+  });
+
+  assert.equal(result.checks.find((item) => item.id === 'release-evidence')?.ok, true);
+  assert.equal(result.checks.find((item) => item.id === 'classroom-e2e')?.ok, false);
+});
+
 test('stable promotion rechaza un manifiesto QA cuyo commit difiere del candidato', () => {
   const evidenceDir = mkTempDir('evaluapro-stable-evidence-qa-commit-');
   const installerDir = mkTempDir('evaluapro-installer-manifest-qa-commit-');
@@ -667,6 +693,35 @@ test('stable promotion rechaza un manifiesto QA cuyo commit difiere del candidat
   const check = result.checks.find((item) => item.id === 'automated-qa-evidence');
   assert.equal(check?.ok, false);
   assert.match(check?.detail || '', /commit QA no corresponde/i);
+});
+
+test('stable promotion rechaza un reporte cuya procedencia difiere del commit del manifiesto', () => {
+  const evidenceDir = mkTempDir('evaluapro-stable-evidence-report-commit-');
+  const installerDir = mkTempDir('evaluapro-installer-manifest-report-commit-');
+  const qaDir = mkTempDir('evaluapro-qa-evidence-report-commit-');
+  writeEvidenceDir(evidenceDir);
+  const installerManifestPath = writeInstallerManifest(installerDir);
+  const qaManifestPath = writeQaEvidence(qaDir);
+  const manifest = JSON.parse(fs.readFileSync(qaManifestPath, 'utf8'));
+  const reportPath = path.join(qaDir, 'reports', 'qa', 'latest', 'global-grade.json');
+  const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+  report.commit = OTHER_SHA;
+  fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+  const stat = fs.statSync(reportPath);
+  const artifact = manifest.artefactos.find((item) => item.archivo.endsWith('/global-grade.json'));
+  artifact.bytes = stat.size;
+  artifact.actualizadoEn = stat.mtime.toISOString();
+  fs.writeFileSync(qaManifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+
+  const result = evaluateStablePromotion({
+    version: '1.0.0',
+    evidenceDir,
+    installerManifestPath,
+    qaManifestPath
+  });
+  const check = result.checks.find((item) => item.id === 'automated-qa-evidence');
+  assert.equal(check?.ok, false);
+  assert.match(check?.detail || '', /commit|procedencia/i);
 });
 
 test('stable promotion solo acepta el flavor docente-local', () => {

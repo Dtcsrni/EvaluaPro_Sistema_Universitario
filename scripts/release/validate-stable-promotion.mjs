@@ -26,6 +26,7 @@ import { fetchCandidateWorkflowRuns, fetchWorkflowRun, validateCiCandidate } fro
 import { validateClassroomE2eEvidence } from './check-classroom-e2e-evidence.mjs';
 import { validateEvidenceContract } from './check-release-evidence.mjs';
 import { REQUIRED_QA_ARTIFACTS } from './required-qa-artifacts.mjs';
+import { validateQaReports } from '../testing/validate-qa-reports.mjs';
 const QA_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const QA_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
@@ -87,6 +88,10 @@ function validateAutomatedQaEvidence(qaManifestPath) {
   }
   if (!candidateCommit || String(manifest.commit || '').trim().toLowerCase() !== candidateCommit) {
     throw new Error(`Commit QA no corresponde al candidato: QA=${manifest.commit || 'ausente'}, candidato=${candidateCommit || 'no disponible'}`);
+  }
+  const reportValidation = validateQaReports(manifestPath);
+  if (!reportValidation.ok) {
+    throw new Error(`Procedencia/contrato de reportes QA inválido: ${reportValidation.errors.join('; ')}`);
   }
   if (manifest.workingTreeClean !== true || manifest.dirtyPathCount !== 0) {
     const dirtyPathCount = Number.isInteger(manifest.dirtyPathCount) ? manifest.dirtyPathCount : 'desconocido';

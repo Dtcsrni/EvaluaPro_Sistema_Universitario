@@ -106,6 +106,12 @@
     "proxy-addr": "2.0.8",
     "deepmerge-ts": "^8.0.2",
     "mysql2": "^3.24.6",
+    "@prisma/config": {
+      "effect": "3.22.1"
+    },
+    "readdir-glob@3": {
+      "minimatch": "11.0.1"
+    },
     "exceljs": {
       "uuid": "^11.1.1"
     }

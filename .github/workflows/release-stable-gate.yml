@@ -80,6 +80,13 @@ jobs:
             'scripts/tests/ci-workflow-contract.test.mjs'
             'scripts/tests/installer-upgrade-e2e-contract.test.mjs'
             'docs/specs/SPEC-122_estabilizacion_release_1_2_8.spec.md'
+            'scripts/release/check-release-evidence.mjs'
+            'scripts/tests/release-evidence-contract.test.mjs'
+            'scripts/tests/release-stable-promotion.test.mjs'
+            'ci/pipeline.matrix.json'
+            'docs/RELEASE_GATE_STABLE.md'
+            'docs/RELEASE_STATUS.md'
+            'docs/specs/SPEC-163_evidencia_release_sin_smoke_productivo.spec.md'
           )
           mapfile -t POST_CANDIDATE_PATHS < <(git diff --name-only "$SOURCE_SHA..$GATE_SHA")
           (( ${#POST_CANDIDATE_PATHS[@]} > 0 )) || { echo 'Falta un commit posterior con evidencia o controles de release permitidos.' >&2; exit 1; }
