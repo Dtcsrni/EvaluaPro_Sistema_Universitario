@@ -7,6 +7,14 @@ description: Coordinate an EvaluaPro exam from student rosters in images and cou
 
 Use EvaluaPro as the system of record. Exam creation and PDF generation happen only through EvaluaPro. Never fabricate a parallel exam PDF, write directly to its database, or bypass approved item/template APIs. Inspect the canonical checkout and current application state; do not assume a preview, source test, or download is the installed or printed artifact.
 
+## Persistencia de sesión API local
+
+- Antes de consultas automatizadas, valida la sesión requerida desde el checkout con `node scripts/api/sesion-local.mjs status --permissions=classroom:pull,alumnos:leer,periodos:leer,analiticas:leer`. El comando reutiliza y renueva la credencial del usuario en Windows Credential Manager; solo muestra autenticación, permisos y versión, nunca tokens.
+- La credencial se guarda por usuario de Windows y URL base de EvaluaPro. Mientras el refresh siga válido, el cliente API la renueva automáticamente; la vigencia predeterminada actual es 30 días. No vuelvas a solicitar consentimiento si `status` confirma autenticación y permisos suficientes.
+- `authorize` primero comprueba la credencial persistida y reutiliza la sesión cuando ya cubre los scopes; si la API no confirma el estado, falla sin crear otra credencial. Si falta la credencial o le faltan scopes, solicita únicamente los permisos necesarios con `node scripts/api/sesion-local.mjs authorize --permissions=classroom:pull,alumnos:leer,periodos:leer,analiticas:leer`. Sustituye esa lista por la combinación exacta que requiera el trabajo. La aplicación muestra una solicitud de consentimiento de cinco minutos en Cuenta → Acceso de clientes API locales. El docente debe aprobarla; no automatices ni eludas esa aprobación. Tras el primer consentimiento, deja que Windows Credential Manager y el refresh automático eviten repetir el flujo.
+- Para lecturas Classroom usa los scopes `classroom:pull,alumnos:leer,periodos:leer,analiticas:leer`; agrega scopes OMR/calificación solo si el trabajo los requiere. Tener `calificaciones:calificar` no autoriza por sí mismo a escribir notas.
+- No inspecciones ni registres el contenido de Credential Manager, refresh tokens o access tokens. Ante una respuesta 401, comprueba primero `status`; reautoriza solo si la credencial fue revocada, venció o el usuario aprobó scopes adicionales.
+
 ## Route the work
 
 If the task needs the local UI/browser or an interactive teacher login, first use `evaluapro-local-session-readiness`; open the Codex side browser only after API and UI health checks return HTTP 200.

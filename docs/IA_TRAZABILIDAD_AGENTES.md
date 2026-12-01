@@ -121,9 +121,9 @@ Objetivo: continuidad verificable entre agentes heterogeneos con evidencia repro
 9. `npm run pipeline:contract:check`
 
 ## 8) Snapshot operativo vigente
-- Fuente canónica actual: `package.json` raíz, versión `1.2.31`; `npm run version:check` debe confirmar las proyecciones alineadas.
-- Versión visible del producto candidato: `1.2.31`.
-- Estado de distribución al 2026-11-30: GitHub publica `hub-v1.2.29`; la candidata `1.2.31` aún no tiene tag ni release pública. Verificar `docs/RELEASE_STATUS.md` antes de una promoción.
+- Fuente canónica actual del checkout: `package.json` raíz, versión `1.2.32`; `npm run version:check` valida las proyecciones alineadas.
+- Versión candidata de producto: `1.2.32`; la instalación local verificada sigue en `1.2.31`.
+- Estado de distribución al 2026-11-30: GitHub publica `hub-v1.2.29`; `1.2.32` aún no está promovida ni publicada. Verificar `docs/RELEASE_STATUS.md` antes de una promoción.
 - Build local: el frontend y backend empaquetados deben compartir el mismo UUID de build; `/api/version` lo expone como `build.id`.
 - API activa: `/api/*`
 - Sync activo: schema v2 + fingerprint `sync-v2-lww-updatedAt-schema2`

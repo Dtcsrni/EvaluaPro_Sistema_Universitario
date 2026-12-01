@@ -1,5 +1,21 @@
 # Estado de releases
 
+## Estado vigente revalidado: 2026-11-30
+
+- GitHub reporta `hub-v1.2.29` como última release estable pública. La versión fuente de este checkout es `1.2.32`; la release candidata sigue sin promover.
+- La PR #336 está abierta, en borrador y apunta al SHA `d51edd2af5d20aa35ad525051c70c1fa629f3024`. Los workflows de PR para ese SHA pasaron; la cobertura del workflow fue omitida por el selector de cambios y se completó localmente con `npm run test:coverage:ci` (77 lotes, exit 0).
+- La instalación activa continúa en `1.2.31`. API `/api/salud/live`, API `/api/version`, UI `/` y broker `/api/status` respondieron HTTP 200. El preflight autenticado de la API devolvió sesión válida y los scopes aprobados; el JWT de la instalación firma y valida solicitudes autenticadas. El aviso `JWT_SECRETO` ausente correspondía al entorno aislado de pruebas de rendimiento, que limpia secretos heredados y usa configuración temporal; no describe al runtime docente.
+- La credencial local del cliente API se guardó en Windows Credential Manager y el refresh está configurado por defecto a 30 días. No se imprimieron ni copiaron tokens.
+- La pantalla llegó a mostrar 18 credenciales `EvaluaPro API CLI`: cada consentimiento crea un registro nuevo, aunque el nombre sea igual; renovar no las consolida y los scopes reflejan solicitudes distintas. Se revocaron las 17 anteriores y quedó una, que conserva los 10 scopes aprobados, vence el 2026-12-30 y volvió a pasar el preflight autenticado. El CLI ahora reutiliza esa credencial si cubre lo solicitado y falla sin crear otra si no puede verificarla.
+- El preflight `GET /evaluaciones/v2/classroom/estado` devolvió Classroom desconectado y sin identidad coincidente. No se consultaron cursos, actividades ni notas, y no se ejecutaron importaciones ni escrituras. Hace falta completar la vinculación Google autorizada antes de validar una sesión Classroom real.
+- En local pasaron `npm run test:perf:contract` (3/3), `npm run perf:check` (4 presupuestos) y `npm run perf:check:business` (6 presupuestos). `business-auth` mide rutas protegidas de la misma API Docente y usa SQLite efímera; no es otro producto, por lo que se conserva el gate.
+- La corrida de cobertura completa local cumplió los umbrales configurados: backend 74.15% statements, 64.94% branches, 80.30% functions y 76.78% lines; portal 67.43%, 56.37%, 79.04% y 69.98%; frontend 75.53%, 71.14%, 76.59% y 79.15%, respectivamente.
+- **Decisión de release: No-Go.** Faltan integrar la PR y correr gates para el SHA de `main`; validar Classroom en modo lectura cuando la vinculación esté disponible; y completar el workflow de instalador firmado, descarga pública, instalación/actualización aislada, preservación de datos y rollback. No instalaré el artefacto de PR sin firmar ni publicaré mientras falte evidencia obligatoria.
+
+## Historial de verificaciones anteriores
+
+Las notas siguientes se conservan como bitácora. Se registraron antes de la última revalidación y pueden describir estados ya superados; para el estado actual prevalece la sección anterior.
+
 ## Corte verificado: 2026-11-30
 
 - La última release estable pública reportada por GitHub es

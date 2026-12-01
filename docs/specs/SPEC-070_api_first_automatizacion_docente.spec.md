@@ -1,7 +1,7 @@
 ---
 id: SPEC-070
 titulo: Operación docente automatizable por API con correspondencia en GUI
-version: 1.23.17
+version: 1.23.18
 fecha: 2026-11-28
 autor: Codex / EvaluaPro Team
 modulo: api_docente_automatizacion
@@ -315,6 +315,12 @@ extCursor` explícito. El SDK puede recorrer todas las páginas sin
   solicitud original y nunca inicia una solicitud de permisos ni imprime secretos.
   Con credencial ausente, revocada o expirada informa el estado sin abrir GUI ni
   ampliar permisos. Los transportes de prueba/custom requieren opt-in explícito.
+- **REQ-042:** `sesion-local.mjs authorize` reutiliza la credencial persistida si
+  el preflight confirma autenticación y todos los scopes solicitados. Solo inicia
+  un consentimiento nuevo si la credencial falta, fue revocada/expiró o no cubre
+  los scopes requeridos. Si la API no puede confirmar el estado por un error de
+  red/servicio, falla sin crear otra credencial. Ampliar scopes sigue requiriendo
+  aprobación docente y no revoca automáticamente otras credenciales.
 
 ## Criterios de Aceptación
 
@@ -358,6 +364,11 @@ extCursor` explícito. El SDK puede recorrer todas las páginas sin
   ruta protegida con JWT vencido renueva y reintenta una vez; una credencial ausente
   no dispara solicitud de autorización y una revocada no produce ciclos de retry.
   Las pruebas confirman que no se amplían scopes ni se filtran valores secretos.
+- **AC-041:** `authorize` con sesión autenticada que ya satisface los scopes
+  termina sin crear una solicitud ni reemplazar la credencial. Si faltan scopes,
+  crea una solicitud solo después de confirmar el estado actual; un error de red
+  durante esa comprobación no inicia consentimiento. La autorización nueva conserva
+  el requisito de aprobación explícita y no revoca credenciales anteriores.
 - **AC-038:** Una versión solo pasa a revisión/publicación si existe constancia
   append-only que corresponde al hash y la clave exacta; un legacy sin evidencia
   queda bloqueado para nuevos blueprints. La plantilla vuelve a validar evidencia
@@ -600,7 +611,8 @@ implica que ya satisfagan todos los criterios nuevos.
 | AC-037 | Scopes explícitos para clientes API, preflight no mutante y diagnóstico local de renovación Classroom sin secretos | `apps/backend/tests/autenticacionApiDelegado.test.ts`; `apps/backend/tests/integracion/autenticacionApiBootstrap.test.ts`; `apps/backend/tests/servicioClassroomGoogle.test.ts`; `scripts/tests/evaluapro-client.test.mjs`; `scripts/api/generate-openapi.mjs` | Implementado; validación focal pendiente |
 | REQ-039 / AC-038 | Evidencia semántica por hash, bloqueo de publicación/blueprint y acceso idempotente por API | `apps/backend/tests/integracion/reactivosIngesta.test.ts`; `scripts/tests/evaluapro-client.test.mjs`; `scripts/tests/migrate-reactivo-verificaciones-sqlite.test.mjs` | En implementación y validación |
 | REQ-040 / AC-039 | Vista previa y exportación manual de calificaciones persistidas a una copia XLSX institucional, luego de validar preguntas/clave y leer de vuelta la nota guardada | `SPEC-153_exportar_calificaciones_a_plantilla_existente.spec.md`; `apps/backend/tests/analiticas.xlsx.plantilla.test.ts`; `apps/frontend/tests/seccionCalificaciones.manualSelector.test.tsx`; `scripts/api/check-openapi-contract.mjs` | Flujo documentado y UI informada; pruebas focales aprobadas, gates globales con límites de entorno documentados |
-| REQ-041 / AC-040 | Restauración automática de sesión delegada persistida durante preflight o primer 401, sin pedir permisos nuevos | `scripts/tests/evaluapro-client.test.mjs`; `apps/backend/tests/autenticacionApiDelegado.test.ts` | Cliente API 52/52 y escenarios nuevos 5/5 aprobados; validación live pendiente: instalación local ausente y puertos API/UI cerrados |
+| REQ-041 / AC-040 | Restauración automática de sesión delegada persistida durante preflight o primer 401, sin pedir permisos nuevos | `scripts/tests/evaluapro-client.test.mjs`; `apps/backend/tests/autenticacionApiDelegado.test.ts` | Cliente API y escenarios de refresh validados; preflight autenticado de instalación local verificado el 2026-11-30 |
+| REQ-042 / AC-041 | Reutilizar credencial vigente en `authorize`; bloquear creación duplicada y fallar cerrado si la API no confirma estado | `scripts/tests/api-session-permissions.test.mjs`; `scripts/api/sesion-local-auth.mjs` | 12/12 pruebas focales de sesión; 64/64 pruebas combinadas de sesión y SDK API; `ci:policy:audit` aprobado |
 
 ## Análisis de cobertura del flujo de listas
 
