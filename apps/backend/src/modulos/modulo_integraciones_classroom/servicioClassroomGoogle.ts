@@ -257,7 +257,9 @@ async function completarOAuthDesktop(pendiente: NonNullable<ReturnType<typeof oa
   const { llaveLegacy } = obtenerConfigClassroom();
   const refreshTokenPlano = typeof tokens.refresh_token === 'string' && tokens.refresh_token.trim()
     ? tokens.refresh_token.trim()
-    : existente?.googleSub === pendiente.expectedGoogleSub && typeof existente?.refreshTokenCifrado === 'string'
+    : existente?.activo === true
+      && existente.googleSub === pendiente.expectedGoogleSub
+      && typeof existente.refreshTokenCifrado === 'string'
       ? descifrarTokenClassroom(existente.refreshTokenCifrado, llaveLegacy).token
       : '';
   if (!refreshTokenPlano) {
@@ -385,6 +387,11 @@ export async function construirUrlOauthClassroom(
     throw new ErrorAplicacion('CLASSROOM_OAUTH_LIMITE', 'Ya hay varias solicitudes OAuth pendientes. Cierra sus ventanas y vuelve a intentar.', 429);
   }
   const { clientId } = obtenerConfigClassroom();
+  const integracionExistente = await IntegracionClassroom.findOne({ docenteId }).lean();
+  const refreshTokenReutilizable = integracionExistente?.activo === true
+    && integracionExistente.googleSub === expectedGoogleSub
+    && typeof integracionExistente.refreshTokenCifrado === 'string'
+    && integracionExistente.refreshTokenCifrado.length > 0;
   const correlationId = randomUUID();
   const server = createServer((req, res) => { void procesarCallbackLoopback(server, req, res); });
   correlacionOauthPorServidor.set(server, correlationId);
@@ -435,6 +442,7 @@ export async function construirUrlOauthClassroom(
   });
   const url = cliente.generateAuthUrl({
     access_type: 'offline',
+    ...(!refreshTokenReutilizable ? { prompt: 'consent' } : {}),
     include_granted_scopes: true,
     scope: CLASSROOM_SCOPES,
     login_hint: loginHint,
