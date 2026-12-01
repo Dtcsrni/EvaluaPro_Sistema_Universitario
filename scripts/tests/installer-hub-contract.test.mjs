@@ -199,7 +199,7 @@ $r = Read-EvaluaProInstallerRequest`
   }
 });
 
-test('el contrato valida el snapshot elevado desde memoria sin volver a leer una ruta', () => {
+test('el contrato valida el snapshot elevado desde memoria sin volver a leer una ruta', { skip: process.platform !== 'win32' }, () => {
   const operationId = '9e27c568-1f58-4d68-9fa2-5f52a811e77d';
   const requestJson = JSON.stringify({
     schemaVersion: 1,

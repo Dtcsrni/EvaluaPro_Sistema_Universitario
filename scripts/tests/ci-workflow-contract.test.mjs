@@ -984,10 +984,15 @@ test('la deriva posterior al candidato se limita a controles exactos y omite E2E
 
 test('Installer Windows ejecuta y conserva el ciclo E2E completo para PR, releases y ejecuciones manuales', () => {
   const workflow = fs.readFileSync(path.join(workflowDir, 'ci-installer-windows.yml'), 'utf8');
+  const installerContractTests = fs.readFileSync(path.join(root, 'scripts', 'tests', 'installer-hub-contract.test.mjs'), 'utf8');
   const installerBuild = extractJobBlock(workflow, 'installer_windows_build');
   const installerGate = extractJobBlock(workflow, 'installer_windows');
   assert.match(installerBuild, /runs-on: windows-latest/);
   assert.match(installerBuild, /name: Etapa contract-check Installer Hub[\s\S]*?npm run test:installer-hub:contract/);
+  assert.ok(
+    /test\('el contrato valida el snapshot elevado desde memoria sin volver a leer una ruta',\s*\{\s*skip:\s*process\.platform !== 'win32'/.test(installerContractTests),
+    'solo el host Windows debe ejecutar el caso PowerShell/.NET específico del Installer Hub'
+  );
   assert.match(installerGate, /name: Installer Windows \(MSI \+ Bundle\)/);
   assert.match(installerGate, /if: always\(\)/);
 
