@@ -1,0 +1,217 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "sesion-2026-12-01T21-14-33-security-minimatch",
+  "status": "final",
+  "generatedAt": "2026-12-01T21:14:33.000Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "OpenAI",
+    "kind": "assistant",
+    "channel": "Codex Desktop"
+  },
+  "request": {
+    "summary": "Corregir las vulnerabilidades transitivas detectadas en el cierre de dependencias y evitar regresiones."
+  },
+  "objective": "Actualizar minimatch en la cadena productiva de Archiver a una versión fuera de los advisories vigentes, preservar ExcelJS y OMR, y validar manifests, lockfiles y pruebas locales.",
+  "scope": [
+    "Overrides y lockfiles de raíz/backend para readdir-glob@3.",
+    "Prueba TDD de rangos vulnerables de minimatch.",
+    "Regeneración de huella OMR y actualización de SPEC-164."
+  ],
+  "constraints": [
+    "Sin bump de versión de producto.",
+    "Sin modificar los archivos QA, temporales ni datos ajenos del worktree.",
+    "No publicar ni instalar hasta validar el SHA exacto y pasar todos los gates de release."
+  ],
+  "actions": [
+    {
+      "type": "test_first",
+      "summary": "La prueba de política detectó las copias vulnerables antes del cambio; tras actualizar override y lockfiles pasa 9/9.",
+      "timestamp": "2026-12-01T21:14:33.000Z",
+      "status": "ok"
+    },
+    {
+      "type": "fix",
+      "summary": "Actualicé minimatch de 11.0.1 a 11.0.10 solo bajo readdir-glob@3 y regeneré la huella OMR.",
+      "timestamp": "2026-12-01T21:14:33.000Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Auditorías npm locales de cuatro proyectos en cero; pruebas OMR 24/24 y gates locales registrados verdes.",
+      "timestamp": "2026-12-01T21:14:33.000Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "AGENTS.md",
+      "docs/specs/SPEC-164_cross_spawn_critical_advisory.spec.md",
+      "scripts/tests/dependency-toolchain-policy.test.mjs",
+      "package.json",
+      "apps/backend/package.json"
+    ],
+    "changed": [
+      "package.json",
+      "package-lock.json",
+      "apps/backend/package.json",
+      "apps/backend/package-lock.json",
+      "apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts",
+      "docs/specs/SPEC-164_cross_spawn_critical_advisory.spec.md",
+      "scripts/tests/dependency-toolchain-policy.test.mjs"
+    ],
+    "artifacts": []
+  },
+  "commands": [
+    {
+      "name": "dependency_policy_test",
+      "command": "node --test scripts/tests/dependency-toolchain-policy.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 156,
+      "resultSummary": "9/9 tests; incluye límites minimatch 11.0.7/11.0.8 y override 11.0.10.",
+      "timestamp": "2026-12-01T21:14:33.000Z"
+    },
+    {
+      "name": "omr_focused_tests",
+      "command": "npm -C apps/backend run test -- tests/omrDatasetExport.test.ts tests/omr.pilot-gate-default.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1150,
+      "resultSummary": "24/24 tests.",
+      "timestamp": "2026-12-01T21:14:33.000Z"
+    },
+    {
+      "name": "omr_fingerprint",
+      "command": "node apps/backend/scripts/omr-evaluator-code-hash.mjs --check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Huella generada coincide con manifests y lockfiles.",
+      "timestamp": "2026-12-01T21:14:33.000Z"
+    },
+    {
+      "name": "dependency_tree",
+      "command": "npm ls archiver readdir-glob minimatch --all",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4615,
+      "resultSummary": "Archiver resuelve minimatch 11.0.10; ExcelJS conserva minimatch 5.1.9.",
+      "timestamp": "2026-12-01T21:14:33.000Z"
+    },
+    {
+      "name": "npm_audit_root",
+      "command": "npm audit --json",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "0 vulnerabilidades; ejecutado en raíz.",
+      "timestamp": "2026-12-01T21:14:33.000Z"
+    },
+    {
+      "name": "npm_audit_backend",
+      "command": "npm audit --json",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "0 vulnerabilidades; ejecutado en apps/backend.",
+      "timestamp": "2026-12-01T21:14:33.000Z"
+    },
+    {
+      "name": "npm_audit_frontend",
+      "command": "npm audit --json",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "0 vulnerabilidades; ejecutado en apps/frontend.",
+      "timestamp": "2026-12-01T21:14:33.000Z"
+    },
+    {
+      "name": "npm_audit_portal",
+      "command": "npm audit --json",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "0 vulnerabilidades; ejecutado en apps/portal_alumno_cloud.",
+      "timestamp": "2026-12-01T21:14:33.000Z"
+    },
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 34400,
+      "resultSummary": "Lint backend, frontend y portal pasó.",
+      "timestamp": "2026-12-01T21:14:33.000Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Typecheck completado tras el cambio.",
+      "timestamp": "2026-12-01T21:14:33.000Z"
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Gate TDD pasó; siete exclusiones.",
+      "timestamp": "2026-12-01T21:14:33.000Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit -- --strict",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "SPEC-164 y matriz de pruebas válidas.",
+      "timestamp": "2026-12-01T21:14:33.000Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Documentación validada.",
+      "timestamp": "2026-12-01T21:14:33.000Z"
+    },
+    {
+      "name": "git_diff_check",
+      "command": "git -c core.fsmonitor=false diff --check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Sin errores de whitespace.",
+      "timestamp": "2026-12-01T21:14:33.000Z"
+    }
+  ],
+  "decisions": [
+    "Mantener la versión del producto en 1.2.32; esta corrección no justifica por sí sola publicar una versión.",
+    "Usar 11.0.10 para quedar fuera de los tres rangos reportados; mantener intacto el subárbol ExcelJS/minimatch 5.",
+    "Cometer selectivamente la corrección; dejar la release en No-Go hasta que CI, instalador, QA del SHA final y gates de publicación estén verdes."
+  ],
+  "assumptions": [],
+  "risks": [
+    "Las pruebas de CI e instalador del SHA final siguen pendientes.",
+    "La instalación local 1.2.31 no se actualizó en este turno.",
+    "La E2E real Classroom sigue bloqueada por sesión Google no conectada; esta corrección no la requiere."
+  ],
+  "nextStep": "Abrir PR en borrador para el branch actualizado, revisar sus checks del SHA exacto y continuar con gates locales modulares antes de CI/release.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\integrate-pending-20261129\\EvaluaPro",
+    "branch": "codex/integrate-export-main-20261129",
+    "commit": "ab665959",
+    "workingTreeStatus": "Dirty; unrelated QA, documentation and temporary artifacts preserved."
+  }
+}
