@@ -2,7 +2,7 @@
 id: SPEC-158
 titulo: Ejecución local segura de pruebas por lotes
 version: 1.3.0
-fecha: 2026-11-30
+fecha: 2026-12-01
 autor: Codex
 modulo: testing
 estado: approved
@@ -48,11 +48,18 @@ Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin s
 | REQ-004 | Selección con cambios locales y errores Git | `scripts/tests/backend-test-batches.test.mjs` | 14 pruebas del runner aprobadas; validación integral pendiente |
 | REQ-005 | Impacto del renderizador PDF en contratos de la plantilla vigente | `scripts/tests/backend-test-batches.test.mjs` | Runners de pruebas y cobertura: 17 pruebas aprobadas; perfil PDF: 70 pruebas aprobadas en 149 s |
 | REQ-006 | Progreso seguro en lotes largos de cobertura | `scripts/tests/backend-test-batches.test.mjs` | 15 pruebas del runner aprobadas; cobertura archivada: 77/77 lotes y merge con exit code 0 (68 min 31 s) |
-| REQ-007 | Progreso por caso de la suite OMR jobs y conservación de artifact blob | `scripts/tests/backend-coverage-batches.test.mjs` | Rojo: 3/4; verde focal: 4/4 y smoke Vitest verbose+blob 1/1. Cobertura local integral: 77/77 lotes backend, portal y frontend mínimo, merge exit 0. |
+| REQ-007 | Progreso por caso de la suite OMR jobs y conservación de artifact blob | `scripts/tests/backend-coverage-batches.test.mjs` | Rojo: 3/4; verde focal: 4/4 y smoke Vitest verbose+blob 1/1. Gate global `npm run test:coverage:ci`: exit 0; backend, portal y frontend completados. `omrJobsWorkflow`: exit 0, 17 casos reportados en 1,816 s. |
 | REQ-008 | Progreso por caso de la suite PDF visual de larga duración en CI backend y cobertura | `scripts/tests/backend-test-batches.test.mjs`; `scripts/tests/backend-coverage-batches.test.mjs` | Rojo: 19/21; verde focal: 21/21. Suite PDF visual: 42/42 normal y 42/42 con cobertura verbose+blob (611.15 s), blob confirmado; `npm run test:backend:ci` completo pasó con exit 0 tras el cambio |
 | REQ-009 | Progreso por caso filtrado; el log íntegro no aparece en consola | `scripts/tests/backend-coverage-batches.test.mjs` | TDD rojo por export ausente; verde 6/6. Prueba fragmentación, ANSI, sanitización, duración y flush; solo expone número/estado/tiempo |
 | REQ-010 | Perfil XLSX y selección de cambios locales segura para test y cobertura | `scripts/tests/backend-test-batches.test.mjs`; `scripts/tests/backend-coverage-batches.test.mjs` | TDD: Git no resuelto e inválido fallaron primero con excepción/falso `skip`; después runner contratos 26/26, backend focal 10/10 y cobertura focal exit 0 |
-| REQ-011 | Aislamiento de reporter blobs y merge de cobertura entre ejecuciones/versiones de Vitest | `scripts/tests/backend-coverage-batches.test.mjs` | TDD rojo: el plan usaba la carpeta compartida y la regresión falló. Verde: runner focal 10/10; el writer creó blob en ruta absoluta aislada (4/4 test de smoke); 77 blobs Vitest 5.0.5 de la suite backend se copiaron al directorio exclusivo del run y el merge oficial pasó (74.18% statements, 76.8% líneas). El blob histórico Vitest 5.1.2 quedó intacto y excluido; CI pendiente. |
+| REQ-011 | Aislamiento de reporter blobs y merge de cobertura entre ejecuciones/versiones de Vitest | `scripts/tests/backend-coverage-batches.test.mjs` | TDD rojo: el plan usaba la carpeta compartida y la regresión falló. Verde: runner focal 10/10; 77/77 lotes escribieron blobs en directorio único del run y el merge oficial pasó (backend: 74.20% statements, 65.15% branches, 80.23% functions, 76.84% líneas). El blob histórico Vitest 5.1.2 quedó intacto y excluido. CI Checks, CodeQL e Installer Windows pasaron para `467bcbba`. |
+
+### Cierre de cobertura global (2026-12-01)
+
+- `npm run test:coverage:ci`: exit 0 en ejecución local con loopback habilitado; completó cobertura backend, portal y frontend.
+- Los 77 lotes backend y su merge se ejecutaron sobre el directorio de blobs único de esta corrida. El reporte backend fue: 74.20% statements, 65.15% branches, 80.23% functions y 76.84% líneas. Frontend: 75.54% statements, 71.15% branches, 76.59% functions y 79.16% líneas.
+- Una primera ejecución restringida falló con `EACCES` en puertos loopback usados por pruebas locales HTTP; al repetirla con loopback permitido, los casos que habían fallado pasaron. No se cambió código para ocultar ese límite de entorno.
+- Los flujos CI Checks, Security CodeQL y CI Installer Windows concluyeron en verde para el SHA `467bcbba40dfdad53c839995156bfb72a0cac068`; queda pendiente promover el PR y completar los gates de release que requieran estado actualizado o validación externa.
 
 ## Uso local
 

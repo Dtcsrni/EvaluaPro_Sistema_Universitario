@@ -49,7 +49,7 @@ El mismo inventario encontró `archiver@8.0.0` en producción; su cadena `readdi
 | REQ-003, REQ-007 | Effect se fija para Prisma config; Prisma 7 genera cliente y pasa typecheck | typecheck de backend y portal | Validado local |
 | REQ-004, REQ-006 | Auditoría completa y umbral intacto | `npm audit --json` en raíz y tres proyectos | Validado local: 0 vulnerabilidades |
 | REQ-008 | Peer de Testing Library declarado y resuelto desde lock | `scripts/tests/dependency-toolchain-policy.test.mjs`; `npm run test:frontend:ci` | Validado local |
-| REQ-009 | `11.0.7` se rechaza y `11.0.8+` queda fuera de los advisories; Archiver conserva su API y la huella OMR cubre los lockfiles actualizados | `scripts/tests/dependency-toolchain-policy.test.mjs`; `apps/backend/tests/omrDatasetExport.test.ts`; `apps/backend/tests/omr.pilot-gate-default.test.ts` | Validado local: política 9/9, OMR 24/24, npm audit en 0 para 4 proyectos; CI pendiente |
+| REQ-009 | `11.0.7` se rechaza y `11.0.8+` queda fuera de los advisories; Archiver conserva su API y la huella OMR cubre los lockfiles actualizados | `scripts/tests/dependency-toolchain-policy.test.mjs`; `apps/backend/tests/omrDatasetExport.test.ts`; `apps/backend/tests/omr.pilot-gate-default.test.ts` | Validado local: política 9/9, OMR 24/24, npm audit en 0 para 4 proyectos; CI Checks, CodeQL e Installer Windows en verde en SHA `467bcbba40dfdad53c839995156bfb72a0cac068`; promoción/release pendientes |
 
 ## Evidencia y límites
 
@@ -65,4 +65,5 @@ El mismo inventario encontró `archiver@8.0.0` en producción; su cadena `readdi
 - El inventario anterior identificó `minimatch@11.0.1` bajo `archiver@8.0.0` → `readdir-glob@3.0.0`; dos lockfiles fijaban esa copia. Ahora ambos la fijan en `11.0.10`. El árbol de ExcelJS permanece en `readdir-glob@1.1.3` → `minimatch@5.1.9`.
 - TDD: la prueba de política falló con ambas copias `11.0.1` y pasó 9/9 después de corregir manifests y locks; el test OMR de exportación y gate pasó 24/24.
 - Se regeneró `evaluatorCodeFingerprint.ts` después del cambio de manifests/locks; `node apps/backend/scripts/omr-evaluator-code-hash.mjs --check` pasó. Versión del producto continúa `1.2.32`.
-- Falta CI del SHA final; esta verificación es local y no demuestra todavía que la candidata esté instalada o publicada.
+- El CI Checks, Security CodeQL y CI Installer Windows concluyeron en verde para `467bcbba40dfdad53c839995156bfb72a0cac068`; el gate global local de cobertura también terminó con exit 0.
+- Esta verificación no demuestra que la candidata esté instalada o publicada; release y sincronización de la instalación local siguen pendientes de los gates de promoción.
