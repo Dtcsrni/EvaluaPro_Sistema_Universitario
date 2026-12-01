@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import {
   buildCoveragePlan,
   buildDifferentialCoveragePlan,
@@ -144,6 +145,30 @@ test('el lote PDF visual publica progreso por caso y conserva aislamiento y blob
   assert.ok(batch.args.includes('--reporter=verbose'), 'cada caso PDF debe reportarse al concluir');
   assert.ok(batch.args.includes('--reporter=blob'), 'se conserva el artefacto para merge de cobertura');
   assert.ok(!batch.args.includes('--reporter=default'), 'evita duplicar reportes de suite');
+});
+
+test('cada ejecución de coverage aísla sus blobs y fusiona solo su propio directorio', () => {
+  const plan = buildCoveragePlan();
+  const blobPaths = plan.batches.map(({ args, name }) => {
+    const value = args.find((arg) => arg.startsWith('--outputFile.blob='));
+    assert.ok(value, `falta blob para ${name}`);
+    return value.slice('--outputFile.blob='.length);
+  });
+  const mergeValue = plan.merge.args.find((arg) => arg.startsWith('--merge-reports='));
+  assert.ok(mergeValue, 'falta directorio de merge');
+  const mergePath = mergeValue.slice('--merge-reports='.length);
+  const blobDirectories = new Set(blobPaths.map((file) => path.resolve(path.dirname(file))));
+
+  assert.equal(blobDirectories.size, 1, 'todos los lotes deben escribir en un solo directorio del run');
+  const blobDirectory = [...blobDirectories][0];
+  assert.equal(blobDirectory, path.resolve(mergePath), 'el merge debe leer el directorio de blobs del run actual');
+  assert.equal(path.basename(blobDirectory), 'blobs');
+  assert.equal(
+    path.dirname(path.dirname(blobDirectory)),
+    path.resolve('apps/backend/.vitest-reports'),
+    'los blobs deben quedar dentro del directorio aislado del run'
+  );
+  assert.notEqual(blobDirectory, path.resolve('.vitest-reports/backend-coverage-batches'));
 });
 
 test('plantillas CRUD y preview corren aisladas sin ampliar el timeout de sus pruebas', () => {

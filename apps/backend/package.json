@@ -110,7 +110,7 @@
       "effect": "3.22.1"
     },
     "readdir-glob@3": {
-      "minimatch": "11.0.1"
+      "minimatch": "11.0.10"
     },
     "exceljs": {
       "uuid": "^11.1.1"

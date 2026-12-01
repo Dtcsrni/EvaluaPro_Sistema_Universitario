@@ -1,0 +1,169 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "sesion-2026-12-01T17-12-50.579Z",
+  "status": "final",
+  "generatedAt": "2026-12-01T17:18:50.794Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "assistant",
+    "channel": "desktop"
+  },
+  "request": {
+    "summary": "Corregir y validar la reconexión OAuth de Google Classroom."
+  },
+  "objective": "Evitar que una reconexión Classroom quede sin refresh token, conservando identidad Google y scopes autorizados.",
+  "scope": [
+    "OAuth Classroom: consentimiento condicional y fallback de refresh token",
+    "prueba de regresión y SPEC-053",
+    "revisión de credenciales API y limpieza segura de temporales"
+  ],
+  "constraints": [
+    "Solo scopes de lectura aprobados",
+    "No leer ni modificar calificaciones",
+    "No publicar ni instalar release",
+    "Preservar cambios preexistentes y evidencia QA"
+  ],
+  "actions": [
+    {
+      "type": "TDD",
+      "summary": "Prueba de consentimiento falló antes del parche; suite focal pasó tras el parche.",
+      "timestamp": "2026-12-01T17:10:01.000Z",
+      "status": "ok"
+    },
+    {
+      "type": "verificación",
+      "summary": "UI mostró una autorización API activa; no se revocó ninguna.",
+      "timestamp": "2026-12-01T17:18:49.054Z",
+      "status": "ok"
+    },
+    {
+      "type": "limpieza",
+      "summary": "Se eliminaron cuatro scripts temporales y un log viejo; se retuvo evidencia QA/OMR.",
+      "timestamp": "2026-12-01T17:18:49.054Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "apps/backend/src/modulos/modulo_integraciones_classroom/servicioClassroomGoogle.ts",
+      "apps/backend/tests/servicioClassroomGoogle.test.ts",
+      "docs/specs/SPEC-053_guardrails_google_oauth_runtime.spec.md",
+      "docs/POLITICA_SDD.md"
+    ],
+    "changed": [
+      "apps/backend/src/modulos/modulo_integraciones_classroom/servicioClassroomGoogle.ts",
+      "apps/backend/tests/servicioClassroomGoogle.test.ts",
+      "docs/specs/SPEC-053_guardrails_google_oauth_runtime.spec.md",
+      ".tmp/cleanup-test-artifact.mjs",
+      ".tmp/generate-omr-closeout.mjs",
+      ".tmp/update-envelope-input.mjs",
+      ".tmp/update-trace-input.mjs",
+      ".tmp/sdd-audit-final.log"
+    ],
+    "artifacts": [
+      "docs/handoff/sesiones/2026-12-01/sesion-2026-12-01T17-12-50.579Z.json",
+      "docs/handoff/sesiones/2026-12-01/sesion-2026-12-01T17-12-50.579Z.md"
+    ]
+  },
+  "commands": [
+    {
+      "name": "oauth_unit",
+      "command": "npm exec -- vitest run --root apps/backend --config vitest.config.ts tests/servicioClassroomGoogle.test.ts --reporter=dot",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 600,
+      "resultSummary": "21/21 tests passed; loopback callback enabled locally.",
+      "timestamp": "2026-12-01T17:18:50.794Z"
+    },
+    {
+      "name": "eslint_focal",
+      "command": "npm exec -- eslint apps/backend/src/modulos/modulo_integraciones_classroom/servicioClassroomGoogle.ts apps/backend/tests/servicioClassroomGoogle.test.ts --max-warnings=0",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 8000,
+      "resultSummary": "Lint focal passed.",
+      "timestamp": "2026-12-01T17:18:50.794Z"
+    },
+    {
+      "name": "backend_typecheck",
+      "command": "node ../../node_modules/@typescript/native/bin/tsc --noEmit --project tsconfig.json --pretty false",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3600,
+      "resultSummary": "Backend typecheck passed.",
+      "timestamp": "2026-12-01T17:18:50.794Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit -- --strict",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4900,
+      "resultSummary": "Strict SDD audit passed.",
+      "timestamp": "2026-12-01T17:18:50.794Z"
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4800,
+      "resultSummary": "TDD enforcement and coverage-exclusion debt passed.",
+      "timestamp": "2026-12-01T17:18:50.794Z"
+    },
+    {
+      "name": "traceability",
+      "command": "npm run test:ia:traceability",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3000,
+      "resultSummary": "7/7 traceability tests passed.",
+      "timestamp": "2026-12-01T17:18:50.794Z"
+    },
+    {
+      "name": "handoff_contract",
+      "command": "npm run test:ia:handoff",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3700,
+      "resultSummary": "11/11 handoff contract tests passed.",
+      "timestamp": "2026-12-01T17:18:50.794Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 5400,
+      "resultSummary": "Documentation check passed.",
+      "timestamp": "2026-12-01T17:18:50.794Z"
+    }
+  ],
+  "decisions": [
+    "Solicitar prompt=consent solo si falta refresh token activo asociado al mismo googleSub.",
+    "Reutilizar token cifrado solo si integración está activa y la identidad coincide.",
+    "No ampliar scopes; documents.readonly no fue autorizado."
+  ],
+  "assumptions": [
+    "La falta de prompt=consent explica probablemente el refresh token ausente; no hay logs OAuth de runtime disponibles para confirmarlo directamente."
+  ],
+  "risks": [
+    "La instalación local observada sigue en 1.2.31; el código fuente está en 1.2.32 y requiere promoción/instalación controlada.",
+    "La reconexión real no quedó verificada contra Google en runtime; tests son locales con OAuth mock.",
+    "Leer documentos requiere documents.readonly, scope no concedido en esta autorización."
+  ],
+  "nextStep": "Integrar el parche en candidato tras gates locales; instalar solo artefacto validado y comprobar estado Classroom y GET de cursos con scopes aprobados.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\integrate-pending-20261129\\EvaluaPro",
+    "branch": "codex/integrate-export-main-20261129",
+    "commit": "a3ca6f66",
+    "workingTreeStatus": "M apps/backend/src/modulos/modulo_integraciones_classroom/servicioClassroomGoogle.ts\n M apps/backend/tests/servicioClassroomGoogle.test.ts\n M docs/RELEASE_STATUS.md\n M docs/specs/SPEC-053_guardrails_google_oauth_runtime.spec.md\n M reports/qa/latest/global-grade.json\n?? .tmp/\n?? apps/backend/spa.traineddata\n?? docs/handoff/sesiones/2026-12-01/2026-12-01-release-coverage-reconciliation.json\n?? docs/handoff/sesiones/2026-12-01/2026-12-01-release-coverage-reconciliation.md\n?? docs/handoff/sesiones/2026-12-01/2026-12-01-release-readiness-revalidation.json\n?? docs/handoff/sesiones/2026-12-01/2026-12-01-release-readiness-revalidation.md\n?? docs/handoff/sesiones/2026-12-01/codex-qa-provenance-20261201.json\n?? docs/handoff/sesiones/2026-12-01/codex-qa-provenance-20261201.md\n?? docs/handoff/sesiones/2026-12-01/codex-release-cleanup-20261201.json\n?? docs/handoff/sesiones/2026-12-01/codex-release-cleanup-20261201.md\n?? docs/handoff/sesiones/2026-12-01/codex-release-stability-20261201.json\n?? docs/handoff/sesiones/2026-12-01/codex-release-stability-20261201.md\n?? docs/handoff/sesiones/2026-12-01/sesion-2026-12-01T17-12-50.579Z.json\n?? docs/handoff/sesiones/2026-12-01/sesion-2026-12-01T17-12-50.579Z.md\n?? docs/release/evidencias/1.2.32/ci-installer-candidate-46673042792.md\n?? docs/release/evidencias/1.2.32/manifest.json\n?? docs/release/evidencias/1.2.32/rollback_readiness.json\n?? docs/release/evidencias/1.2.32/timeline.md"
+  }
+}

@@ -1,11 +1,11 @@
 ---
 id: SPEC-053
 titulo: Guardrails de configuracion y runtime para Google OAuth y Classroom
-version: 1.1.0
-fecha: 2026-09-25
+version: 1.2.0
+fecha: 2026-12-01
 autor: EvaluaPro Team
 modulo: autenticacion, integraciones_classroom, instalador_burn
-estado: implemented
+estado: approved
 ---
 
 ## Contexto
@@ -29,6 +29,7 @@ Impedir que una instalacion o reparacion degrade silenciosamente Google OAuth o 
 - **REQ-009:** Cuando Google OAuth GIS es obligatorio, `VITE_GOOGLE_CLIENT_ID` debe coincidir con `GOOGLE_OAUTH_CLIENT_ID` para evitar audiencias distintas. Este requisito no aplica al login Desktop de `docente-local`.
 - **REQ-010:** El launcher instalado debe cargar los valores no vacios del `.env` aunque el proceso padre herede variables vacias.
 - **REQ-011:** En producción `docente-local`, el `.env` instalado prevalece para los parámetros operativos Classroom (`CLASSROOM_ENABLED` y la llave heredada usada solo para migración) incluso si el supervisor de escritorio persistente hereda valores no vacíos obsoletos. El Client ID Desktop es configuración pública versionada del producto; la carga no debe borrar ni reautorizar la sesión OAuth persistida.
+- **REQ-012:** La vinculación Classroom solicita consentimiento OAuth explícito solo cuando no existe un refresh token persistido y activo para la misma identidad Google; conserva `access_type=offline`, los scopes de solo lectura y el fallback seguro al token persistido. Sin refresh token nuevo ni uno persistido reutilizable, no se activa ni guarda el vínculo.
 
 > Actualización de arquitectura: para el login docente de `docente-local`, el requisito histórico de configurar `GOOGLE_OAUTH_CLIENT_ID` / `VITE_GOOGLE_CLIENT_ID` queda supersedido por [SPEC-126](SPEC-126_google_desktop_login_docente_local.spec.md), que usa OAuth Desktop + PKCE y conserva GIS web solo como compatibilidad.
 
@@ -43,19 +44,22 @@ Impedir que una instalacion o reparacion degrade silenciosamente Google OAuth o 
 7. Una configuracion con client ID de login solamente no habilita ni inicializa Classroom.
 8. Un build con client IDs frontend/backend distintos falla de forma determinista.
 9. Tras editar el `.env` mientras el supervisor sigue abierto, un nuevo runtime API toma el último bloque de configuración Classroom instalado y conserva la sesión OAuth persistida sin solicitar consentimiento de nuevo.
+10. Al conectar por primera vez o recuperar una integración sin refresh token reutilizable, el URL OAuth incluye `prompt=consent`; al reconectar una integración activa con token de la misma identidad no fuerza consentimiento ni agrega scopes.
+11. El callback solo persiste la integración después de validar el `googleSub` y obtener un refresh token nuevo o recuperar el ya persistido para esa misma identidad.
 
 ## Matriz de Trazabilidad
 
-| ID | Evidencia prevista |
-| --- | --- |
-| REQ-001 | `scripts/tests/installer-hub-contract.test.mjs` |
-| REQ-002 a REQ-005 | `scripts/tests/installer-hub-contract.test.mjs` y `PostInstallVerifier.psm1` |
-| REQ-006 | `scripts/classroom-doctor.mjs` contra el runtime instalado |
-| REQ-007 | Gate de release/CI y ausencia de skips para estos contratos |
-| REQ-008 | `apps/backend/src/configuracion.ts`, `servicioClassroomGoogle.test.ts` y `configuracion.produccion.test.ts` |
-| REQ-009 | `apps/frontend/vite.config.ts` y `apps/frontend/tests/vite.config.test.ts` |
-| REQ-010 | `scripts/runtime-env.mjs`, `scripts/start-docente-native.mjs` y `scripts/tests/runtime-env.test.mjs` |
-| REQ-011 | `scripts/tests/runtime-env.test.mjs` y `scripts/tests/native-startup.contract.test.mjs` |
+| ID Requisito | Descripción del Caso | Archivo de Test Vinculado | Estado |
+| --- | --- | --- | --- |
+| REQ-001 | El instalador conserva la configuración OAuth y los contratos de integración | `scripts/tests/installer-hub-contract.test.mjs` | Completado |
+| REQ-002 a REQ-005 | Bootstrap, persistencia y recuperación de configuración del instalador | `scripts/tests/installer-hub-contract.test.mjs` | Completado |
+| REQ-006 | Diagnóstico del estado Classroom instalado | `scripts/tests/classroom-doctor.test.mjs` | Verificado localmente |
+| REQ-007 | Los gates de release bloquean contratos incompletos | `scripts/tests/release-stable-promotion.test.mjs` | Completado |
+| REQ-008 | Configuración Classroom y OAuth se mantienen separadas del login | `apps/backend/tests/servicioClassroomGoogle.test.ts` | Completado |
+| REQ-009 | El build detecta desalineación de client IDs frontend/backend | `apps/frontend/tests/vite.config.test.ts` | Completado |
+| REQ-010 | El runtime instalado carga variables operativas no vacías | `scripts/tests/runtime-env.test.mjs` | Completado |
+| REQ-011 | La configuración instalada prevalece sin borrar el vínculo OAuth | `scripts/tests/runtime-env.test.mjs` | Completado |
+| REQ-012 | Consentimiento condicional, identidad y fallback al refresh token persistido | `apps/backend/tests/servicioClassroomGoogle.test.ts` | Verificado localmente |
 
 ## Riesgos y limites
 

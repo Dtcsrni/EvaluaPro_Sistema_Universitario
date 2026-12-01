@@ -136,7 +136,7 @@ describe('servicioClassroomGoogle', () => {
     vi.restoreAllMocks();
   });
 
-  it('construye autorización PKCE con callback loopback y cliente público', async () => {
+  it('fuerza consentimiento PKCE al conectar sin refresh token reutilizable', async () => {
     const { mod, oauth, OAuth2Client } = await cargarModulo();
     const resultado = await mod.construirUrlOauthClassroom('docente-42', {
       loginHint: 'Docente@CUH.MX', expectedGoogleSub: 'google-user-77'
@@ -153,10 +153,10 @@ describe('servicioClassroomGoogle', () => {
     expect(oauth.generateAuthUrl).toHaveBeenCalledWith(expect.objectContaining({
       login_hint: 'docente@cuh.mx', code_challenge: 'pkce-challenge', code_challenge_method: 'S256', redirect_uri: resultado.redirectUri
     }));
-    expect(auth.searchParams.get('prompt')).toBeNull();
+    expect(auth.searchParams.get('prompt')).toBe('consent');
     expect(auth.searchParams.get('access_type')).toBe('offline');
     expect(auth.searchParams.get('include_granted_scopes')).toBe('true');
-    expect(auth.searchParams.has('prompt')).toBe(false);
+    expect(auth.searchParams.has('prompt')).toBe(true);
     const requestedScopes = oauth.generateAuthUrl.mock.calls[0]?.[0]?.scope as string[];
     expect(requestedScopes).toContain('https://www.googleapis.com/auth/classroom.student-submissions.students.readonly');
     expect(requestedScopes).toContain('https://www.googleapis.com/auth/classroom.announcements.readonly');
@@ -166,6 +166,61 @@ describe('servicioClassroomGoogle', () => {
     callback.searchParams.set('error', 'access_denied');
     callback.searchParams.set('iss', 'https://accounts.google.com');
     expect((await fetch(callback)).status).toBe(400);
+  });
+
+  it('no fuerza consentimiento si ya hay refresh token activo de la misma identidad', async () => {
+    const existente = {
+      _id: 'int-activa',
+      googleSub: 'google-user-77',
+      refreshTokenCifrado: 'dpapi:test:refresh-existing',
+      activo: true
+    };
+    const findOne = vi.fn().mockReturnValue({ lean: vi.fn().mockResolvedValue(existente) });
+    const { mod, oauth } = await cargarModulo({ integracion: { findOne } });
+
+    const resultado = await mod.construirUrlOauthClassroom('docente-42', {
+      loginHint: 'docente@cuh.mx', expectedGoogleSub: 'google-user-77'
+    });
+    const auth = new URL(resultado.url);
+
+    expect(auth.searchParams.get('prompt')).toBeNull();
+    expect(auth.searchParams.get('access_type')).toBe('offline');
+    expect(oauth.generateAuthUrl).toHaveBeenCalledWith(expect.objectContaining({
+      include_granted_scopes: true,
+      scope: expect.arrayContaining(['https://www.googleapis.com/auth/classroom.courses.readonly'])
+    }));
+  });
+
+  it('conserva el refresh token activo de la misma identidad si Google omite uno nuevo', async () => {
+    const existente = {
+      _id: 'int-activa',
+      googleSub: 'google-user-77',
+      refreshTokenCifrado: 'dpapi:test:refresh-existing',
+      activo: true
+    };
+    const findOne = vi.fn().mockReturnValue({ lean: vi.fn().mockResolvedValue(existente) });
+    const { mod, integracion } = await cargarModulo({
+      oauth: { getToken: vi.fn().mockResolvedValue({ tokens: { id_token: 'verified-id-token' } }) },
+      integracion: { findOne }
+    });
+    const resultado = await mod.construirUrlOauthClassroom('docente-42', {
+      loginHint: 'docente@cuh.mx', expectedGoogleSub: 'google-user-77'
+    });
+    const callback = new URL(resultado.redirectUri);
+    callback.searchParams.set('state', resultado.state);
+    callback.searchParams.set('code', 'oauth-code');
+    callback.searchParams.set('iss', 'https://accounts.google.com');
+
+    const respuesta = await fetch(callback);
+
+    expect(respuesta.status, await respuesta.text()).toBe(200);
+    expect(integracion.updateOne).toHaveBeenCalledWith({ docenteId: 'docente-42' }, expect.objectContaining({
+      $set: expect.objectContaining({
+        refreshTokenCifrado: 'dpapi:test:refresh-existing',
+        googleSub: 'google-user-77',
+        activo: true
+      })
+    }), { upsert: true });
   });
 
   it('requiere el client ID específico de Classroom y respeta CLASSROOM_ENABLED=0', async () => {
@@ -202,6 +257,35 @@ describe('servicioClassroomGoogle', () => {
       $set: expect.objectContaining({ googleSub: 'google-user-77', correoGoogle: 'docente@cuh.mx' })
     }), { upsert: true });
     await expect(fetch(callback)).rejects.toThrow();
+  });
+
+  it('no reutiliza un refresh token de una integración inactiva', async () => {
+    const inactiva = {
+      _id: 'int-inactiva',
+      googleSub: 'google-user-77',
+      refreshTokenCifrado: 'dpapi:test:refresh-revocado',
+      activo: false
+    };
+    const { mod, integracion } = await cargarModulo({
+      oauth: { getToken: vi.fn().mockResolvedValue({ tokens: { id_token: 'verified-id-token' } }) },
+      integracion: {
+        findOne: vi.fn().mockReturnValue({ lean: vi.fn().mockResolvedValue(inactiva) })
+      }
+    });
+    const resultado = await mod.construirUrlOauthClassroom('docente-42', {
+      loginHint: 'docente@cuh.mx', expectedGoogleSub: 'google-user-77'
+    });
+    expect(new URL(resultado.url).searchParams.get('prompt')).toBe('consent');
+    const callback = new URL(resultado.redirectUri);
+    callback.searchParams.set('state', resultado.state);
+    callback.searchParams.set('code', 'oauth-code');
+    callback.searchParams.set('iss', 'https://accounts.google.com');
+
+    const respuesta = await fetch(callback);
+
+    expect(respuesta.status).toBe(400);
+    expect(await respuesta.text()).toContain('Google no devolvió un refresh token');
+    expect(integracion.updateOne).not.toHaveBeenCalled();
   });
 
   it('explica sin revelar el detalle del proveedor cuando el cliente OAuth exige secret', async () => {

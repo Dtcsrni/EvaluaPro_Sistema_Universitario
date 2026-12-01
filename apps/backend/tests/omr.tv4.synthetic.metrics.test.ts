@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { analizarOmr } from '../src/modulos/modulo_escaneo_omr/servicioOmr.js';
@@ -14,6 +15,22 @@ import {
   resumirConfianzaCoberturaAutoCalificacion
 } from '../scripts/omr-tv4-synthetic-lib.js';
 import { evaluarAutoCalificableOmr } from '../src/modulos/modulo_escaneo_omr/politicaAutoCalificacionOmr.js';
+
+type FilaGroundTruth = {
+  captureId: string;
+  numeroPregunta: number;
+  opcionEsperada: string | null;
+  markType: string;
+};
+
+const datasetRootMetrics = path.resolve(process.cwd(), '../../omr_samples_tv4');
+const truthRowsMetrics = readFileSync(path.join(datasetRootMetrics, 'ground_truth.jsonl'), 'utf8')
+  .split(/\r?\n/)
+  .filter(Boolean)
+  .map((line) => JSON.parse(line) as FilaGroundTruth);
+const captureIdsWithWeakMarks = [...new Set(
+  truthRowsMetrics.filter((row) => row.markType === 'weak').map((row) => row.captureId)
+)];
 
 describe('métricas del evaluador sintético TV4', () => {
   it('recupera un blanco solo con pase estricto sin tinta y contornos alineados', () => {
@@ -169,48 +186,6 @@ describe('métricas del evaluador sintético TV4', () => {
     })));
   }, 120_000);
 
-  it('recupera el blanco Q19 y no acredita la señal débil Q11 sin evidencia de marca clara', async () => {
-    const datasetRoot = path.resolve(process.cwd(), '../../omr_samples_tv4');
-    const manifest = JSON.parse(
-      await readFile(path.join(datasetRoot, 'manifest.json'), 'utf8')
-    ) as { capturas: Array<{ captureId: string; imagePath: string; mapaOmrPath: string }> };
-    const captura = manifest.capturas.find((item) => item.captureId === 'TV4-SYNTH-003-P2');
-    expect(captura).toBeDefined();
-    if (!captura) return;
-    const [imageBuffer, mapaRaw] = await Promise.all([
-      readFile(path.join(datasetRoot, captura.imagePath)),
-      readFile(path.join(datasetRoot, captura.mapaOmrPath), 'utf8')
-    ]);
-    const mapa = JSON.parse(mapaRaw) as { qr: { texto: string }; numeroPagina: number; preguntas: unknown[] };
-    const resultado = await analizarOmr(
-      `data:image/jpeg;base64,${imageBuffer.toString('base64')}`,
-      mapa as never,
-      mapa.qr.texto,
-      10,
-      { folio: captura.captureId, numeroPagina: mapa.numeroPagina, templateVersionDetectada: 4 },
-      captura.captureId
-    );
-
-    expect(resultado.respuestasDetectadas.find((respuesta) => respuesta.numeroPregunta === 19)).toMatchObject({
-      opcion: null,
-      estadoRespuesta: 'sin_marca'
-    });
-    expect(resultado.respuestasDetectadas.find((respuesta) => respuesta.numeroPregunta === 11)).toMatchObject({
-      opcion: null,
-      estadoRespuesta: 'ambigua'
-    });
-    const decision = evaluarAutoCalificableOmr({
-      estadoAnalisis: resultado.estadoAnalisis,
-      calidadPagina: resultado.calidadPagina,
-      confianzaPromedioPagina: resultado.confianzaPromedioPagina,
-      ratioAmbiguas: resultado.ratioAmbiguas,
-      coberturaDeteccion: resultado.respuestasDetectadas.length / mapa.preguntas.length,
-      respuestasDetectadas: resultado.respuestasDetectadas
-    });
-    expect(decision.autoCalificableOmr).toBe(false);
-    expect(decision.motivos.length).toBeGreaterThan(0);
-  }, 180_000);
-
   it('rechaza la señal mínima y conserva la marca débil única del corpus', async () => {
       const datasetRoot = path.resolve(process.cwd(), '../../omr_samples_tv4');
       const manifest = JSON.parse(
@@ -240,36 +215,25 @@ describe('métricas del evaluador sintético TV4', () => {
       expect(respuesta?.estadoRespuesta).toBe('sin_marca');
     }, 180_000);
 
-  it('acepta marcas débiles aisladas y rechaza dobles claras en todas las capturas del corpus', async () => {
-    const datasetRoot = path.resolve(process.cwd(), '../../omr_samples_tv4');
-    const [manifestRaw, truthRaw] = await Promise.all([
-      readFile(path.join(datasetRoot, 'manifest.json'), 'utf8'),
-      readFile(path.join(datasetRoot, 'ground_truth.jsonl'), 'utf8')
-    ]);
-    const manifest = JSON.parse(manifestRaw) as {
-      capturas: Array<{ captureId: string; imagePath: string; mapaOmrPath: string }>;
-    };
-    const truth = truthRaw.split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line) as {
-      captureId: string;
-      numeroPregunta: number;
-      opcionEsperada: string | null;
-      markType: string;
-    });
-    const weakCaptureIds = new Set(truth.filter((row) => row.markType === 'weak').map((row) => row.captureId));
-    const cases = truth.filter((row) =>
-      weakCaptureIds.has(row.captureId) && (row.markType === 'weak' || row.markType === 'double')
-    );
-    const captureIds = [...weakCaptureIds];
+  it('mantiene capturas con marcas débiles etiquetadas en el corpus', () => {
+    expect(captureIdsWithWeakMarks).not.toHaveLength(0);
+  });
 
-    for (const captureId of captureIds) {
+  it.each(captureIdsWithWeakMarks)(
+    'acepta marcas débiles aisladas y rechaza dobles claras en %s',
+    async (captureId) => {
+      const manifestRaw = await readFile(path.join(datasetRootMetrics, 'manifest.json'), 'utf8');
+      const manifest = JSON.parse(manifestRaw) as {
+        capturas: Array<{ captureId: string; imagePath: string; mapaOmrPath: string }>;
+      };
       const capture = manifest.capturas.find((item) => item.captureId === captureId);
       expect(capture, `falta captura ${captureId}`).toBeDefined();
-      if (!capture) continue;
+      if (!capture) return;
       const [imageBuffer, mapRaw] = await Promise.all([
-        readFile(path.join(datasetRoot, capture.imagePath)),
-        readFile(path.join(datasetRoot, capture.mapaOmrPath), 'utf8')
+        readFile(path.join(datasetRootMetrics, capture.imagePath)),
+        readFile(path.join(datasetRootMetrics, capture.mapaOmrPath), 'utf8')
       ]);
-      const map = JSON.parse(mapRaw) as { qr: { texto: string }; numeroPagina: number };
+      const map = JSON.parse(mapRaw) as { qr: { texto: string }; numeroPagina: number; preguntas: unknown[] };
       const result = await analizarOmr(
         `data:image/jpeg;base64,${imageBuffer.toString('base64')}`,
         map as never,
@@ -278,7 +242,11 @@ describe('métricas del evaluador sintético TV4', () => {
         { folio: captureId, numeroPagina: map.numeroPagina, templateVersionDetectada: 4 },
         captureId
       );
-      for (const row of cases.filter((item) => item.captureId === captureId)) {
+      const cases = truthRowsMetrics.filter((row) =>
+        row.captureId === captureId && (row.markType === 'weak' || row.markType === 'double')
+      );
+      expect(cases, `sin marcas débiles/dobles etiquetadas en ${captureId}`).not.toHaveLength(0);
+      for (const row of cases) {
         const response = result.respuestasDetectadas.find((item) => item.numeroPregunta === row.numeroPregunta);
         if (row.markType === 'weak') {
           if (captureId === 'TV4-SYNTH-003-P2' && row.numeroPregunta === 11) {
@@ -293,8 +261,25 @@ describe('métricas del evaluador sintético TV4', () => {
           expect(['ambigua', 'doble_marca', 'tachada']).toContain(response?.estadoRespuesta);
         }
       }
-    }
-  }, 300_000);
+      if (captureId === 'TV4-SYNTH-003-P2') {
+        expect(result.respuestasDetectadas.find((response) => response.numeroPregunta === 19)).toMatchObject({
+          opcion: null,
+          estadoRespuesta: 'sin_marca'
+        });
+        const decision = evaluarAutoCalificableOmr({
+          estadoAnalisis: result.estadoAnalisis,
+          calidadPagina: result.calidadPagina,
+          confianzaPromedioPagina: result.confianzaPromedioPagina,
+          ratioAmbiguas: result.ratioAmbiguas,
+          coberturaDeteccion: result.respuestasDetectadas.length / map.preguntas.length,
+          respuestasDetectadas: result.respuestasDetectadas
+        });
+        expect(decision.autoCalificableOmr).toBe(false);
+        expect(decision.motivos.length).toBeGreaterThan(0);
+      }
+    },
+    300_000
+  );
 
   it('considera rechazo seguro una marca doble aunque exista una opción candidata', () => {
     expect(esRechazoSeguroMarcaInvalida('doble_marca', 'A')).toBe(true);

@@ -43,6 +43,7 @@ const reportsDir = path.join(
   reportsRootDir,
   process.env.BACKEND_COVERAGE_REPORTS_DIR || `backend-coverage-batches-run-${process.pid}-${Date.now()}`
 );
+const coverageBlobDir = path.join(reportsDir, 'blobs');
 const logsDir = path.join(reportsRootDir, 'backend-coverage-logs');
 const vitestEntry = path.join(rootDir, 'node_modules', 'vitest', 'vitest.mjs');
 // Cobertura se ejecuta en una sola pasada: un retry puede ocultar un test flaky
@@ -452,7 +453,7 @@ function batchArgs(name, filters) {
     pool,
     `--reporter=${reporter}`,
     '--reporter=blob',
-    `--outputFile.blob=${path.join('.vitest-reports', 'backend-coverage-batches', `${name}.blob.json`)}`,
+    `--outputFile.blob=${path.join(coverageBlobDir, `${name}.blob.json`)}`,
     ...zeroThresholdArgs,
     `--coverage.reportsDirectory=${path.join('coverage', 'backend-coverage-batches', name)}`
   ];
@@ -670,7 +671,7 @@ function buildCoveragePlan() {
       name: 'backend-merge',
       args: [
         'vitest',
-        `--merge-reports=${path.join('.vitest-reports', 'backend-coverage-batches')}`,
+        `--merge-reports=${coverageBlobDir}`,
         '--reporter=default',
         '--coverage'
       ]
@@ -749,13 +750,13 @@ function runVitest(args, name, timeoutMs = batchTimeoutMs) {
 
 async function prepareRun() {
   await fs.rm(reportsDir, { recursive: true, force: true });
-  await fs.mkdir(reportsDir, { recursive: true });
+  await fs.mkdir(coverageBlobDir, { recursive: true });
   await fs.mkdir(logsDir, { recursive: true });
   await fs.mkdir(path.join(backendDir, 'coverage', '.tmp'), { recursive: true });
 }
 
 async function cleanBatchArtifacts(name) {
-  await fs.rm(path.join(reportsDir, `${name}.blob.json`), { force: true });
+  await fs.rm(path.join(coverageBlobDir, `${name}.blob.json`), { force: true });
   await fs.rm(path.join(backendDir, 'coverage', 'backend-coverage-batches', name), {
     recursive: true,
     force: true
