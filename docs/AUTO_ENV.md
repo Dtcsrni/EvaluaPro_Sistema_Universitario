@@ -327,7 +327,7 @@ Las variables de herramientas y scripts se listan por separado y no representan 
 - `EVALUAPRO_UPDATE_SHA_ASSET` (usado en: scripts/launcher-dashboard.mjs)
 - `EVALUAPRO_URL` (usado en: scripts/api/sesion-local.mjs)
 - `EVALUAPRO_WCAG_BASE_SHA` (usado en: scripts/tests/wcag-guard.contract.test.mjs, scripts/wcag-guard.mjs)
-- `GITHUB_BASE_REF` (usado en: scripts/module-contract-check.mjs, scripts/testing/check-diff-coverage.mjs, scripts/testing/resolve-affected-ci.mjs, scripts/wcag-guard.mjs)
+- `GITHUB_BASE_REF` (usado en: scripts/module-contract-check.mjs, scripts/testing/check-diff-coverage.mjs, scripts/testing/resolve-affected-ci.mjs, scripts/tests/module-contract-check.test.mjs, scripts/wcag-guard.mjs)
 - `GITHUB_BASE_SHA` (usado en: scripts/tests/wcag-guard.contract.test.mjs, scripts/wcag-guard.mjs)
 - `GITHUB_OUTPUT` (usado en: scripts/release/resolve-affected-installer-flavors.mjs, scripts/testing/resolve-affected-ci.mjs)
 - `GITHUB_REPOSITORY` (usado en: scripts/devops/apply-ruleset-main.mjs, scripts/devops/check-ruleset-main.mjs, scripts/release/check-ci-candidate.mjs, scripts/release/validate-stable-promotion.mjs)

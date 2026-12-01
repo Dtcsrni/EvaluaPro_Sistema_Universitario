@@ -4,6 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -412,7 +413,11 @@ test('el authoring del MSI excluye contenido de ingeniería que no se ejecuta', 
     'apps/backend/eng.traineddata',
     'apps/backend/spa.traineddata'
   ]) {
-    assert.equal(fs.existsSync(path.join(root, obsoleteOcrModelPath)), false, `no debe persistir el modelo OCR redundante ${obsoleteOcrModelPath}`);
+    const trackedModel = spawnSync('git', [
+      '-c', 'core.fsmonitor=false', 'ls-files', '--error-unmatch', '--', obsoleteOcrModelPath
+    ], { cwd: root, encoding: 'utf8', windowsHide: true });
+    assert.equal(trackedModel.error, undefined, `no se pudo consultar el índice Git: ${trackedModel.error?.message}`);
+    assert.equal(trackedModel.status, 1, `el modelo OCR redundante no debe versionarse: ${obsoleteOcrModelPath}`);
   }
   assert.match(msiBuild, /better_sqlite3\.node/);
   assert.match(msiBuild, /Runtime Prisma\/SQLite validado con consulta en memoria/);

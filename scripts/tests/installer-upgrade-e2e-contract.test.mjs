@@ -26,6 +26,19 @@ const sameVersionFixture = fs.readFileSync(sameVersionFixturePath, 'utf8');
 const fixtureBuilderPath = path.join(root, 'scripts', 'tests', 'build-same-version-related-bundle-fixture.ps1');
 const fixtureBuilder = fs.readFileSync(fixtureBuilderPath, 'utf8');
 
+test('snapshot UIA reacquires the window and retries only transient stale elements', () => {
+  const snapshotStart = e2e.indexOf('function Get-WindowTextSnapshot {');
+  const snapshotEnd = e2e.indexOf('\nfunction Wait-InstallerStableState {', snapshotStart);
+  const snapshot = e2e.slice(snapshotStart, snapshotEnd);
+
+  assert.ok(snapshotStart >= 0 && snapshotEnd > snapshotStart, 'el runner debe definir el snapshot UIA');
+  assert.match(snapshot, /for\s*\(\$attempt\s*=\s*0;\s*\$attempt\s*-lt\s*3;\s*\$attempt\+\+\)/);
+  assert.match(snapshot, /\[System\.Windows\.Automation\.AutomationElement\]::FromHandle\(\$windowHandle\)/);
+  assert.match(snapshot, /catch\s*\[System\.Windows\.Automation\.ElementNotAvailableException\]/);
+  assert.match(snapshot, /Start-Sleep -Milliseconds 200/);
+  assert.match(snapshot, /throw/);
+});
+
 test('el runner E2E docente conserva sintaxis válida de Windows PowerShell', { skip: process.platform !== 'win32' }, () => {
   const escapedPath = e2ePath.replace(/'/g, "''");
   const command = `$tokens = $null; $parseErrors = $null; [void][System.Management.Automation.Language.Parser]::ParseFile('${escapedPath}', [ref]$tokens, [ref]$parseErrors); if ($parseErrors.Count -gt 0) { $parseErrors | ForEach-Object { $_.ToString() }; exit 1 }`;
