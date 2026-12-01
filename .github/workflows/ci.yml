@@ -406,6 +406,7 @@ jobs:
       github.ref == 'refs/heads/main' ||
       startsWith(github.ref, 'refs/heads/release/')) &&
       (needs.detectar_cambios.outputs.job_ext_funcionales == 'true' ||
+      needs.detectar_cambios.outputs.gate_qa_manifest == 'true' ||
       needs.detectar_cambios.outputs.escalation == 'full-extended')))
 
     steps:
@@ -421,13 +422,13 @@ jobs:
         run: npx prisma generate --config=apps/backend/prisma.config.mjs
 
       - name: Preparar runtime PDF (poppler)
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_ux_visual_check == 'true' || needs.detectar_cambios.outputs.gate_pdf_print_check == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_qa_manifest == 'true' || needs.detectar_cambios.outputs.gate_ux_visual_check == 'true' || needs.detectar_cambios.outputs.gate_pdf_print_check == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends poppler-utils
 
       - name: Instalar Chromium para E2E visual de GUI
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.escalation == 'full-extended' || needs.detectar_cambios.outputs.gate_ux_visual_check == 'true' || needs.detectar_cambios.outputs.gate_pdf_print_check == 'true'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_qa_manifest == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended' || needs.detectar_cambios.outputs.gate_ux_visual_check == 'true' || needs.detectar_cambios.outputs.gate_pdf_print_check == 'true'
         run: npx playwright install --with-deps chromium
 
       - name: Etapa flujo-docente-check
@@ -435,7 +436,7 @@ jobs:
         run: npm run test:flujo-docente:ci
 
       - name: Etapa dataset-prodlike-check
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_dataset_prodlike_check == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_qa_manifest == 'true' || needs.detectar_cambios.outputs.gate_dataset_prodlike_check == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
         run: npm run test:dataset-prodlike:ci
 
       - name: Etapa autocalificación con plantilla TV4 vigente
@@ -449,15 +450,23 @@ jobs:
         run: npm run test:omr:canonical:gate:ci
 
       - name: Etapa docente-alumno-e2e-check
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_docente_alumno_e2e_check == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_qa_manifest == 'true' || needs.detectar_cambios.outputs.gate_docente_alumno_e2e_check == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
         run: npm run test:e2e:docente-alumno:ci
 
       - name: Etapa global-grade-check
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_global_grade_check == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_qa_manifest == 'true' || needs.detectar_cambios.outputs.gate_global_grade_check == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
         run: npm run test:global-grade:ci
 
+      - name: Etapa evaluaciones-policy-check
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_qa_manifest == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
+        run: npm run test:evaluaciones:policy:ci
+
+      - name: Etapa evaluaciones-e2e-check
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_qa_manifest == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
+        run: npm run test:evaluaciones:e2e:ci
+
       - name: Etapa pdf-print-check
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_pdf_print_check == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_qa_manifest == 'true' || needs.detectar_cambios.outputs.gate_pdf_print_check == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
         env:
           E2E_BROWSER_CHANNEL: chromium
           E2E_REPORT_DIR: ${{ runner.temp }}/evaluapro-pdf-edge-results
@@ -466,7 +475,7 @@ jobs:
           npm run test:pdf-visual:ci
 
       - name: Etapa ux-visual-check
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_ux_visual_check == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_qa_manifest == 'true' || needs.detectar_cambios.outputs.gate_ux_visual_check == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
         env:
           E2E_PLAYWRIGHT_OUTPUT_DIR: ${{ runner.temp }}/evaluapro-e2e-playwright-results
           E2E_SCRATCH_ROOT: ${{ runner.temp }}/evaluapro-e2e-cycle
@@ -491,6 +500,22 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      - name: Publicar reportes QA funcionales
+        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_qa_manifest == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended')
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: qa-reports-functional-${{ github.run_id }}
+          path: |
+            reports/qa/latest/dataset-prodlike.json
+            reports/qa/latest/e2e-docente-alumno.json
+            reports/qa/latest/global-grade.json
+            reports/qa/latest/evaluaciones-policy.json
+            reports/qa/latest/evaluaciones-e2e.json
+            reports/qa/latest/pdf-print.json
+            reports/qa/latest/ux-visual.json
+          if-no-files-found: warn
+          retention-days: 14
+
   ext_perf_arquitectura:
     name: Extended Perf/Arquitectura
     runs-on: ubuntu-latest
@@ -507,6 +532,7 @@ jobs:
       needs.detectar_cambios.result == 'success' &&
       (github.event_name == 'schedule' ||
       (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) ||
+      needs.detectar_cambios.outputs.gate_qa_manifest == 'true' ||
       ((github.event_name == 'pull_request' ||
       github.event_name == 'workflow_dispatch' ||
       github.ref == 'refs/heads/main' ||
@@ -537,8 +563,11 @@ jobs:
           npm run perf:check:business
 
       - name: Etapa clean-architecture-check
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_clean_architecture_check == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
-        run: npm run qa:clean-architecture:strict
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_qa_manifest == 'true' || needs.detectar_cambios.outputs.gate_clean_architecture_check == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
+        run: |
+          npm run test:module-contracts
+          npm run qa:module-contracts:check
+          npm run qa:clean-architecture:strict
 
       - name: Publicar reporte de performance
         if: always()
@@ -550,15 +579,33 @@ jobs:
             reports/perf/business.latest.json
             reports/qa/latest/clean-architecture.json
 
+      - name: Publicar reporte QA de arquitectura
+        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_qa_manifest == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended')
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: qa-reports-perf-${{ github.run_id }}
+          path: reports/qa/latest/clean-architecture.json
+          if-no-files-found: warn
+          retention-days: 14
+
   ext_compliance_evidencia:
     name: Extended Compliance/Evidencia
     runs-on: ubuntu-latest
     timeout-minutes: 40
     needs:
       - detectar_cambios
+      - ext_funcionales
+      - ext_perf_arquitectura
     if: |
       !cancelled() &&
       needs.detectar_cambios.result == 'success' &&
+      (
+        (github.event_name != 'schedule' &&
+        !(github.event_name == 'workflow_dispatch' && inputs.force_full_ci) &&
+        needs.detectar_cambios.outputs.gate_qa_manifest != 'true' &&
+        needs.detectar_cambios.outputs.escalation != 'full-extended') ||
+        (needs.ext_funcionales.result == 'success' && needs.ext_perf_arquitectura.result == 'success')
+      ) &&
       (github.event_name == 'schedule' ||
       (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) ||
       ((github.event_name == 'pull_request' ||
@@ -573,6 +620,20 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
+
+      - name: Descargar reportes QA funcionales
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_qa_manifest == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: qa-reports-functional-${{ github.run_id }}
+          path: reports/qa/latest
+
+      - name: Descargar reporte QA de arquitectura
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_qa_manifest == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: qa-reports-perf-${{ github.run_id }}
+          path: reports/qa/latest
 
       - name: Configurar Node y dependencias bloqueadas
         uses: ./.github/actions/setup-node-project

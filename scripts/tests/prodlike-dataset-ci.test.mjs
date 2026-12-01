@@ -45,7 +45,8 @@ test('prodlike CI exporta, valida e importa una copia temporal sin modificar el 
   assert.equal(status, 0);
   assert.equal(hashFile(canonicalFixture), canonicalHashBefore, 'el fixture canónico debe permanecer byte por byte intacto');
   assert.ok(fs.statSync(path.join(tempRoot, PRODLIKE_GENERATED_FIXTURE)).size > 0);
-  assert.ok(fs.existsSync(path.join(tempRoot, 'reports/qa/latest/dataset-prodlike.json')));
+  const report = JSON.parse(fs.readFileSync(path.join(tempRoot, 'reports/qa/latest/dataset-prodlike.json'), 'utf8'));
+  assert.ok(Object.hasOwn(report, 'commit'), 'el reporte conserva el SHA, incluso si el fixture aislado no es un checkout Git');
   assert.ok(fs.existsSync(path.join(tempRoot, 'reports/qa/generated/prodlike-imported.json')));
 });
 

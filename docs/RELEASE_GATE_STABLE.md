@@ -34,7 +34,7 @@ Artefactos obligatorios:
 7. `reports/qa/latest/ux-visual.json`
 8. `reports/qa/latest/clean-architecture.json`
 
-El manifiesto `reports/qa/latest/manifest.json` debe declarar `resumen.estado=ok`, `resumen.faltantes=0` y todos los artefactos anteriores presentes. Cuando un artefacto incluya propiedad `ok`, debe ser `true`.
+El manifiesto `reports/qa/latest/manifest.json` debe declarar `resumen.estado=ok`, `resumen.faltantes=0` y todos los artefactos anteriores presentes. Cuando un artefacto incluya propiedad `ok`, debe ser `true`. Cada reporte debe registrar un SHA Git válido igual a `manifest.commit`; el workflow transfiere reportes desde los jobs productores de la misma ejecución. Una fecha reciente o el SHA escrito por el generador del manifiesto no prueban la procedencia del reporte.
 
 ## Evidencia versionada requerida
 

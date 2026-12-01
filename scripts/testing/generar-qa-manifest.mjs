@@ -21,6 +21,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { REQUIRED_QA_ARTIFACTS } from '../release/required-qa-artifacts.mjs';
 
 const outPath = path.resolve(process.cwd(), 'reports/qa/latest/manifest.json');
 
@@ -72,6 +73,8 @@ const artefactosVisuales = [
 ];
 
 const artefactos = [...artefactosBase, ...artefactosVisuales];
+const rutasReportesRequeridos = new Set(REQUIRED_QA_ARTIFACTS.map((id) => `reports/qa/latest/${id}.json`));
+const esShaGitValido = (value) => typeof value === 'string' && /^[a-f0-9]{40}$/i.test(value);
 
 export function crearQaManifest(
   items,
@@ -80,20 +83,33 @@ export function crearQaManifest(
   sourceTree = { workingTreeClean: false, dirtyPathCount: null }
 ) {
   const faltantes = items.filter((item) => !item.existe).map((item) => item.archivo);
+  const obsoletos = items
+    .filter((item) => rutasReportesRequeridos.has(item.archivo)
+      && item.existe
+      && (!esShaGitValido(commit) || !esShaGitValido(item.commit) || item.commit.toLowerCase() !== commit.toLowerCase()))
+    .map((item) => item.archivo);
+  const estado = faltantes.length > 0
+    ? 'missing-artifacts'
+    : obsoletos.length > 0
+      ? 'stale-artifacts'
+      : 'ok';
   return {
     faltantes,
+    obsoletos,
     payload: {
       version: '1',
       generadoEn,
-      commit,
+      commit: esShaGitValido(commit) ? commit.toLowerCase() : null,
       workingTreeClean: sourceTree.workingTreeClean === true,
       dirtyPathCount: sourceTree.dirtyPathCount,
+      obsoletos,
       artefactos: items,
       resumen: {
         total: items.length,
         presentes: items.length - faltantes.length,
         faltantes: faltantes.length,
-        estado: faltantes.length === 0 ? 'ok' : 'missing-artifacts'
+        obsoletos: obsoletos.length,
+        estado
       }
     }
   };
@@ -122,16 +138,25 @@ export function inspectSourceTree(cwd = process.cwd()) {
   return { workingTreeClean: dirtyPathCount === 0, dirtyPathCount };
 }
 
-async function getInfo(file) {
-  const abs = path.resolve(process.cwd(), file);
+export async function getInfo(file, cwd = process.cwd()) {
+  const abs = path.resolve(cwd, file);
   try {
     const stat = await fs.stat(abs);
-    return {
+    const item = {
       archivo: file,
       existe: true,
       bytes: stat.size,
       actualizadoEn: stat.mtime.toISOString()
     };
+    if (rutasReportesRequeridos.has(file)) {
+      try {
+        const report = JSON.parse(await fs.readFile(abs, 'utf8'));
+        item.commit = typeof report?.commit === 'string' ? report.commit.trim().toLowerCase() : null;
+      } catch {
+        item.commit = null;
+      }
+    }
+    return item;
   } catch {
     return {
       archivo: file,
@@ -149,11 +174,16 @@ async function main() {
     items.push(await getInfo(file));
   }
   const generadoEn = new Date().toISOString();
-  const { payload, faltantes } = crearQaManifest(items, commit, generadoEn, sourceTree);
+  const { payload, faltantes, obsoletos } = crearQaManifest(items, commit, generadoEn, sourceTree);
   await fs.mkdir(path.dirname(outPath), { recursive: true });
   await fs.writeFile(outPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
   if (faltantes.length > 0) {
     process.stderr.write(`[qa-manifest] ERROR missing artifacts (${faltantes.length}): ${faltantes.join(', ')}\n`);
+    process.stderr.write(`[qa-manifest] Manifest generated -> ${outPath}\n`);
+    process.exit(1);
+  }
+  if (obsoletos.length > 0) {
+    process.stderr.write(`[qa-manifest] ERROR stale artifacts (${obsoletos.length}): ${obsoletos.join(', ')}\n`);
     process.stderr.write(`[qa-manifest] Manifest generated -> ${outPath}\n`);
     process.exit(1);
   }

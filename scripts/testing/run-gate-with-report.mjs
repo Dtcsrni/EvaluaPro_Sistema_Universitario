@@ -20,7 +20,13 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+export function getCurrentCommit(cwd = process.cwd()) {
+  const revision = spawnSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' });
+  return revision.status === 0 ? (revision.stdout || '').trim().toLowerCase() : null;
+}
 
 function parseArgs(argv) {
   const values = {
@@ -109,12 +115,14 @@ async function main() {
   }
 
   const started = new Date();
+  const commit = getCurrentCommit();
   const result = await runCommand(command);
   const finished = new Date();
   const payload = {
     version: '1',
     gate: gate || path.basename(report, path.extname(report)),
     command,
+    commit,
     ok: result.code === 0,
     exitCode: result.code,
     signal: result.signal,
@@ -133,7 +141,9 @@ async function main() {
   process.stdout.write(`[qa-gate-report] OK -> ${reportWritten}\n`);
 }
 
-main().catch((error) => {
-  process.stderr.write(`[qa-gate-report] ERROR: ${String(error?.message || error)}\n`);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main().catch((error) => {
+    process.stderr.write(`[qa-gate-report] ERROR: ${String(error?.message || error)}\n`);
+    process.exit(1);
+  });
+}

@@ -179,11 +179,12 @@ function writeQaEvidence(baseDir, overrides = {}) {
     'ux-visual',
     'clean-architecture'
   ];
+  const reportCommit = overrides.commit || CANDIDATE_SHA;
   const artefactos = [];
   for (const gate of gates) {
     const rel = `reports/qa/latest/${gate}.json`;
     const abs = path.join(baseDir, rel);
-    fs.writeFileSync(abs, `${JSON.stringify({ version: '1', gate, ok: true }, null, 2)}\n`);
+    fs.writeFileSync(abs, `${JSON.stringify({ version: '1', gate, ok: true, commit: reportCommit }, null, 2)}\n`);
     const stat = fs.statSync(abs);
     artefactos.push({ archivo: rel, existe: true, bytes: stat.size, actualizadoEn: stat.mtime.toISOString() });
   }
@@ -206,7 +207,7 @@ test('el manifiesto QA conserva commit candidato y fecha de generación', () => 
   const generadoEn = '2026-09-25T00:00:00.000Z';
   const commit = 'a'.repeat(40);
   const { payload, faltantes } = crearQaManifest([
-    { archivo: 'reports/qa/latest/global-grade.json', existe: true, bytes: 42, actualizadoEn: generadoEn },
+    { archivo: 'reports/qa/latest/global-grade.json', existe: true, bytes: 42, actualizadoEn: generadoEn, commit },
     { archivo: 'reports/qa/latest/pdf-print.json', existe: false }
   ], commit, generadoEn, { workingTreeClean: true, dirtyPathCount: 0 });
 
@@ -215,7 +216,7 @@ test('el manifiesto QA conserva commit candidato y fecha de generación', () => 
   assert.equal(payload.workingTreeClean, true);
   assert.equal(payload.dirtyPathCount, 0);
   assert.deepEqual(faltantes, ['reports/qa/latest/pdf-print.json']);
-  assert.deepEqual(payload.resumen, { total: 2, presentes: 1, faltantes: 1, estado: 'missing-artifacts' });
+  assert.deepEqual(payload.resumen, { total: 2, presentes: 1, faltantes: 1, obsoletos: 0, estado: 'missing-artifacts' });
   assert.equal(contarCambiosFuente([
     'apps/backend/src/index.ts',
     'reports/qa/latest/global-grade.json',
@@ -692,6 +693,35 @@ test('stable promotion rechaza un manifiesto QA cuyo commit difiere del candidat
   const check = result.checks.find((item) => item.id === 'automated-qa-evidence');
   assert.equal(check?.ok, false);
   assert.match(check?.detail || '', /commit QA no corresponde/i);
+});
+
+test('stable promotion rechaza un reporte cuya procedencia difiere del commit del manifiesto', () => {
+  const evidenceDir = mkTempDir('evaluapro-stable-evidence-report-commit-');
+  const installerDir = mkTempDir('evaluapro-installer-manifest-report-commit-');
+  const qaDir = mkTempDir('evaluapro-qa-evidence-report-commit-');
+  writeEvidenceDir(evidenceDir);
+  const installerManifestPath = writeInstallerManifest(installerDir);
+  const qaManifestPath = writeQaEvidence(qaDir);
+  const manifest = JSON.parse(fs.readFileSync(qaManifestPath, 'utf8'));
+  const reportPath = path.join(qaDir, 'reports', 'qa', 'latest', 'global-grade.json');
+  const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+  report.commit = OTHER_SHA;
+  fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+  const stat = fs.statSync(reportPath);
+  const artifact = manifest.artefactos.find((item) => item.archivo.endsWith('/global-grade.json'));
+  artifact.bytes = stat.size;
+  artifact.actualizadoEn = stat.mtime.toISOString();
+  fs.writeFileSync(qaManifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+
+  const result = evaluateStablePromotion({
+    version: '1.0.0',
+    evidenceDir,
+    installerManifestPath,
+    qaManifestPath
+  });
+  const check = result.checks.find((item) => item.id === 'automated-qa-evidence');
+  assert.equal(check?.ok, false);
+  assert.match(check?.detail || '', /commit|procedencia/i);
 });
 
 test('stable promotion solo acepta el flavor docente-local', () => {
