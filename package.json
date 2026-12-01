@@ -268,11 +268,14 @@
     "mysql2": "^3.24.6",
     "shell-quote": "^1.12.0",
     "katex": "^0.19.0",
-    "google-auth-library": {
-      "gcp-metadata": "8.1.4"
-    },
     "exceljs": {
       "uuid": "^11.1.1"
+    },
+    "@prisma/config": {
+      "effect": "3.22.1"
+    },
+    "readdir-glob@3": {
+      "minimatch": "11.0.1"
     }
   },
   "allowScripts": {
