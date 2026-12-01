@@ -129,11 +129,13 @@ test('lockfiles no conservan las dependencias vulnerables de la auditoría npm',
   const vulnerabilityRules = {
     effect: (version) => compareVersion(version, '3.0.0') >= 0 && compareVersion(version, '3.22.1') < 0,
     glob: (version) => compareVersion(version, '9.0.0') >= 0 && compareVersion(version, '13.0.7') < 0,
-    minimatch: (version) => compareVersion(version, '7.0.0') >= 0 && compareVersion(version, '11.0.1') < 0,
+    minimatch: (version) => compareVersion(version, '7.0.0') >= 0 && compareVersion(version, '11.0.8') < 0,
     'gcp-metadata': (version) => ['8.1.3', '8.1.4'].includes(version),
     gaxios: (version) => version === '7.1.3',
     rimraf: (version) => compareVersion(version, '4.2.0') >= 0 && compareVersion(version, '6.1.2') < 0
   };
+  assert.equal(vulnerabilityRules.minimatch('11.0.7'), true, 'minimatch 11.0.7 sigue en rangos afectados');
+  assert.equal(vulnerabilityRules.minimatch('11.0.8'), false, '11.0.8 es la primera versión fuera de los advisories');
   for (const project of ['.', 'apps/backend', 'apps/frontend', 'apps/portal_alumno_cloud']) {
     const lock = readJson(path.join(project, 'package-lock.json'));
     for (const [location, metadata] of Object.entries(lock.packages ?? {})) {
@@ -157,7 +159,7 @@ test('lockfiles no conservan las dependencias vulnerables de la auditoría npm',
   for (const project of ['.', 'apps/backend']) {
     assert.equal(
       readJson(path.join(project, 'package.json')).overrides?.['readdir-glob@3']?.minimatch,
-      '11.0.1',
+      '11.0.10',
       `${project}: falta fijar minimatch corregido solo en el subárbol de Archiver`
     );
   }
