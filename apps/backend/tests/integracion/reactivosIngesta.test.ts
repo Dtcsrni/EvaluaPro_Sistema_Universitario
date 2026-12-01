@@ -1,10 +1,10 @@
 import request from 'supertest';
 import ExcelJS from 'exceljs';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearApp } from '../../src/app.js';
 import { prisma } from '../../src/infraestructura/baseDatos/sqlite.js';
-import { construirBlueprintPlantilla, construirSnapshotVersionesBlueprint } from '../../src/modulos/modulo_generacion_pdf/shared/controladorGeneracionPdfShared.js';
+import { construirBlueprintPlantilla, construirSnapshotVersionesBlueprint, hashContenidoPregunta } from '../../src/modulos/modulo_generacion_pdf/shared/controladorGeneracionPdfShared.js';
 import { cerrarSqliteTest, conectarSqliteTest, limpiarSqliteTest } from '../utils/sqliteTestDatabase.js';
 
 describe('ingesta contractual de reactivos', () => {
@@ -61,6 +61,20 @@ describe('ingesta contractual de reactivos', () => {
         provenance: { origin: 'generated', confidence: 0.9, notes: 'fixture de integración' }
       }]
     };
+  }
+
+  async function verificar(token: string, reactivoId: string, respuestaDerivada = 'A') {
+    const detalle = await request(app).get(`/api/banco-preguntas/reactivos/${reactivoId}`).set('Authorization', `Bearer ${token}`).expect(200);
+    const opciones = detalle.body.reactivo.version.opciones as Array<{ clave: string }>;
+    return request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/verificaciones`)
+      .set('Authorization', `Bearer ${token}`).send({
+        clientRequestId: randomUUID(),
+        contentHash: detalle.body.reactivo.version.contentHash,
+        respuestaDerivada,
+        razonamiento: 'Resolví el enunciado de manera independiente y contrasté las cinco opciones.',
+        opcionesRevision: opciones.map((opcion) => ({ clave: opcion.clave, evaluacion: `Evaluación razonada de la opción ${opcion.clave}.`, misconception: `Error conceptual asociado a ${opcion.clave}.` })),
+        fuentes: [{ titulo: 'Referencia de control', referencia: 'Sección conceptual usada para contrastar el resultado.' }]
+      }).expect(201);
   }
 
   async function archivoXlsx(batch: ReturnType<typeof lote>, opciones?: { enunciadoFormula?: boolean; hojaExtra?: boolean; encabezadoDuplicado?: boolean; encabezadoLegacy?: boolean }) {
@@ -173,6 +187,7 @@ describe('ingesta contractual de reactivos', () => {
     expect(repetido.body.reactivoIds).toEqual(confirmado.body.reactivoIds);
 
     const reactivoId = String(confirmado.body.reactivoIds[0]);
+    await verificar(token, reactivoId);
     const revision = await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`).set('Authorization', `Bearer ${token}`).send({}).expect(200);
     expect(revision.body.reactivo.estado).toBe('review');
     const publicado = await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/publicar`).set('Authorization', `Bearer ${token}`).send({}).expect(200);
@@ -236,14 +251,16 @@ describe('ingesta contractual de reactivos', () => {
     expect(configuracionPlantilla.blueprint?.items[0]).toMatchObject({
       reactivoId,
       reactivoVersionId: reactivoPublicado!.versiones[0].id,
-      contentHash: reactivoPublicado!.versiones[0].contentHash
+      contentHash: reactivoPublicado!.versiones[0].contentHash,
+      verificationId: expect.any(String)
     });
     await request(app).post('/api/examenes/generados').set('Authorization', `Bearer ${token}`).send({ plantillaId }).expect(201);
     const examenGenerado = await prisma.examenGenerado.findFirst({ where: { plantillaId }, select: { id: true, versionSet: true, questionMap: true, mapaVariante: true } });
     expect(JSON.parse(String(examenGenerado?.versionSet ?? '[]'))[0]).toMatchObject({
       reactivoId,
       reactivoVersionId: reactivoPublicado!.versiones[0].id,
-      contentHash: reactivoPublicado!.versiones[0].contentHash
+      contentHash: reactivoPublicado!.versiones[0].contentHash,
+      verificationId: expect.any(String)
     });
     expect(JSON.parse(String(examenGenerado?.questionMap ?? '{}'))[preguntaLegacy!.id]).toMatchObject({
       reactivoVersionId: reactivoPublicado!.versiones[0].id
@@ -324,6 +341,7 @@ describe('ingesta contractual de reactivos', () => {
     const previewNuevaVersion = await request(app).post('/api/banco-preguntas/importaciones/preview').set('Authorization', `Bearer ${token}`).send(nuevaVersion).expect(200);
     expect(previewNuevaVersion.body.summary.newVersion).toBe(1);
     await request(app).post(`/api/banco-preguntas/importaciones/${previewNuevaVersion.body.importId}/confirmar`).set('Authorization', `Bearer ${token}`).send({ planHash: previewNuevaVersion.body.planHash, payload: nuevaVersion }).expect(200);
+    await verificar(token, reactivoId);
     await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`).set('Authorization', `Bearer ${token}`).send({}).expect(200);
     await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/publicar`).set('Authorization', `Bearer ${token}`).send({}).expect(200);
     const generacionObsoleta = await request(app).post('/api/examenes/generados').set('Authorization', `Bearer ${token}`).send({ plantillaId });
@@ -332,6 +350,70 @@ describe('ingesta contractual de reactivos', () => {
     const plantillaObsoleta = await prisma.examenPlantilla.findUnique({ where: { id: plantillaId } });
     const configuracionObsoleta = JSON.parse(String(plantillaObsoleta?.bookletConfig ?? '{}')) as { blueprintStatus?: string };
     expect(configuracionObsoleta.blueprintStatus).toBe('requires_repreview');
+  });
+
+  it('bloquea publicación hasta verificar semánticamente la versión exacta', async () => {
+    const { token, periodoId, temaId } = await preparar();
+    const batch = lote(periodoId, temaId, 'verificacion-semantica');
+    const preview = await request(app).post('/api/banco-preguntas/importaciones/preview').set('Authorization', `Bearer ${token}`).send(batch).expect(200);
+    const confirmado = await request(app).post(`/api/banco-preguntas/importaciones/${preview.body.importId}/confirmar`).set('Authorization', `Bearer ${token}`).send({ planHash: preview.body.planHash, payload: batch }).expect(200);
+    const reactivoId = String(confirmado.body.reactivoIds[0]);
+    await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`).set('Authorization', `Bearer ${token}`).send({}).expect(409);
+    await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/publicar`).set('Authorization', `Bearer ${token}`).send({}).expect(409);
+
+    const detalle = await request(app).get(`/api/banco-preguntas/reactivos/${reactivoId}`).set('Authorization', `Bearer ${token}`).expect(200);
+    const verificationPayload = {
+      clientRequestId: randomUUID(),
+      contentHash: detalle.body.reactivo.version.contentHash,
+      respuestaDerivada: 'B',
+      razonamiento: 'Resolución independiente del reactivo de control con respuesta derivada B.',
+      opcionesRevision: ['A', 'B', 'C', 'D', 'E'].map((clave) => ({ clave, evaluacion: `Evaluación de control para opción ${clave}.`, misconception: `Posible error asociado a ${clave}.` })),
+      fuentes: [{ titulo: 'Fuente primaria controlada', referencia: 'Sección de respuesta independiente para la prueba.' }]
+    };
+    const mismatch = await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/verificaciones`).set('Authorization', `Bearer ${token}`).send(verificationPayload).expect(201);
+    expect(mismatch.body.verificacion.disposicion).toBe('clave_incorrecta');
+    expect(mismatch.body.verificacion).toMatchObject({ respuestaDerivada: 'B', respuestaMarcada: 'A' });
+    const auditCount = await prisma.reactivoVerificacion.count({ where: { reactivoVersionId: detalle.body.reactivo.version.id } });
+    await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/verificaciones`).set('Authorization', `Bearer ${token}`).send(verificationPayload).expect(201);
+    expect(await prisma.reactivoVerificacion.count({ where: { reactivoVersionId: detalle.body.reactivo.version.id } })).toBe(auditCount);
+    await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/verificaciones`).set('Authorization', `Bearer ${token}`).send({ ...verificationPayload, respuestaDerivada: 'C' }).expect(409);
+    await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`).set('Authorization', `Bearer ${token}`).send({}).expect(409);
+
+    const corrected = { ...verificationPayload, clientRequestId: randomUUID(), respuestaDerivada: 'A' };
+    const verification = await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/verificaciones`).set('Authorization', `Bearer ${token}`).send(corrected).expect(201);
+    expect(verification.body.verificacion.disposicion).toBe('verificada');
+    await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`).set('Authorization', `Bearer ${token}`).send({}).expect(200);
+
+    const newVersion = lote(periodoId, temaId, 'verificacion-semantica-v2');
+    newVersion.items[0]!.itemId = reactivoId;
+    newVersion.items[0]!.expectedVersion = 1;
+    newVersion.items[0]!.externalKey = batch.items[0]!.externalKey;
+    newVersion.items[0]!.stem.value = 'Reactivo con contenido cambiado que invalida la revisión previa.';
+    const previewV2 = await request(app).post('/api/banco-preguntas/importaciones/preview').set('Authorization', `Bearer ${token}`).send(newVersion).expect(200);
+    await request(app).post(`/api/banco-preguntas/importaciones/${previewV2.body.importId}/confirmar`).set('Authorization', `Bearer ${token}`).send({ planHash: previewV2.body.planHash, payload: newVersion }).expect(200);
+    await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/verificaciones`).set('Authorization', `Bearer ${token}`).send({ ...corrected, contentHash: detalle.body.reactivo.version.contentHash, clientRequestId: randomUUID() }).expect(409);
+    await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`).set('Authorization', `Bearer ${token}`).send({}).expect(409);
+  });
+
+  it('bloquea preguntas legacy sin constancia y las admite solo con evidencia ligada a su versión', async () => {
+    const { token, periodoId } = await preparar();
+    const docenteId = (await prisma.periodo.findUniqueOrThrow({ where: { id: periodoId }, select: { docenteId: true } })).docenteId;
+    const pregunta = await prisma.bancoPregunta.create({ data: { docenteId, periodoId, tema: 'Segundo Parcial', versionActual: 1 } });
+    const version = await prisma.versionPregunta.create({ data: { preguntaId: pregunta.id, numeroVersion: 1, enunciado: '¿Cuál es la opción correcta de control?' } });
+    const opciones = ['Correcta', 'Incorrecta 1', 'Incorrecta 2', 'Incorrecta 3', 'Incorrecta 4'];
+    await prisma.opcionPregunta.createMany({ data: opciones.map((texto, index) => ({ versionPreguntaId: version.id, texto, esCorrecta: index === 0 })) });
+    const bankQuestion = { id: pregunta.id, _id: pregunta.id, versionActual: 1, versiones: [{ numeroVersion: 1, enunciado: version.enunciado, opciones: opciones.map((texto, index) => ({ texto, esCorrecta: index === 0 })) }] };
+    await expect(construirBlueprintPlantilla([bankQuestion])).rejects.toMatchObject({ codigo: 'REACTIVO_LEGACY_SIN_VERIFICACION' });
+
+    const payload = {
+      clientRequestId: randomUUID(), contentHash: hashContenidoPregunta(bankQuestion, 1), respuestaDerivada: 'A',
+      razonamiento: 'La respuesta A se derivó de forma independiente para este reactivo sintético.',
+      opcionesRevision: ['A', 'B', 'C', 'D', 'E'].map((clave) => ({ clave, evaluacion: `Evaluación de control de opción ${clave}.`, misconception: `Error de control ${clave}.` })),
+      fuentes: [{ titulo: 'Fuente de prueba', referencia: 'Derivación sintética de la opción correcta para fixture.' }]
+    };
+    await request(app).post(`/api/banco-preguntas/${pregunta.id}/versiones/1/verificaciones`).set('Authorization', `Bearer ${token}`).send(payload).expect(201);
+    const blueprint = await construirBlueprintPlantilla([bankQuestion]);
+    expect(blueprint.items[0]).toMatchObject({ source: 'legacy', verificationId: expect.any(String), contentHash: payload.contentHash });
   });
 
   it('lista reactivos con versión vigente y restringe la lectura por docente', async () => {
@@ -609,6 +691,7 @@ describe('ingesta contractual de reactivos', () => {
     const preview = await request(app).post('/api/banco-preguntas/importaciones/preview').set('Authorization', `Bearer ${token}`).send(batch).expect(200);
     const confirmado = await request(app).post(`/api/banco-preguntas/importaciones/${preview.body.importId}/confirmar`).set('Authorization', `Bearer ${token}`).send({ planHash: preview.body.planHash, payload: batch }).expect(200);
     const reactivoId = String(confirmado.body.reactivoIds[0]);
+    await verificar(token, reactivoId);
     await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`).set('Authorization', `Bearer ${token}`).send({}).expect(200);
     const [publicado, reintentoPublicacion] = await Promise.all([
       request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/publicar`).set('Authorization', `Bearer ${token}`).send({}).expect(200),

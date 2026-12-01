@@ -1,6 +1,6 @@
 # Catálogo de rutas y operaciones API
 
-Generado desde los routers backend. 272 rutas documentadas; las operaciones CRUD y de dominio se muestran tal como existen. Este catálogo no inventa endpoints para modelos sin una ruta montada.
+Generado desde los routers backend. 277 rutas documentadas; las operaciones CRUD y de dominio se muestran tal como existen. Este catálogo no inventa endpoints para modelos sin una ruta montada.
 
 Los permisos y validadores se leen de los middlewares y llamadas `validarCuerpo` de cada router. Los schemas detallados de flujos críticos están en [`openapi.json`](./openapi.json); un validador `esquema...` apunta a la definición Zod del backend cuando el contrato amplio todavía no exporta campos en JSON Schema.
 
@@ -76,6 +76,8 @@ La concesión requiere consentimiento del docente y cada ruta conserva su permis
 | Analíticas | `/analiticas/calificaciones-csv` | GET | Bearer | analiticas:leer | — |
 | Analíticas | `/analiticas/calificaciones-html` | GET, POST | Bearer | analiticas:leer | esquemaExportarHtmlCalificaciones |
 | Analíticas | `/analiticas/calificaciones-xlsx` | GET | Bearer | analiticas:leer | — |
+| Analíticas | `/analiticas/calificaciones-xlsx/plantilla/descargar` | POST | Bearer | analiticas:leer | esquemaPeriodoPlantillaXlsxQuery |
+| Analíticas | `/analiticas/calificaciones-xlsx/plantilla/preview` | POST | Bearer | analiticas:leer | esquemaPeriodoPlantillaXlsxQuery |
 | Analíticas | `/analiticas/eventos-uso` | POST | Bearer | analiticas:leer | esquemaRegistrarEventosUso |
 | Analíticas | `/analiticas/exportar-csv` | POST | Bearer | analiticas:leer | esquemaExportarCsv |
 | Analíticas | `/analiticas/lista-academica-csv` | GET | Bearer | analiticas:leer | — |
@@ -139,6 +141,7 @@ La concesión requiere consentimiento del docente y cada ruta conserva su permis
 | Classroom | `/evaluaciones/v2/classroom/cursos/{courseId}/actividades` | GET | Bearer | classroom:pull | — |
 | Classroom | `/evaluaciones/v2/classroom/cursos/{courseId}/actividades/{courseWorkId}/contenido` | GET | Bearer | classroom:pull | — |
 | Classroom | `/evaluaciones/v2/classroom/cursos/{courseId}/alumnos` | GET | Bearer | classroom:pull | — |
+| Classroom | `/evaluaciones/v2/classroom/cursos/{courseId}/anuncios` | GET | Bearer | classroom:pull | — |
 | Classroom | `/evaluaciones/v2/classroom/cursos/{courseId}/importar-alumnos` | POST | Bearer | classroom:pull, alumnos:gestionar | esquemaImportarAlumnosClassroom |
 | Classroom | `/evaluaciones/v2/classroom/cursos/{courseId}/mapeo-alumnos` | PUT | Bearer | classroom:pull | esquemaActualizarMapeoAlumnosCurso |
 | Classroom | `/evaluaciones/v2/classroom/estado` | GET | Bearer | classroom:pull | — |
@@ -247,6 +250,7 @@ La concesión requiere consentimiento del docente y cada ruta conserva su permis
 | Reactivos | `/banco-preguntas/{preguntaId}/actualizar` | POST | Bearer | banco:gestionar | esquemaActualizarPregunta |
 | Reactivos | `/banco-preguntas/{preguntaId}/archivar` | POST | Bearer | banco:archivar | esquemaBodyVacioOpcional |
 | Reactivos | `/banco-preguntas/{preguntaId}/eliminar` | POST | Bearer | banco:archivar | esquemaBodyVacioOpcional |
+| Reactivos | `/banco-preguntas/{preguntaId}/versiones/{version}/verificaciones` | POST | Bearer | banco:revisar | esquemaRegistrarVerificacionReactivo |
 | Reactivos | `/banco-preguntas/importaciones` | GET | Bearer | banco:leer | — |
 | Reactivos | `/banco-preguntas/importaciones/{importId}` | GET | Bearer | banco:leer | — |
 | Reactivos | `/banco-preguntas/importaciones/{importId}/confirmar` | POST | Bearer | banco:ingestar | esquemaConfirmarReactivos |
@@ -261,6 +265,7 @@ La concesión requiere consentimiento del docente y cada ruta conserva su permis
 | Reactivos | `/banco-preguntas/reactivos/{reactivoId}/publicar` | POST | Bearer | banco:publicar | esquemaBodyVacioOpcional |
 | Reactivos | `/banco-preguntas/reactivos/{reactivoId}/retirar` | POST | Bearer | banco:publicar | esquemaBodyVacioOpcional |
 | Reactivos | `/banco-preguntas/reactivos/{reactivoId}/revisar` | POST | Bearer | banco:revisar | esquemaBodyVacioOpcional |
+| Reactivos | `/banco-preguntas/reactivos/{reactivoId}/verificaciones` | POST | Bearer | banco:revisar | esquemaRegistrarVerificacionReactivo |
 | Reactivos | `/banco-preguntas/reactivos/{reactivoId}/versiones` | GET | Bearer | banco:leer | — |
 | Reactivos | `/banco-preguntas/temas` | GET, POST | Bearer | banco:leer, banco:gestionar | esquemaCrearTemaBanco |
 | Reactivos | `/banco-preguntas/temas/{temaId}` | GET | Bearer | banco:leer | — |

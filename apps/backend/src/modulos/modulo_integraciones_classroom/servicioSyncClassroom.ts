@@ -16,7 +16,8 @@ import { MapeoClassroomAlumnoCurso } from './modeloMapeoClassroomAlumnoCurso.js'
 import { BitacoraSyncClassroom } from './modeloBitacoraSyncClassroom.js';
 import { calcularAcumuladoTareasPonderadoPorPuntos } from './calculoAcumuladoTareas.js';
 import { registrarEventoEntregaClassroom, registrarSnapshotsClassroomCortes } from './servicioHistorialClassroom.js';
-import { consultarActividadesClassroomPorTema } from './servicioConsultaActividadesClassroom.js';
+import { consultarActividadesClassroomPorTema, obtenerDetalleActividadClassroom } from './servicioConsultaActividadesClassroom.js';
+import { leerContenidoMaterialesGoogleDocs } from './servicioContenidoClassroom.js';
 import {
   classroomGet,
   listarCursosClassroom,
@@ -150,7 +151,7 @@ function calcularCalificacionDecimal(params: {
   if (maxPoints > 0) {
     return round4(clamp0a10((gradeRaw / maxPoints) * 10));
   }
-  return round4(clamp0a10(gradeRaw));
+  return null;
 }
 
 export type ActividadClassroomSeleccionada = {
@@ -160,7 +161,14 @@ export type ActividadClassroomSeleccionada = {
   descripcionEvidencia?: string;
   ponderacion?: number;
   corte?: number;
-  destinoColumna?: 'Tareas y Ejercicios 2do Parcial' | 'Practica 2do Parcial' | 'Excluir' | null;
+  destinoColumna?:
+    | 'Tareas y Ejercicios 1er Parcial'
+    | 'Practica 1er Parcial'
+    | 'Tareas y Ejercicios 2do Parcial'
+    | 'Practica 2do Parcial'
+    | 'Evaluación Continua Global'
+    | 'Excluir'
+    | null;
   activo?: boolean;
   faltantesConfirmados?: string[];
   reentregasConfirmadas?: string[];
@@ -224,7 +232,7 @@ type ResultadoActividad = {
   courseWorkTitle?: string;
   tituloEvidencia?: string;
   corte?: number;
-  destinoColumna?: 'Tareas y Ejercicios 2do Parcial' | 'Practica 2do Parcial' | 'Excluir' | null;
+  destinoColumna?: ActividadClassroomSeleccionada['destinoColumna'];
   submissionsProcesadas: number;
   matched: number;
   unmatched: number;
@@ -523,8 +531,11 @@ export async function listarActividadesPorCurso(docenteId: string, courseId: str
             ponderacion: numeroSeguro(mapeo.ponderacion) || 1,
             corte: Number.isFinite(Number(mapeo.corte)) ? Number(mapeo.corte) : undefined,
             destinoColumna:
+              mapeo.destinoColumna === 'Tareas y Ejercicios 1er Parcial' ||
+              mapeo.destinoColumna === 'Practica 1er Parcial' ||
               mapeo.destinoColumna === 'Tareas y Ejercicios 2do Parcial' ||
               mapeo.destinoColumna === 'Practica 2do Parcial' ||
+              mapeo.destinoColumna === 'Evaluación Continua Global' ||
               mapeo.destinoColumna === 'Excluir'
                 ? mapeo.destinoColumna
                 : undefined,
@@ -537,11 +548,8 @@ export async function listarActividadesPorCurso(docenteId: string, courseId: str
 }
 
 export async function obtenerContenidoActividadClassroom(docenteId: string, courseId: string, courseWorkId: string) {
-  const consulta = await consultarActividadesClassroomPorTema(docenteId, courseId);
-  const actividad = consulta.actividades.find((item) => normalizarTexto(item.id) === courseWorkId);
-  if (!actividad) {
-    throw new ErrorAplicacion('CLASSROOM_ACTIVIDAD_NO_ENCONTRADA', 'No se encontró la actividad solicitada en el curso.', 404);
-  }
+  const accessToken = await obtenerTokenAccesoClassroom(docenteId);
+  const actividad = await obtenerDetalleActividadClassroom(docenteId, courseId, courseWorkId, accessToken);
 
   const materials = Array.isArray(actividad.materials)
     ? actividad.materials.map((material) => ({
@@ -551,23 +559,12 @@ export async function obtenerContenidoActividadClassroom(docenteId: string, cour
       }))
     : [];
 
-  return {
-    id: normalizarTexto(actividad.id),
-    title: normalizarTexto(actividad.title),
-    description: normalizarTexto(actividad.description),
-    topicId: normalizarTexto(actividad.topicId) || null,
-    topicName: normalizarTexto(actividad.topicName) || null,
-    materials,
-    // La conexión OAuth actual concede lectura de Classroom, no de Google Drive.
-    // Se muestran los enlaces y metadatos sin intentar descargar archivos privados.
-    contenidos: materials.map((material) => ({
-      titulo: material.titulo,
-      ...(material.url ? { url: material.url } : {}),
-      texto: '',
-      error: 'EvaluaPro puede mostrar el material, pero no extraer su texto con los permisos actuales.'
-    })),
-    adjuntosOmitidos: 0
-  };
+  const contenido = await leerContenidoMaterialesGoogleDocs(accessToken, materials.map((material) => ({
+    tipo: material.tipo,
+    titulo: material.titulo,
+    enlace: material.url
+  })));
+  return { ...actividad, materials, ...contenido };
 }
 
 export async function obtenerAlumnosCursoClassroom(docenteId: string, periodoId: string, courseId: string) {
@@ -798,6 +795,13 @@ export async function sincronizarImportacionClassroom(params: {
             assignedGrade: submission.assignedGrade,
             maxPoints: courseWorkPayload.maxPoints
           });
+          if (
+            numeroOpcional(submission.assignedGrade) !== null &&
+            (numeroOpcional(courseWorkPayload.maxPoints) ?? 0) <= 0 &&
+            !resultadoActividad.errors.some((error) => error.mensaje.includes('no tiene maxPoints válido'))
+          ) {
+            resultadoActividad.errors.push({ mensaje: 'Classroom devolvió assignedGrade, pero la actividad no tiene maxPoints válido; la nota se deja sin normalizar.' });
+          }
 
           const existente = await EvidenciaEvaluacion.findOne({
             docenteId: params.docenteId,
@@ -825,11 +829,12 @@ export async function sincronizarImportacionClassroom(params: {
           );
           const puedeConfirmarFaltante = Boolean(
             candidatoFaltante &&
-            ((resultadoActividad.destinoColumna === 'Tareas y Ejercicios 2do Parcial' && resultadoActividad.corte === 2) ||
+            ((['Tareas y Ejercicios 1er Parcial', 'Practica 1er Parcial'].includes(String(resultadoActividad.destinoColumna)) && resultadoActividad.corte === 1) ||
+              (['Tareas y Ejercicios 2do Parcial', 'Practica 2do Parcial'].includes(String(resultadoActividad.destinoColumna)) && resultadoActividad.corte === 2) ||
               (resultadoActividad.corte === 3 && resultadoActividad.destinoColumna !== 'Excluir'))
           );
           if (faltanteSolicitado && !puedeConfirmarFaltante) {
-            const mensaje = `No se puede confirmar como faltante la entrega ${submissionId}: debe estar vencida, pendiente y asignada a evaluación continua de Corte 2 o Corte 3.`;
+            const mensaje = `No se puede confirmar como faltante la entrega ${submissionId}: debe estar vencida, pendiente y asignada a un destino académico válido del corte 1, 2 o Global.`;
             resultadoActividad.errors.push({ mensaje });
             errores.push({ courseId: actividad.courseId, courseWorkId: actividad.courseWorkId, mensaje });
           }

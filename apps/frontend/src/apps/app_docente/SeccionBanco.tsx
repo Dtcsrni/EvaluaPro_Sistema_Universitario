@@ -63,7 +63,23 @@ type ReactivoPendienteUi = {
     enunciado?: string;
     opciones?: Array<{ clave: string; texto: string; esCorrecta: boolean }>;
   } | null;
+  verificacion?: { estado: string; contentHash: string | null; verificacionId: string | null };
 };
+
+type VerificacionReactivoDraft = {
+  respuestaDerivada: string;
+  razonamiento: string;
+  tituloFuente: string;
+  referenciaFuente: string;
+  urlFuente: string;
+  evaluaciones: Record<string, string>;
+  misconceptions: Record<string, string>;
+};
+
+const crearBorradorVerificacion = (): VerificacionReactivoDraft => ({
+  respuestaDerivada: '', razonamiento: '', tituloFuente: '', referenciaFuente: '', urlFuente: '',
+  evaluaciones: {}, misconceptions: {}
+});
 
 function combinarReactivos(...listas: ReactivoPendienteUi[][]): ReactivoPendienteUi[] {
   const unicos = new Map<string, ReactivoPendienteUi>();
@@ -163,7 +179,8 @@ export function SeccionBanco({
   const [editando, setEditando] = useState(false);
   const [reactivosManualesPendientes, setReactivosManualesPendientes] = useState<ReactivoPendienteUi[]>([]);
   const [reactivosManualesRevision, setReactivosManualesRevision] = useState<ReactivoPendienteUi[]>([]);
-  const [reactivosAuditados, setReactivosAuditados] = useState<Map<string, string>>(new Map());
+  const [verificacionesDraft, setVerificacionesDraft] = useState<Map<string, VerificacionReactivoDraft>>(new Map());
+  const [guardandoVerificacionId, setGuardandoVerificacionId] = useState<string | null>(null);
   const [cargandoReactivosPendientes, setCargandoReactivosPendientes] = useState(false);
   const [errorReactivosPendientes, setErrorReactivosPendientes] = useState('');
   const [transicionManual, setTransicionManual] = useState(false);
@@ -177,6 +194,56 @@ export function SeccionBanco({
   const claveManualRef = useRef(nuevaClaveManual());
   const fechaManualRef = useRef(new Date().toISOString());
   const requestIdsMutacionTemaRef = useRef(new Map<string, string>());
+
+  function actualizarBorradorVerificacion(id: string, cambios: Partial<VerificacionReactivoDraft>) {
+    setVerificacionesDraft((actuales) => {
+      const siguiente = new Map(actuales);
+      siguiente.set(id, { ...(actuales.get(id) ?? crearBorradorVerificacion()), ...cambios });
+      return siguiente;
+    });
+  }
+
+  async function guardarVerificacionReactivo(reactivo: ReactivoPendienteUi) {
+    const borrador = verificacionesDraft.get(reactivo.id) ?? crearBorradorVerificacion();
+    const opciones = reactivo.version?.opciones ?? [];
+    if (!esReactivoAuditable(reactivo) || !['A', 'B', 'C', 'D', 'E'].includes(borrador.respuestaDerivada)
+      || borrador.razonamiento.trim().length < 20 || borrador.tituloFuente.trim().length < 3 || borrador.referenciaFuente.trim().length < 3
+      || opciones.some((opcion) => (borrador.evaluaciones[opcion.clave] ?? '').trim().length < 10)
+      || opciones.filter((opcion) => opcion.clave !== borrador.respuestaDerivada).some((opcion) => (borrador.misconceptions[opcion.clave] ?? '').trim().length < 3)) {
+      mostrarMensajeBanco('Completa la respuesta derivada, razonamiento, fuente y evaluación de las cinco opciones antes de guardar.', true);
+      return;
+    }
+    try {
+      setGuardandoVerificacionId(reactivo.id);
+      const sessionKey = `evaluapro-verificacion:${reactivo.id}:${reactivo.version?.contentHash}`;
+      let clientRequestId = sessionStorage.getItem(sessionKey);
+      if (!clientRequestId) {
+        clientRequestId = globalThis.crypto.randomUUID();
+        sessionStorage.setItem(sessionKey, clientRequestId);
+      }
+      const resultado = await enviarConPermiso('banco:revisar', `/banco-preguntas/reactivos/${encodeURIComponent(reactivo.id)}/verificaciones`, {
+        clientRequestId,
+        contentHash: reactivo.version?.contentHash,
+        respuestaDerivada: borrador.respuestaDerivada,
+        razonamiento: borrador.razonamiento.trim(),
+        opcionesRevision: opciones.map((opcion) => ({ clave: opcion.clave, evaluacion: borrador.evaluaciones[opcion.clave]?.trim(), ...(opcion.clave !== borrador.respuestaDerivada ? { misconception: borrador.misconceptions[opcion.clave]?.trim() } : {}) })),
+        fuentes: [{ titulo: borrador.tituloFuente.trim(), referencia: borrador.referenciaFuente.trim(), ...(borrador.urlFuente.trim() ? { url: borrador.urlFuente.trim() } : {}) }]
+      }, 'No tienes permiso para registrar verificaciones de reactivos.') as { verificacion?: { id: string; contentHash: string; disposicion: string; respuestaDerivada?: string; respuestaMarcada?: string } };
+      if (resultado.verificacion?.disposicion !== 'verificada') {
+        sessionStorage.removeItem(sessionKey);
+        mostrarMensajeBanco(`Respuesta derivada ${resultado.verificacion?.respuestaDerivada ?? 'desconocida'}; clave registrada ${resultado.verificacion?.respuestaMarcada ?? 'desconocida'}. Corrige el reactivo mediante una nueva versión y repite la revisión.`, true);
+        return;
+      }
+      setReactivosManualesPendientes((actuales) => actuales.map((item) => item.id === reactivo.id ? { ...item, verificacion: { estado: 'verificada', contentHash: reactivo.version?.contentHash ?? null, verificacionId: resultado.verificacion?.id ?? null } } : item));
+      setReactivosManualesRevision((actuales) => actuales.map((item) => item.id === reactivo.id ? { ...item, verificacion: { estado: 'verificada', contentHash: reactivo.version?.contentHash ?? null, verificacionId: resultado.verificacion?.id ?? null } } : item));
+      mostrarMensajeBanco('Verificación independiente guardada para esta versión.');
+    } catch (error) {
+      mostrarMensajeBanco(mensajeDeError(error, 'No se pudo guardar la verificación'), true);
+      notificarRecuperacionSesion(error);
+    } finally {
+      setGuardandoVerificacionId(null);
+    }
+  }
 
   const [temasBanco, setTemasBanco] = useState<TemaBanco[]>([]);
   const [cargandoTemas, setCargandoTemas] = useState(false);
@@ -250,10 +317,6 @@ export function SeccionBanco({
     setTemaId('');
   }, [periodoId, puedeLeer]);
 
-  useEffect(() => {
-    setReactivosAuditados(new Map());
-  }, [periodoId]);
-
   const refrescarTemas = useCallback(async () => {
     const solicitud = ++solicitudTemasRef.current;
     if (periodoTemasRef.current !== periodoId) {
@@ -309,7 +372,6 @@ export function SeccionBanco({
       periodoPendientesRef.current = periodoId;
       setReactivosManualesPendientes([]);
       setReactivosManualesRevision([]);
-      setReactivosAuditados(new Map());
     }
     setCargandoReactivosPendientes(true);
     setErrorReactivosPendientes('');
@@ -321,9 +383,6 @@ export function SeccionBanco({
       if (solicitud !== solicitudReactivosPendientesRef.current) return;
       setReactivosManualesPendientes(borradores);
       setReactivosManualesRevision(revision);
-      setReactivosAuditados((actuales) => new Map([...actuales].filter(([id, hash]) =>
-        revision.some((reactivo) => reactivo.id === id && reactivo.version?.contentHash === hash)
-      )));
     } catch (error) {
       if (solicitud !== solicitudReactivosPendientesRef.current) return;
       setErrorReactivosPendientes(mensajeDeError(error, 'No se pudo actualizar el estado de borradores y reactivos en revisión.'));
@@ -951,11 +1010,10 @@ export function SeccionBanco({
         const contenidoSinCambios = versionActual.length === fuente.length && fuente.every((reactivo) =>
           esReactivoAuditable(reactivo) &&
           actualesPorId.get(reactivo.id) === reactivo.version?.contentHash &&
-          reactivosAuditados.get(reactivo.id) === reactivo.version?.contentHash
+          reactivo.verificacion?.estado === 'verificada' && reactivo.verificacion.contentHash === reactivo.version?.contentHash
         );
         if (!contenidoSinCambios) {
           setReactivosManualesRevision(versionActual);
-          setReactivosAuditados(new Map());
           mostrarMensajeBanco('El banco cambió desde la última revisión o falta revisar algún reactivo. Vuelve a auditar los contenidos antes de publicar.', true);
           return;
         }
@@ -974,7 +1032,6 @@ export function SeccionBanco({
         setReactivosManualesRevision((actuales) => combinarReactivos(actuales, exitosos));
       } else {
         setReactivosManualesRevision(fuente.filter((reactivo) => fallidos.includes(reactivo.id)));
-        setReactivosAuditados(new Map());
       }
       mostrarMensajeBanco(fallidos.length > 0
         ? `${fallidos.length} reactivo(s) no pudieron cambiar de estado; puedes reintentar.`
@@ -986,8 +1043,13 @@ export function SeccionBanco({
     }
   }
 
+  const verificacionesBorradorCompletas = reactivosManualesPendientes.length > 0 && reactivosManualesPendientes.every((reactivo) =>
+    reactivo.verificacion?.estado === 'verificada'
+    && reactivo.verificacion.contentHash === reactivo.version?.contentHash
+  );
   const revisionCompleta = reactivosManualesRevision.length > 0 && reactivosManualesRevision.every((reactivo) =>
-    esReactivoAuditable(reactivo) && reactivosAuditados.get(reactivo.id) === reactivo.version?.contentHash
+    esReactivoAuditable(reactivo) && reactivo.verificacion?.estado === 'verificada'
+    && reactivo.verificacion.contentHash === reactivo.version?.contentHash
   );
 
   async function archivarPregunta(preguntaId: string) {
@@ -1109,9 +1171,12 @@ export function SeccionBanco({
             {errorReactivosPendientes && <p role="status">{errorReactivosPendientes}</p>}
           </div>
           <div className="banco-reactivos-import__queue-actions">
-            {reactivosManualesPendientes.length > 0 && <button type="button" className="button button-primary" disabled={transicionManual} onClick={() => void cambiarEstadoManual('revisar')}>Enviar a revisión ({reactivosManualesPendientes.length})</button>}
+            {reactivosManualesPendientes.length > 0 && <button type="button" className="button button-primary" disabled={transicionManual || !verificacionesBorradorCompletas} onClick={() => void cambiarEstadoManual('revisar')}>Enviar a revisión ({reactivosManualesPendientes.length})</button>}
             {reactivosManualesRevision.length > 0 && <button type="button" className="button button-primary" disabled={transicionManual || !revisionCompleta} onClick={() => void cambiarEstadoManual('publicar')}>Publicar revisados ({reactivosManualesRevision.length})</button>}
           </div>
+          {reactivosManualesPendientes.length > 0 && !verificacionesBorradorCompletas && (
+            <p className="nota" role="note">Cada borrador necesita una verificación independiente vigente de su respuesta y sus cinco opciones antes de pasar a revisión.</p>
+          )}
           {reactivosManualesRevision.length > 0 && !revisionCompleta && (
             <p className="nota" role="note">Abre cada reactivo en revisión, comprueba el enunciado, las cinco opciones y la clave oficial, y marca su casilla. La publicación solo se habilita cuando todos estén auditados.</p>
           )}
@@ -1123,6 +1188,8 @@ export function SeccionBanco({
                 <ol>
                   {reactivos.map((reactivo, index) => {
                     const enunciado = textoPlanoRico(String(reactivo.version?.enunciado ?? '')) || 'Enunciado no disponible';
+                    const borrador = verificacionesDraft.get(reactivo.id) ?? crearBorradorVerificacion();
+                    const verificacionVigente = reactivo.verificacion?.estado === 'verificada' && reactivo.verificacion.contentHash === reactivo.version?.contentHash;
                     return (
                       <li key={reactivo.id}>
                         <details>
@@ -1130,31 +1197,51 @@ export function SeccionBanco({
                           <p>{enunciado}</p>
                           <ol type="A">
                             {(reactivo.version?.opciones ?? []).map((opcion) => (
-                              <li key={opcion.clave}>
-                                <span>{textoPlanoRico(opcion.texto)}</span>
-                                {opcion.esCorrecta && <strong> · Clave oficial</strong>}
-                              </li>
+                              <li key={opcion.clave}><span>{textoPlanoRico(opcion.texto)}</span></li>
                             ))}
                             {!reactivo.version?.opciones?.length && <li>Opciones no disponibles en la consulta.</li>}
                           </ol>
-                          {estado === 'revisión' && (
-                            <>
-                              {!esReactivoAuditable(reactivo) && <p role="alert">No es posible auditar/publicar: requiere enunciado, cinco opciones A–E no vacías y exactamente una clave oficial.</p>}
-                              <label className="banco-manual-audit__confirmacion">
-                                <input
-                                  type="checkbox"
-                                  checked={esReactivoAuditable(reactivo) && reactivosAuditados.get(reactivo.id) === reactivo.version?.contentHash}
-                                  disabled={!esReactivoAuditable(reactivo)}
-                                  onChange={(event) => setReactivosAuditados((actuales) => {
-                                    const siguiente = new Map(actuales);
-                                    if (event.target.checked && reactivo.version?.contentHash) siguiente.set(reactivo.id, reactivo.version.contentHash);
-                                    else siguiente.delete(reactivo.id);
-                                    return siguiente;
-                                  })}
-                                />
-                                <span>Confirmo que revisé este enunciado, sus opciones y la clave oficial.</span>
+                          {!esReactivoAuditable(reactivo) && <p role="alert">No es posible verificar/publicar: requiere enunciado, cinco opciones A–E no vacías y exactamente una clave marcada.</p>}
+                          {verificacionVigente ? <p role="status">Respuesta y opciones verificadas para esta versión ({reactivo.version?.contentHash?.slice(0, 12)}…).</p> : (
+                            <fieldset className="banco-manual-audit__verificacion">
+                              <legend>Verificación independiente · versión {reactivo.version?.contentHash?.slice(0, 12)}</legend>
+                              <p>Resuelve el enunciado sin consultar la clave guardada. Evalúa cada opción; al guardar, EvaluaPro cotejará tu respuesta con la clave y conservará la evidencia ligada a este hash.</p>
+                              <label>Respuesta derivada
+                                <select value={borrador.respuestaDerivada} onChange={(event) => actualizarBorradorVerificacion(reactivo.id, { respuestaDerivada: event.target.value })}>
+                                  <option value="">Selecciona A–E</option>
+                                  {['A', 'B', 'C', 'D', 'E'].map((clave) => <option value={clave} key={clave}>{clave}</option>)}
+                                </select>
                               </label>
-                            </>
+                              <label>Razonamiento independiente
+                                <textarea value={borrador.razonamiento} onChange={(event) => actualizarBorradorVerificacion(reactivo.id, { razonamiento: event.target.value })} rows={3} />
+                              </label>
+                              <fieldset>
+                                <legend>Evaluación de cada respuesta</legend>
+                                {(reactivo.version?.opciones ?? []).slice().sort((a, b) => a.clave.localeCompare(b.clave)).map((opcion) => (
+                                  <div key={opcion.clave}>
+                                    <strong>{opcion.clave}. {textoPlanoRico(opcion.texto)}</strong>
+                                    <label>Por qué es correcta o incorrecta
+                                      <textarea value={borrador.evaluaciones[opcion.clave] ?? ''} onChange={(event) => actualizarBorradorVerificacion(reactivo.id, { evaluaciones: { ...borrador.evaluaciones, [opcion.clave]: event.target.value } })} rows={2} />
+                                    </label>
+                                    {opcion.clave !== borrador.respuestaDerivada && <label>Posible error conceptual
+                                      <input value={borrador.misconceptions[opcion.clave] ?? ''} onChange={(event) => actualizarBorradorVerificacion(reactivo.id, { misconceptions: { ...borrador.misconceptions, [opcion.clave]: event.target.value } })} />
+                                    </label>}
+                                  </div>
+                                ))}
+                              </fieldset>
+                              <label>Fuente fiable o referencia de la derivación · título
+                                <input value={borrador.tituloFuente} onChange={(event) => actualizarBorradorVerificacion(reactivo.id, { tituloFuente: event.target.value })} />
+                              </label>
+                              <label>Sección, página, fórmula o referencia concreta
+                                <input value={borrador.referenciaFuente} onChange={(event) => actualizarBorradorVerificacion(reactivo.id, { referenciaFuente: event.target.value })} />
+                              </label>
+                              <label>URL oficial (opcional)
+                                <input type="url" value={borrador.urlFuente} onChange={(event) => actualizarBorradorVerificacion(reactivo.id, { urlFuente: event.target.value })} />
+                              </label>
+                              <button type="button" className="button button-secondary" disabled={!esReactivoAuditable(reactivo) || guardandoVerificacionId === reactivo.id} onClick={() => void guardarVerificacionReactivo(reactivo)}>
+                                {guardandoVerificacionId === reactivo.id ? 'Guardando…' : 'Guardar verificación independiente'}
+                              </button>
+                            </fieldset>
                           )}
                         </details>
                       </li>

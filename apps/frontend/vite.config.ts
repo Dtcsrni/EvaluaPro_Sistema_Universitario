@@ -41,6 +41,15 @@ function leerVersionHub(envDir: string): string {
   }
 }
 
+function leerBuildMarker(): string {
+  const buildId = String(process.env.EVALUAPRO_BUILD_ID || '').trim().toLowerCase();
+  if (!buildId) return '';
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(buildId)) {
+    throw new Error('EVALUAPRO_BUILD_ID debe ser un UUID v4 válido.');
+  }
+  return `EP_BUILD_ID:${buildId}`;
+}
+
 function leerMetaApp(envDir: string): MetaApp {
   const fallback: MetaApp = { appVersion: '0.0.0', displayVersion: '0.0.0', hubVersion: '0.0.0', appName: 'evaluapro', developerName: '' };
   try {
@@ -139,6 +148,7 @@ export default defineConfig(({ mode }) => {
   const esPruebas = modoRuntime === 'test';
   validarGoogleBuild(env);
   const { appVersion, displayVersion, hubVersion, appName, developerName } = leerMetaApp(envDir);
+  const buildMarker = leerBuildMarker();
   const omrPolicy = leerPoliticaOmr(envDir);
   const developerNameResolved = String(env.EVALUAPRO_DEVELOPER_NAME || developerName || 'Equipo EvaluaPro');
   const developerRoleResolved = String(env.EVALUAPRO_DEVELOPER_ROLE || 'Desarrollo');
@@ -154,6 +164,7 @@ export default defineConfig(({ mode }) => {
     define: {
       'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion),
       'import.meta.env.VITE_HUB_VERSION': JSON.stringify(hubVersion),
+      'import.meta.env.VITE_EVALUAPRO_BUILD_MARKER': JSON.stringify(buildMarker),
       'import.meta.env.VITE_APP_DISPLAY_VERSION': JSON.stringify(displayVersion),
       'import.meta.env.VITE_EVALUAPRO_MODE': JSON.stringify(esPruebas ? 'test' : esDesarrollo ? 'dev' : 'prod'),
       'import.meta.env.VITE_APP_NAME': JSON.stringify(appName),

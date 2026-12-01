@@ -348,7 +348,7 @@ export function PlantillasConsolaGeneracion({
               </label>
               <p id="plantillas-variante-comun-ayuda" role={varianteComunLote ? 'alert' : 'note'} className="ayuda">
                 {varianteComunLote
-                  ? 'Advertencia: todos recibirán el mismo orden de preguntas y opciones, lo que facilita compartir copias del formulario y también las respuestas. Cada examen conservará su QR y folio propios. Se pedirá confirmación antes de generar.'
+                  ? 'Advertencia: los reactivos comunes conservan el mismo orden de opciones; la selección, el orden y la cantidad de preguntas pueden variar para respetar el límite físico de páginas. Esto puede facilitar que se compartan respuestas. Cada examen conserva QR y folio propios, y una copia solo se califica si su variante y clave coinciden con el formulario.'
                   : 'El orden de preguntas y opciones se genera por separado para cada alumno.'}
               </p>
             </fieldset>

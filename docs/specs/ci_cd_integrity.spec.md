@@ -1,8 +1,8 @@
 ---
 id: SPEC-CI-CD-INTEGRITY
 titulo: Integridad y seguridad de ciclos CI/CD
-version: 1.2.7
-fecha: 2026-11-19
+version: 1.2.8
+fecha: 2026-11-30
 autor: Codex / Agente IA
 modulo: devops
 estado: approved
@@ -26,6 +26,7 @@ Los workflows de CI/CD deben limitar el token a la función del job y evitar que
 - **REQ-010:** La cobertura porcentual de diff se informa solo como diagnóstico salvo que una invocación declare explícitamente un umbral; ningún umbral global arbitrario bloquea PR. Las suites completas permanecen en schedule/dispatch completo; los reportes integrales de cobertura quedan solo en dispatch completo explícito.
 - **REQ-011:** En PR, los gates funcionales extendidos se activan por grupo de rutas que corresponda al comportamiento modificado; cambios de CI/política ejecutan contratos de CI sin escalar automáticamente a toda la suite. OMR, calificación, PDF, privacidad, rendimiento y arquitectura deben tener grupos independientes. Los cambios de runtime compartido conservan la escalación `full-core`; schedule y `force_full_ci` conservan la validación integral.
 - **REQ-012:** Las pruebas de configuración de producción deben generar secretos JWT válidos para su propia política; al usar valores aleatorios, repetir el sorteo si contienen alguna secuencia que el validador clasifica como insegura.
+- **REQ-013:** El contrato PowerShell que valida un snapshot JSON en memoria del Installer Hub se ejecuta en Windows, su sistema destino; Linux omite únicamente ese caso cuando el runtime PowerShell/.NET del runner no puede cargar `System.ObjectModel`, y la suite Windows conserva el caso y todos sus asserts.
 
 ## Criterios de Aceptación
 - **AC-001 (REQ-001):** Las pruebas de contrato enumeran workflows read-only y fallan si pierden `contents: read` o habilitan permisos de escritura.
@@ -40,6 +41,7 @@ Los workflows de CI/CD deben limitar el token a la función del job y evitar que
 - **AC-010 (REQ-010):** Los contratos comprueban que la cobertura del diff corre sin umbral por defecto y que el workflow de PR no define un gate porcentual; los umbrales solo se aplican cuando se pasan explícitamente.
 - **AC-011 (REQ-011):** Pruebas del mapa affected verifican que CI/release y backend no relacionado no activan gates funcionales globales, que cada grupo especializado ejecuta sus gates y que runtime compartido/schedule retienen escalación completa.
 - **AC-012 (REQ-012):** `scripts/tests/security-env-check.test.mjs` pasa incluso cuando un secreto hexadecimal aleatorio contiene `1234`; el proceso de selección vuelve a sortear antes de invocar el validador.
+- **AC-013 (REQ-013):** `scripts/tests/ci-workflow-contract.test.mjs` verifica que el caso exacto se omite solo fuera de Windows y que `.github/workflows/ci-installer-windows.yml` ejecuta `npm run test:installer-hub:contract` en `windows-latest`; en Windows los asserts del snapshot permanecen activos.
 
 ## Matriz de Trazabilidad
 
@@ -57,3 +59,4 @@ Los workflows de CI/CD deben limitar el token a la función del job y evitar que
 | REQ-010 | Cobertura diagnóstica sin umbral universal; umbral únicamente explícito | `scripts/tests/ci-workflow-contract.test.mjs` | Implementado |
 | REQ-011 | Ejecutar gates extendidos solo para módulos afectados y mantener full-core en runtime compartido | `scripts/tests/affected-ci-resolver.test.mjs`; `scripts/tests/ci-workflow-contract.test.mjs` | Implementado |
 | REQ-012 | Evitar falsos fallos aleatorios al generar JWT de prueba de producción | `scripts/tests/security-env-check.test.mjs` | Validado en CI Checks run `39675447515` |
+| REQ-013 | Validar el snapshot PowerShell en memoria en Windows y omitir solo ese caso en Linux | `scripts/tests/installer-hub-contract.test.mjs`; `scripts/tests/ci-workflow-contract.test.mjs` | Implementado; tests focales locales aprobados; CI del SHA actualizado pendiente |

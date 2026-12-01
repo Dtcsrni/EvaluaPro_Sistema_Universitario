@@ -4,7 +4,7 @@
  * Responsabilidad: Modulo interno del sistema.
  * Limites: Mantener contrato y comportamiento observable del modulo.
  */
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import QRCode from 'qrcode';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -82,6 +82,24 @@ async function crearPreguntaCanonica(
     .send({ planHash: preview.body.planHash, payload: lote })
     .expect(200);
   const reactivoId = String(confirmado.body.reactivoIds[0]);
+
+  const detalle = await request(app)
+    .get(`/api/banco-preguntas/reactivos/${reactivoId}`)
+    .set(auth)
+    .expect(200);
+  const opciones = detalle.body.reactivo.version.opciones as Array<{ clave: string }>;
+  await request(app)
+    .post(`/api/banco-preguntas/reactivos/${reactivoId}/verificaciones`)
+    .set(auth)
+    .send({
+      clientRequestId: randomUUID(),
+      contentHash: detalle.body.reactivo.version.contentHash,
+      respuestaDerivada: 'A',
+      razonamiento: 'La opción A coincide con la solución derivada para este reactivo de prueba.',
+      opcionesRevision: opciones.map((opcion) => ({ clave: opcion.clave, evaluacion: `Evaluación de control de ${opcion.clave}.` })),
+      fuentes: [{ titulo: 'Referencia de fixture', referencia: 'Respuesta de control conocida para las pruebas del payload OMR.' }]
+    })
+    .expect(201);
 
   await request(app)
     .post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`)
@@ -664,6 +682,7 @@ describe('calificación OMR payload estricto', () => {
       .expect(409);
 
     expect(respuesta.body.error.codigo).toBe('OMR_QR_FIRMA_INVALIDA');
+    expect(await prisma.calificacion.count({ where: { examenGeneradoId: base.examenGeneradoId } })).toBe(0);
   });
 
   it('valida el QR corto exacto, pero exige las capturas originales antes de calificar', async () => {

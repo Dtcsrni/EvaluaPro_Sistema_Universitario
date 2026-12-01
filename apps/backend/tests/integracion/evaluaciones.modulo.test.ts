@@ -522,7 +522,7 @@ describe('módulo evaluaciones (LISC)', () => {
   });
 
   describe('política de confianza OMR (SPEC-OMR-CUARENTENA-RETENCION)', () => {
-    it('bloquea páginas sin confianza global suficiente y puntúa marcas inválidas como incorrectas', async () => {
+    it('bloquea páginas con baja confianza o ambigüedad global extrema', async () => {
       const { evaluarAutoCalificableOmr } = await import('../../src/modulos/modulo_escaneo_omr/politicaAutoCalificacionOmr.js');
 
       // REQ-001: Baja confianza (0.25 <= 0.30) fuerza hardStop y autocalificableOmr = false
@@ -536,8 +536,7 @@ describe('módulo evaluaciones (LISC)', () => {
       expect(bajaConfianza.hardStop).toBe(true);
       expect(bajaConfianza.autoCalificableOmr).toBe(false);
 
-      // Una proporción alta de respuestas ambiguas no bloquea por sí sola:
-      // cada respuesta sin opción se puntuará como incorrecta si la página es legible.
+      // REQ-001: ratioAmbiguas >= 0.85 activa hardStop, aunque calidad y confianza sean altas.
       const altaAmbiguedad = evaluarAutoCalificableOmr({
         estadoAnalisis: 'ok',
         calidadPagina: 0.8,
@@ -545,8 +544,9 @@ describe('módulo evaluaciones (LISC)', () => {
         ratioAmbiguas: 0.9,
         coberturaDeteccion: 0.9
       });
-      expect(altaAmbiguedad.hardStop).toBe(false);
-      expect(altaAmbiguedad.autoCalificableOmr).toBe(true);
+      expect(altaAmbiguedad.hardStop).toBe(true);
+      expect(altaAmbiguedad.autoCalificableOmr).toBe(false);
+      expect(altaAmbiguedad.motivos).toContain('ratio_ambiguas_hard_stop');
 
       // REQ-001: Rechazado por calidad fuerza hardStop
       const rechazadoCalidad = evaluarAutoCalificableOmr({

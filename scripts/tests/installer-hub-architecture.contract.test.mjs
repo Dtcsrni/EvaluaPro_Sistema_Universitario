@@ -97,6 +97,7 @@ test('versiones de monorepo, payload y Hub se mantienen alineadas', () => {
   assert.equal(hubVersionMetadata.displayVersion, hubVersionMetadata.version);
   assert.match(msiBuild, /appVersionMetadata\.version/);
   assert.match(msiBuild, /hubVersionMetadata\.version/);
+  assert.match(msiBuild, /\$payloadVersion -ne \[string\]\$hubVersionMetadata\.version/);
   const packages = [
     ['apps/backend/package.json', 'apps/backend/package-lock.json', 'apps/backend'],
     ['apps/frontend/package.json', 'apps/frontend/package-lock.json', 'apps/frontend'],

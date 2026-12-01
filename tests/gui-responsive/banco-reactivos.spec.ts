@@ -68,7 +68,26 @@ async function crearXlsxReactivos(batch: ReturnType<typeof loteValido>) {
 
 async function auditarYPublicarReactivo(page: import('@playwright/test').Page) {
   const flujo = page.getByRole('region', { name: 'Flujo de revisión manual' });
-  await flujo.getByRole('button', { name: 'Enviar a revisión (1)', exact: true }).click();
+  const enviarRevision = flujo.getByRole('button', { name: /Enviar a revisión \(1\)/ });
+  await expect(enviarRevision).toBeDisabled();
+  const borrador = flujo.locator('.banco-manual-audit').filter({ hasText: 'Auditar contenido en borrador (1)' });
+  if (!await borrador.locator(':scope > ol').isVisible()) await borrador.locator(':scope > summary').click();
+  const reactivoBorrador = borrador.locator('ol > li').first().locator('details');
+  await reactivoBorrador.locator(':scope > summary').click();
+  await reactivoBorrador.getByLabel('Respuesta derivada').selectOption('A');
+  await reactivoBorrador.getByLabel('Razonamiento independiente').fill('La evidencia respalda la opción A; resolví sin consultar la clave almacenada.');
+  const evaluaciones = reactivoBorrador.getByLabel('Por qué es correcta o incorrecta');
+  await expect(evaluaciones).toHaveCount(5);
+  for (let index = 0; index < 5; index += 1) await evaluaciones.nth(index).fill(`Evaluación independiente suficiente de la opción ${String.fromCharCode(65 + index)}.`);
+  const distractores = reactivoBorrador.getByLabel('Posible error conceptual');
+  await expect(distractores).toHaveCount(4);
+  for (let index = 0; index < 4; index += 1) await distractores.nth(index).fill(`Confunde el criterio con la alternativa ${String.fromCharCode(66 + index)}.`);
+  await reactivoBorrador.getByLabel('Fuente fiable o referencia de la derivación · título').fill('Fuente de control E2E');
+  await reactivoBorrador.getByLabel('Sección, página, fórmula o referencia concreta').fill('Sección de respuesta correcta del fixture E2E.');
+  await reactivoBorrador.getByRole('button', { name: 'Guardar verificación independiente' }).click();
+  await expect(page.getByText(/Verificación independiente guardada para esta versión/)).toBeVisible();
+  await expect(enviarRevision).toBeEnabled();
+  await enviarRevision.click();
   const revision = flujo.locator('.banco-manual-audit').filter({ hasText: 'Auditar contenido en revisión (1)' });
   await expect(revision).toBeVisible();
   if (!await revision.locator(':scope > ol').isVisible()) await revision.locator(':scope > summary').click();
@@ -76,10 +95,8 @@ async function auditarYPublicarReactivo(page: import('@playwright/test').Page) {
   await reactivo.locator(':scope > summary').click();
   const opciones = reactivo.locator('ol[type="A"] > li');
   await expect(opciones).toHaveCount(5);
-  await expect(opciones.filter({ hasText: 'Clave oficial' })).toHaveCount(1);
+  await expect(opciones.filter({ hasText: 'Clave oficial' })).toHaveCount(0);
   const publicar = flujo.getByRole('button', { name: 'Publicar revisados (1)', exact: true });
-  await expect(publicar).toBeDisabled();
-  await reactivo.getByRole('checkbox', { name: /Confirmo que revisé este enunciado/i }).check();
   await expect(publicar).toBeEnabled();
   await publicar.click();
   await expect(page.getByText('Reactivos revisados y publicados.', { exact: true })).toBeVisible({ timeout: 20_000 });

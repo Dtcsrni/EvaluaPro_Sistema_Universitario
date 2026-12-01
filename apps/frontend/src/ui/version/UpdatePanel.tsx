@@ -9,6 +9,7 @@ import type { ReactElement } from 'react';
 export type UpdatePanelStatus = {
   state: string;
   availableVersion?: string;
+  availableHubVersion?: string;
   lastError?: string;
   diffSummary?: {
     counts?: {
@@ -46,7 +47,7 @@ export function UpdatePanel(props: UpdatePanelProps): ReactElement {
     <section aria-label="Panel de actualización">
       <h2>Actualización</h2>
       <p data-testid="update-state">Estado: {state}</p>
-      <p data-testid="update-version">Versión: {status.availableVersion || '-'}</p>
+      <p data-testid="update-version">App: {status.availableVersion || '-'} · Hub: {status.availableHubVersion || '-'}</p>
       <p data-testid="update-progress">Descarga: {pct}%</p>
       <p data-testid="update-diff-summary">{summaryText}</p>
       <p data-testid="update-error">{status.lastError ? `Error: ${status.lastError}` : 'Sin errores'}</p>

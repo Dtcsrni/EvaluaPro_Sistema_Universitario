@@ -18,6 +18,7 @@ import { presentarCalificacionExtraordinaria } from '../modulo_calificacion/inde
 import { COLUMNAS_LISTA_ACADEMICA, ListaAcademicaFila } from './tiposListaAcademica.js';
 import { generarDocxListaAcademica } from './servicioExportacionDocx.js';
 import { generarXlsxCalificacionesProduccion } from './servicioExportacionXlsxCalificaciones.js';
+import { completarPlantillaCalificaciones, previsualizarPlantillaCalificaciones } from './servicioPlantillaCalificaciones.js';
 import { generarHtmlCalificaciones } from './servicioExportacionHtmlCalificaciones.js';
 import { construirManifiestoIntegridadLista, serializarManifiestoEstable } from './servicioFirmaIntegridad.js';
 import { registrarExportacionLista } from '../../compartido/observabilidad/metrics.js';
@@ -308,6 +309,33 @@ export async function exportarXlsxCalificaciones(req: SolicitudDocente, res: Res
   );
   res.setHeader('Content-Disposition', 'attachment; filename="calificaciones-produccion.xlsx"');
   res.send(xlsx);
+}
+
+async function obtenerContextoPlantillaCalificaciones(req: SolicitudDocente) {
+  const docenteId = obtenerDocenteId(req);
+  const periodoId = String(req.query.periodoId || '').trim();
+  if (!periodoId) throw new ErrorAplicacion('DATOS_INVALIDOS', 'periodoId requerido', 400);
+  if (!req.file?.buffer) throw new ErrorAplicacion('ARCHIVO_REQUERIDO', 'Selecciona una plantilla XLSX.', 400);
+  const periodo = await prisma.periodo.findFirst({ where: { id: periodoId, docenteId } });
+  if (!periodo) throw new ErrorAplicacion('PERIODO_NO_ENCONTRADO', 'Periodo no encontrado', 404);
+  const datos = await cargarDatosListaAcademica(docenteId, periodoId);
+  return { periodo, filas: datos.filas, archivo: req.file.buffer };
+}
+
+export async function previsualizarExportacionPlantillaCalificaciones(req: SolicitudDocente, res: Response) {
+  const contexto = await obtenerContextoPlantillaCalificaciones(req);
+  const { preview } = await previsualizarPlantillaCalificaciones(contexto.archivo, contexto.filas);
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.json({ ok: true, ...preview });
+}
+
+export async function exportarCalificacionesEnPlantilla(req: SolicitudDocente, res: Response) {
+  const contexto = await obtenerContextoPlantillaCalificaciones(req);
+  const { buffer } = await completarPlantillaCalificaciones(contexto.archivo, contexto.filas);
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', 'attachment; filename="lista-calificaciones-actualizada.xlsx"');
+  res.send(buffer);
 }
 
 export async function exportarHtmlCalificaciones(req: SolicitudDocente, res: Response) {

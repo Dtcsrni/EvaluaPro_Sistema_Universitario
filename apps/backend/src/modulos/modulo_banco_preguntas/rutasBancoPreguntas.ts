@@ -29,6 +29,7 @@ import {
   esquemaCrearPregunta,
   esquemaConfirmarReactivos,
 	esquemaPreviewImportacionReactivos,
+	esquemaRegistrarVerificacionReactivo,
 	esquemaRegistrarCalibracionReactivo,
 	esquemaMoverPreguntasTemaBanco,
 	esquemaQuitarTemaBanco
@@ -45,6 +46,8 @@ import {
 	listarImportacionesReactivosControlador,
 	previsualizarImportacionReactivos,
 	publicarReactivoControlador,
+	registrarVerificacionReactivoControlador,
+	registrarVerificacionReactivoLegacyControlador,
 	retirarReactivoControlador,
 	revisarReactivoControlador,
 	registrarCalibracionReactivoControlador
@@ -95,6 +98,8 @@ router.post(
 );
 router.get('/reactivos', requerirPermiso('banco:leer'), listarReactivosControlador);
 router.get('/reactivos/:reactivoId', requerirPermiso('banco:leer'), obtenerReactivoControlador);
+router.post('/:preguntaId/versiones/:version/verificaciones', requerirPermiso('banco:revisar'), validarCuerpo(esquemaRegistrarVerificacionReactivo, { strict: true }), registrarVerificacionReactivoLegacyControlador);
+router.post('/reactivos/:reactivoId/verificaciones', requerirPermiso('banco:revisar'), validarCuerpo(esquemaRegistrarVerificacionReactivo, { strict: true }), registrarVerificacionReactivoControlador);
 router.post('/reactivos/:reactivoId/publicar', requerirPermiso('banco:publicar'), validarCuerpo(esquemaBodyVacioOpcional, { strict: true }), publicarReactivoControlador);
 router.post('/reactivos/:reactivoId/revisar', requerirPermiso('banco:revisar'), validarCuerpo(esquemaBodyVacioOpcional, { strict: true }), revisarReactivoControlador);
 router.post('/reactivos/:reactivoId/retirar', requerirPermiso('banco:publicar'), validarCuerpo(esquemaBodyVacioOpcional, { strict: true }), retirarReactivoControlador);

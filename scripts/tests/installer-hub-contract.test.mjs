@@ -199,7 +199,7 @@ $r = Read-EvaluaProInstallerRequest`
   }
 });
 
-test('el contrato valida el snapshot elevado desde memoria sin volver a leer una ruta', () => {
+test('el contrato valida el snapshot elevado desde memoria sin volver a leer una ruta', { skip: process.platform !== 'win32' }, () => {
   const operationId = '9e27c568-1f58-4d68-9fa2-5f52a811e77d';
   const requestJson = JSON.stringify({
     schemaVersion: 1,
@@ -3254,6 +3254,8 @@ test('script de release manifest incluye contrato extendido de build/deployment/
   const script = fs.readFileSync(path.join(root, 'scripts', 'generate-installer-release-manifest.ps1'), 'utf8');
   assert.match(script, /build\s*=\s*\[ordered\]@{/);
   assert.match(script, /commit\s*=\s*\$commit/);
+  assert.match(script, /hubVersion\s*=\s*\$Version/);
+  assert.match(script, /appVersion\s*=\s*\$AppVersion/);
   assert.match(script, /artifacts\s*=\s*\$artifacts/);
   assert.match(script, /flavors\s*=\s*\$flavors/);
   assert.match(script, /\[string\]\$FlavorId/);
@@ -3481,6 +3483,25 @@ test('SPEC-094: el helper nativo conserva la base existente y aísla instalacion
   assert.match(config, /Path\.Combine\(Environment\.GetFolderPath\(Environment\.SpecialFolder\.CommonApplicationData\), "EvaluaPro", "data"\)/);
   assert.match(config, /BACKEND_DATA_DIR_DEV/);
   assert.match(config, /BACKEND_DATA_DIR_PROD/);
+});
+
+test('SPEC-094 REQ-010: el helper nativo crea y conserva el keyring OMR separado del JWT', () => {
+  const helper = fs.readFileSync(path.join(root, 'packaging', 'wix', 'BurnBootstrapperApp', 'NativeInstallerHelper.cs'), 'utf8');
+  const config = helper.match(/private static void ConfigureRuntime\([\s\S]*?\n    private static void EnsureOmrSigningConfig/)?.[0] || '';
+  const signing = helper.match(/private static void EnsureOmrSigningConfig\([\s\S]*?\n    private static void EnsureSqlite/)?.[0] || '';
+
+  assert.match(config, /EnsureOmrSigningConfig\(values\)/, 'la ruta nativa de post-install debe configurar la firma OMR');
+  assert.match(signing, /RandomNumberGenerator\.GetBytes\(48\)/, 'una clave nueva debe ser aleatoria y de alta entropía');
+  assert.match(signing, /OMR_QR_HMAC_KEY_ID/);
+  assert.match(signing, /OMR_QR_HMAC_SECRET/);
+  assert.match(signing, /OMR_QR_HMAC_SECRETS_JSON/);
+  assert.match(signing, /entry\.Name, "\^\[A-Za-z0-9_-\]\{1,20\}\$"/, 'el keyring debe respetar el contrato de keyId del backend');
+  assert.match(signing, /keyRing\[keyId\] = activeSecret/);
+  assert.match(signing, /legacyKeyId = "QR-H1-V1"[\s\S]*?keyId = "qr-h1-v2"/,
+    'el JWT preexistente solo se conserva como candidato histórico y nunca como clave activa de firma');
+  assert.match(signing, /keyRing\.Count > 0 \|\| keyIdWasConfigured[\s\S]*?throw new InvalidDataException/,
+    'una configuración incompleta debe abortar sin reemplazar claves anteriores');
+  assert.doesNotMatch(signing, /activeSecret\s*=\s*legacyJwt/);
 });
 
 test('SPEC-102 REQ-004: el backup de desinstalación respeta la opción GUI y comprueba el ZIP privado', () => {

@@ -12,6 +12,7 @@ import { clienteApi } from './clienteApiDocente';
 import type {
   ClassroomActividad,
   ClassroomActividadContenido,
+  ClassroomAnuncio,
   ClassroomAlumnoCurso,
   ClassroomAlumnoLocal,
   ClassroomCurso,
@@ -27,11 +28,33 @@ type ActividadEditable = {
   descripcionEvidencia: string;
   ponderacion: string;
   corte: string;
+  destinoColumna: string;
   activo: boolean;
 };
 
 function normalizarBusqueda(valor: unknown): string {
   return String(valor ?? '').trim().toLowerCase();
+}
+
+function corteSugerido(actividad: ClassroomActividad): string {
+  const tema = normalizarBusqueda(actividad.topicName);
+  if (tema.includes('global') || tema.includes('tercer') || tema.includes('3er') || tema.includes('corte 3')) return '3';
+  if (tema.includes('segundo') || tema.includes('2do') || tema.includes('2o')) return '2';
+  return '1';
+}
+
+function destinoSugerido(actividad: ClassroomActividad, corte: string): string {
+  const titulo = normalizarBusqueda(actividad.title).replace(/\s+/g, ' ');
+  const esIntegradora = titulo === 'integradora';
+  if (corte === '3') return 'Evaluación Continua Global';
+  if (corte === '2') return esIntegradora ? 'Practica 2do Parcial' : 'Tareas y Ejercicios 2do Parcial';
+  return esIntegradora ? 'Practica 1er Parcial' : 'Tareas y Ejercicios 1er Parcial';
+}
+
+function destinosDisponibles(corte: string): readonly string[] {
+  if (corte === '3') return ['Evaluación Continua Global', 'Excluir'];
+  if (corte === '2') return ['Tareas y Ejercicios 2do Parcial', 'Practica 2do Parcial', 'Excluir'];
+  return ['Tareas y Ejercicios 1er Parcial', 'Practica 1er Parcial', 'Excluir'];
 }
 
 function apiOrigin(): string {
@@ -57,6 +80,11 @@ export function CentroClassroom({
   const [cursos, setCursos] = useState<ClassroomCurso[]>([]);
   const [courseIdSeleccionado, setCourseIdSeleccionado] = useState('');
   const [actividades, setActividades] = useState<ClassroomActividad[]>([]);
+  const [actividadesCompletas, setActividadesCompletas] = useState(true);
+  const [anuncios, setAnuncios] = useState<ClassroomAnuncio[]>([]);
+  const [anunciosCompletos, setAnunciosCompletos] = useState(true);
+  const [anunciosCodigoError, setAnunciosCodigoError] = useState('');
+  const [cargandoAnuncios, setCargandoAnuncios] = useState(false);
   const [actividadIdsSeleccionados, setActividadIdsSeleccionados] = useState<string[]>([]);
   const [edicionActividades, setEdicionActividades] = useState<Record<string, ActividadEditable>>({});
   const [busquedaActividades, setBusquedaActividades] = useState('');
@@ -153,24 +181,29 @@ export function CentroClassroom({
     setCargandoActividades(true);
     setContenidoPorActividad({});
     try {
-      const respuesta = await clienteApi.obtener<{ actividades: ClassroomActividad[] }>(
+      const respuesta = await clienteApi.obtener<{ actividades: ClassroomActividad[]; completa?: boolean }>(
         `/evaluaciones/v2/classroom/cursos/${encodeURIComponent(courseId)}/actividades?periodoId=${encodeURIComponent(periodoId)}`
       );
       const lista = Array.isArray(respuesta.actividades) ? respuesta.actividades : [];
       setActividades(lista);
+      setActividadesCompletas(respuesta.completa !== false);
       setEdicionActividades(
         Object.fromEntries(
           lista.map((actividad) => [
             actividad.id,
-            {
+            (() => {
+              const corte = String(actividad.mapeo?.corte ?? corteSugerido(actividad));
+              return {
               courseId,
               courseWorkId: actividad.id,
               tituloEvidencia: actividad.mapeo?.tituloEvidencia ?? actividad.title ?? '',
               descripcionEvidencia: actividad.mapeo?.descripcionEvidencia ?? actividad.description ?? '',
               ponderacion: String(actividad.mapeo?.ponderacion ?? 1),
-              corte: actividad.mapeo?.corte ? String(actividad.mapeo.corte) : '1',
+              corte,
+              destinoColumna: actividad.mapeo?.destinoColumna || destinoSugerido(actividad, corte),
               activo: actividad.mapeo?.activo !== false
-            }
+              };
+            })()
           ])
         )
       );
@@ -180,6 +213,26 @@ export function CentroClassroom({
       setCargandoActividades(false);
     }
   }, [periodoId]);
+
+  const cargarAnuncios = useCallback(async (courseId: string) => {
+    if (!courseId) return;
+    setCargandoAnuncios(true);
+    try {
+      const respuesta = await clienteApi.obtener<{ anuncios: ClassroomAnuncio[]; completa?: boolean; errores?: Array<{ codigo?: string }> }>(
+        `/evaluaciones/v2/classroom/cursos/${encodeURIComponent(courseId)}/anuncios`
+      );
+      setAnuncios(Array.isArray(respuesta.anuncios) ? respuesta.anuncios : []);
+      setAnunciosCompletos(respuesta.completa !== false);
+      setAnunciosCodigoError(String(respuesta.errores?.[0]?.codigo ?? ''));
+    } catch (error) {
+      setAnuncios([]);
+      setAnunciosCompletos(false);
+      setAnunciosCodigoError(String((error as { codigo?: unknown })?.codigo ?? ''));
+      setMensaje(mensajeDeError(error, 'No se pudo consultar el muro de Classroom.'));
+    } finally {
+      setCargandoAnuncios(false);
+    }
+  }, []);
 
   async function obtenerContenido(actividad: ClassroomActividad) {
     if (!courseIdSeleccionado || cargandoContenidoId) return;
@@ -256,14 +309,19 @@ export function CentroClassroom({
     setPreview(null);
     setActividadIdsSeleccionados([]);
     setActividades([]);
+    setAnuncios([]);
+    setActividadesCompletas(true);
+    setAnunciosCompletos(true);
+    setAnunciosCodigoError('');
     setAlumnosLocales([]);
     setAlumnosClassroom([]);
     setBusquedaAlumnos('');
     setBusquedaSubmissions('');
     if (!courseIdSeleccionado || !periodoId || !estado?.conectado) return;
     void cargarActividades(courseIdSeleccionado);
+    void cargarAnuncios(courseIdSeleccionado);
     void cargarRoster(courseIdSeleccionado);
-  }, [cargarActividades, cargarRoster, courseIdSeleccionado, periodoId, estado?.conectado]);
+  }, [cargarActividades, cargarAnuncios, cargarRoster, courseIdSeleccionado, periodoId, estado?.conectado]);
 
   useEffect(() => {
     const listener = (event: MessageEvent) => {
@@ -297,6 +355,7 @@ export function CentroClassroom({
         descripcionEvidencia: editable?.descripcionEvidencia || actividad.description || undefined,
         ponderacion: Number(editable?.ponderacion || 1),
         corte: Number(editable?.corte || 1),
+        destinoColumna: editable?.destinoColumna || destinoSugerido(actividad, String(editable?.corte || 1)),
         activo: editable?.activo !== false
       };
     });
@@ -358,6 +417,10 @@ export function CentroClassroom({
 
   async function ejecutarPreview(persistir: boolean) {
     if (!periodoId || actividadesSeleccionadas.length === 0) return;
+    if (!actividadesCompletas) {
+      setMensaje('Classroom devolvió una lista parcial de actividades. Recarga y vuelve a intentarlo antes de importar.');
+      return;
+    }
     setEjecutando(true);
     try {
       const ruta = persistir
@@ -442,14 +505,38 @@ export function CentroClassroom({
 
           {courseIdSeleccionado && (
             <>
+              <div className="panel" aria-label="Muro de Google Classroom">
+                <h5>Muro del curso</h5>
+                {cargandoAnuncios && <InlineMensaje tipo="info">Cargando anuncios del curso…</InlineMensaje>}
+                {!cargandoAnuncios && !anunciosCompletos && <InlineMensaje tipo="warning">
+                  {anunciosCodigoError === 'CLASSROOM_PERMISOS_INSUFICIENTES'
+                    ? 'Google no concedió el permiso de lectura del muro. Classroom sigue conectado; reconecta Google una sola vez para aceptar ese alcance y vuelve a cargar el muro.'
+                    : 'La consulta del muro quedó parcial o falló. Recarga la página para volver a consultar.'}
+                </InlineMensaje>}
+                {!cargandoAnuncios && anuncios.length === 0 && anunciosCompletos && <p role="status">No hay anuncios disponibles en este curso.</p>}
+                {anuncios.map((anuncio) => (
+                  <article key={anuncio.id} className="item-glass">
+                    <p className="classroom-announcement__text">{anuncio.text || '(Anuncio sin texto)'}</p>
+                    {anuncio.creationTime && <time dateTime={anuncio.creationTime}>{new Date(anuncio.creationTime).toLocaleString()}</time>}
+                    {anuncio.materials.length > 0 && <ul aria-label={`Materiales del anuncio ${anuncio.id}`}>
+                      {anuncio.materials.map((material, index) => <li key={`${material.url ?? material.titulo}-${index}`}>
+                        {material.url ? <a href={material.url} target="_blank" rel="noopener noreferrer">{material.titulo || 'Material'}</a> : material.titulo || 'Material'}
+                      </li>)}
+                    </ul>}
+                    {anuncio.alternateLink && <a href={anuncio.alternateLink} target="_blank" rel="noopener noreferrer">Abrir en Classroom</a>}
+                  </article>
+                ))}
+              </div>
+
               <div className="panel">
                 <h5>Actividades</h5>
-                <p className="nota">La lectura de adjuntos requiere reconectar Google y autorizar lectura de Drive completo (`drive.readonly`). EvaluaPro solo consulta los archivos adjuntos a esta actividad y no almacena su contenido.</p>
+                <p className="nota">EvaluaPro importa descripciones, temas y calificaciones. El texto de adjuntos Google Docs se consulta solo al abrir el contenido; otros tipos conservan su enlace. El acceso ampliado se solicita una sola vez cuando corresponda.</p>
                 <label className="campo">
                   <span>Buscar por actividad o tema de Classroom</span>
                   <input type="search" value={busquedaActividades} onChange={(event) => setBusquedaActividades(event.target.value)} placeholder="Título o tema" />
                 </label>
                 {cargandoActividades && <InlineMensaje tipo="info">Cargando actividades...</InlineMensaje>}
+                {!cargandoActividades && !actividadesCompletas && <InlineMensaje tipo="warning">Google Classroom devolvió una lista parcial. Puedes revisar lo recibido, pero la vista previa y la importación quedan bloqueadas hasta recargar una lista completa.</InlineMensaje>}
                 {!cargandoActividades && actividadesFiltradas.length === 0 && <p role="status">No hay actividades que coincidan con la búsqueda.</p>}
                 {actividadesFiltradas.map((actividad) => {
                   const editable = edicionActividades[actividad.id];
@@ -532,15 +619,30 @@ export function CentroClassroom({
                             <select
                               value={editable.corte}
                               onChange={(event) =>
-                                setEdicionActividades((prev) => ({
-                                  ...prev,
-                                  [actividad.id]: { ...editable, corte: event.target.value }
-                                }))
+                                setEdicionActividades((prev) => {
+                                  const corte = event.target.value;
+                                  return {
+                                    ...prev,
+                                    [actividad.id]: { ...editable, corte, destinoColumna: destinoSugerido(actividad, corte) }
+                                  };
+                                })
                               }
                             >
-                              <option value="1">C1</option>
-                              <option value="2">C2</option>
-                              <option value="3">C3</option>
+                              <option value="1">Primer parcial</option>
+                              <option value="2">Segundo parcial</option>
+                              <option value="3">Global / tercer corte</option>
+                            </select>
+                          </label>
+                          <label>
+                            Destino de calificación
+                            <select
+                              value={editable.destinoColumna}
+                              onChange={(event) => setEdicionActividades((prev) => ({
+                                ...prev,
+                                [actividad.id]: { ...editable, destinoColumna: event.target.value }
+                              }))}
+                            >
+                              {destinosDisponibles(editable.corte).map((destino) => <option key={destino} value={destino}>{destino}</option>)}
                             </select>
                           </label>
                         </div>
@@ -606,10 +708,10 @@ export function CentroClassroom({
               </div>
 
               <div className="item-row">
-                <Boton type="button" disabled={sinSeleccion || ejecutando} onClick={() => void ejecutarPreview(false)}>
+                <Boton type="button" disabled={sinSeleccion || ejecutando || !actividadesCompletas} onClick={() => void ejecutarPreview(false)}>
                   {ejecutando ? 'Procesando...' : 'Preview importación'}
                 </Boton>
-                <Boton type="button" disabled={sinSeleccion || ejecutando} onClick={() => void ejecutarPreview(true)}>
+                <Boton type="button" disabled={sinSeleccion || ejecutando || !actividadesCompletas} onClick={() => void ejecutarPreview(true)}>
                   {ejecutando ? 'Importando...' : 'Ejecutar importación'}
                 </Boton>
               </div>

@@ -25,11 +25,12 @@
  */
 import { execFile as execFileCallback, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
-import { closeSync, openSync, readdirSync } from 'node:fs';
+import { closeSync, openSync, readdirSync, statSync, writeSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { StringDecoder } from 'node:string_decoder';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -73,8 +74,86 @@ const batchConcurrency = resolveBatchConcurrency(process.env.BACKEND_COVERAGE_BA
 // y permiten identificar el caso lento sin perder ninguna prueba.
 const integrationChunkSize = 4;
 const batchTimeoutMs = Number(process.env.BACKEND_COVERAGE_BATCH_TIMEOUT_MS || 8 * 60 * 1000);
+const progressIntervalMs = resolveProgressInterval(process.env.BACKEND_COVERAGE_PROGRESS_INTERVAL_MS);
 const failureExcerptLineLimit = 50;
 const failureExcerptLineLengthLimit = 1200;
+
+function resolveProgressInterval(value) {
+  if (value == null || String(value).trim() === '') return 30_000;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 1_000 || parsed > 300_000) {
+    throw new RangeError('BACKEND_COVERAGE_PROGRESS_INTERVAL_MS debe ser un entero entre 1000 y 300000');
+  }
+  return parsed;
+}
+
+function formatProgressHeartbeat(name, elapsedMs, logBytes) {
+  const label = String(name ?? '').replace(/[^a-z0-9 _./:-]/gi, '?').slice(0, 100);
+  const elapsedSeconds = Math.floor(Math.max(0, Number(elapsedMs) || 0) / 1000);
+  const bytes = Math.max(0, Math.floor(Number(logBytes) || 0));
+  return `[backend-coverage] activo ${label}: ${elapsedSeconds}s, log=${bytes} bytes`;
+}
+
+function createSafeVitestProgressForwarder({ writeLog, writeProgress }) {
+  if (typeof writeLog !== 'function' || typeof writeProgress !== 'function') {
+    throw new TypeError('writeLog y writeProgress deben ser funciones');
+  }
+  const streams = new Map(['stdout', 'stderr'].map((name) => [name, {
+    decoder: new StringDecoder('utf8'),
+    pending: ''
+  }]));
+  let caseNumber = 0;
+  let closed = false;
+
+  const processLine = (line) => {
+    const normalized = line.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '');
+    const result = normalized.match(/^\s*[✓✔×✖]\s+.+?\s+(\d+(?:\.\d+)?)\s*ms\s*$/u);
+    if (!result) return;
+    const passed = /^\s*[✓✔]/u.test(normalized);
+    caseNumber += 1;
+    writeProgress(`[backend-coverage] caso ${caseNumber} ${passed ? 'aprobado' : 'fallido'} (${Number(result[1])} ms)`);
+  };
+
+  const drain = (state, text, final = false) => {
+    state.pending += text;
+    const lines = state.pending.split(/\r?\n/u);
+    state.pending = lines.pop() ?? '';
+    lines.forEach(processLine);
+    if (final && state.pending) {
+      processLine(state.pending);
+      state.pending = '';
+    }
+  };
+
+  const endStream = (state) => {
+    drain(state, state.decoder.end(), true);
+  };
+
+  return {
+    write(stream, chunk) {
+      if (closed) return;
+      const state = streams.get(stream);
+      if (!state) throw new RangeError(`stream Vitest no admitido: ${stream}`);
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      writeLog(buffer);
+      drain(state, state.decoder.write(buffer));
+    },
+    end(stream) {
+      if (closed) return;
+      if (stream) {
+        const state = streams.get(stream);
+        if (!state) throw new RangeError(`stream Vitest no admitido: ${stream}`);
+        endStream(state);
+        streams.delete(stream);
+        if (streams.size === 0) closed = true;
+        return;
+      }
+      for (const state of streams.values()) endStream(state);
+      streams.clear();
+      closed = true;
+    }
+  };
+}
 
 const zeroThresholdArgs = [
   '--coverage.thresholds.lines=0',
@@ -126,6 +205,7 @@ const integrationFilesNZ = [
 ];
 const regenerarExamenCoverageTest = 'tests/integracion/regenerarExamenGenerado.test.ts';
 const recoveryBundleCoverageTest = 'tests/integracion/recoveryBundleGeneracion.test.ts';
+const plantillasPreviewCoverageTest = 'tests/integracion/plantillasCrudYPreview.test.ts';
 
 // En cobertura, esta suite OMR tardó 1,433.58 s aislada; concurrente agotó
 // los 480 s. Se ejecuta tras drenar workers y conserva el límite global para
@@ -190,7 +270,23 @@ function buildChangedCoverageArgs(baseRef) {
   ];
 }
 
+const omrAutoGradePolicyTests = [
+  'tests/omr.politicaAutoCalificacion.test.ts',
+  'tests/calificacion.omr.local.test.ts',
+  'tests/omr.tv4.synthetic.metrics.test.ts',
+  'tests/omr.etapaScoring.fallback.test.ts',
+  'tests/integracion/evaluaciones.modulo.test.ts'
+];
+
 const focusedCoverageProfiles = new Map([
+  ['apps/backend/src/modulos/modulo_escaneo_omr/politicaAutoCalificacionOmr.ts', {
+    tests: omrAutoGradePolicyTests,
+    include: 'src/modulos/modulo_escaneo_omr/politicaAutoCalificacionOmr.ts'
+  }],
+  ['apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts', {
+    tests: omrAutoGradePolicyTests,
+    include: 'src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts'
+  }],
   ['apps/backend/src/modulos/modulo_escaneo_omr/controladorEscaneoOmr.ts', {
     tests: ['tests/omr.prevalidacion.test.ts'],
     include: 'src/modulos/modulo_escaneo_omr/controladorEscaneoOmr.ts'
@@ -210,6 +306,10 @@ const focusedCoverageProfiles = new Map([
   ['apps/backend/src/modulos/modulo_generacion_pdf/application/usecases/previsualizacionPlantillas.ts', {
     tests: ['tests/integracion/flujoExamen.test.ts'],
     include: 'src/modulos/modulo_generacion_pdf/application/usecases/previsualizacionPlantillas.ts'
+  }],
+  ['apps/backend/src/modulos/modulo_analiticas/servicioPlantillaCalificaciones.ts', {
+    tests: ['tests/analiticas.xlsx.plantilla.test.ts'],
+    include: 'src/modulos/modulo_analiticas/servicioPlantillaCalificaciones.ts'
   }],
   ['apps/backend/src/app.ts', {
     tests: ['tests/app.cors.test.ts'],
@@ -248,7 +348,7 @@ const focusedCoverageProfiles = new Map([
     include: 'src/modulos/modulo_escaneo_omr/exportadorDatasetOmr.ts'
   }],
   ['apps/backend/src/modulos/modulo_generacion_pdf/infra/pdfKitRenderer.ts', {
-    tests: ['tests/pdfKitRenderer.security.test.ts'],
+    tests: ['tests/pdfKitRenderer.security.test.ts', 'tests/pdf.canonico.test.ts', 'tests/pdf.paridad.test.ts', 'tests/pdf.layout.visual.guard.test.ts'],
     include: 'src/modulos/modulo_generacion_pdf/infra/pdfKitRenderer.ts'
   }]
 ]);
@@ -289,42 +389,68 @@ function buildFocusedTestArgsForFiles(sourceFiles, changedTestFiles = []) {
   return ['run', ...tests, '--pool=forks', '--reporter=default'];
 }
 
-function buildDifferentialCoveragePlan(changedFrom, changedFiles) {
+function buildDifferentialCoveragePlan(changedFrom, changedFiles, { resolved = true } = {}) {
   if (!String(changedFrom ?? '').trim()) throw new Error('referencia Git válida requerida para cobertura diferencial');
   if (!Array.isArray(changedFiles)) throw new TypeError('changedFiles debe ser un arreglo');
+  if (!resolved) return { mode: 'full-fallback', args: null, skipReason: null };
   if (changedFiles.length === 0) {
     return { mode: 'sin-fuentes-backend', args: null, skipReason: 'no-backend-source-files' };
   }
 
   const focusedArgs = buildFocusedCoverageArgsForFiles(changedFiles);
-  const args = focusedArgs ?? buildChangedCoverageArgs(changedFrom);
+  if (!focusedArgs) return { mode: 'full-fallback', args: null, skipReason: null };
   return {
-    mode: args.includes('--changed=' + changedFrom) ? 'diferencial por dependencias' : 'diferencial enfocado',
-    args,
+    mode: 'diferencial enfocado',
+    args: focusedArgs,
     skipReason: null
   };
 }
 
-async function resolveChangedSourceFiles(baseRef) {
-  const { stdout } = await execFile(
-    'git',
-    ['diff', '--name-only', `${baseRef}...HEAD`, '--', 'apps/backend/src'],
-    { cwd: rootDir, windowsHide: true, maxBuffer: 20 * 1024 * 1024 }
-  );
-  return stdout.split(String.fromCharCode(10)).map((file) => file.trim()).filter(Boolean);
+async function resolveChangedSourceFiles(baseRef, runGit = (args) => execFile(
+  'git',
+  args,
+  { cwd: rootDir, windowsHide: true, maxBuffer: 20 * 1024 * 1024 }
+)) {
+  const normalizedBaseRef = String(baseRef ?? '').trim();
+  if (!normalizedBaseRef || normalizedBaseRef.startsWith('-')) {
+    return { resolved: false, files: [] };
+  }
+
+  const queries = [
+    ['diff', '--name-only', '-z', `${normalizedBaseRef}...HEAD`, '--', 'apps/backend/src'],
+    ['diff', '--cached', '--name-only', '-z', '--', 'apps/backend/src'],
+    ['diff', '--name-only', '-z', '--', 'apps/backend/src'],
+    ['ls-files', '--others', '--exclude-standard', '-z', '--', 'apps/backend/src']
+  ];
+  const files = new Set();
+  for (const args of queries) {
+    try {
+      const result = await runGit(args);
+      if (typeof result?.stdout !== 'string') return { resolved: false, files: [] };
+      for (const file of result.stdout.split('\0')) if (file) files.add(file);
+    } catch {
+      return { resolved: false, files: [] };
+    }
+  }
+  return { resolved: true, files: [...files] };
 }
 
 function batchArgs(name, filters) {
   const pool = filters.some((filter) => String(filter).includes('sincronizacion.dos-equipos.e2e.test.ts'))
     ? '--pool=threads'
     : '--pool=forks';
+  const verboseFiles = new Set([
+    'tests/integracion/omrJobsWorkflow.test.ts',
+    'tests/pdf.layout.visual.guard.test.ts'
+  ]);
+  const reporter = filters.some((filter) => verboseFiles.has(String(filter))) ? 'verbose' : 'default';
   return [
     'vitest',
     'run',
     '--coverage',
     ...filters,
     pool,
-    '--reporter=default',
+    `--reporter=${reporter}`,
     '--reporter=blob',
     `--outputFile.blob=${path.join('.vitest-reports', 'backend-coverage-batches', `${name}.blob.json`)}`,
     ...zeroThresholdArgs,
@@ -513,6 +639,11 @@ function buildExclusiveCoverageBatches() {
       name: 'backend-integracion-regenerar-examen',
       exclusive: true,
       args: [...batchArgs('backend-integracion-regenerar-examen', [regenerarExamenCoverageTest]), '--maxWorkers=1']
+    },
+    {
+      name: 'backend-integracion-plantillas-preview',
+      exclusive: true,
+      args: [...batchArgs('backend-integracion-plantillas-preview', [plantillasPreviewCoverageTest]), '--maxWorkers=1']
     }
   ];
 }
@@ -527,7 +658,7 @@ function buildCoveragePlan() {
       },
       ...chunkFiles('backend-integracion-a-m', integrationFilesAM),
       ...chunkFiles('backend-integracion-n-z', integrationFilesNZ.filter((file) => (
-        !integrationFilesNZExclusive.includes(file) && file !== regenerarExamenCoverageTest
+        !integrationFilesNZExclusive.includes(file) && file !== regenerarExamenCoverageTest && file !== plantillasPreviewCoverageTest
       ))),
       ...buildExclusiveCoverageBatches(),
       {
@@ -549,20 +680,40 @@ function buildCoveragePlan() {
 
 function runVitest(args, name, timeoutMs = batchTimeoutMs) {
   return new Promise((resolve) => {
-    process.stdout.write(`[backend-coverage] ${name}\n`);
+    process.stdout.write(`[backend-coverage] inicia ${name}; timeout=${timeoutMs}ms\n`);
+    const startedAt = Date.now();
     const [, ...vitestArgs] = args;
-    const logFd = openSync(path.join(logsDir, `${name.replace(/[^a-z0-9_-]+/gi, '_')}.log`), 'a');
+    const logPath = path.join(logsDir, `${name.replace(/[^a-z0-9_-]+/gi, '_')}.log`);
+    const logFd = openSync(logPath, 'a');
+    const progressForwarder = createSafeVitestProgressForwarder({
+      writeLog: (chunk) => {
+        let offset = 0;
+        while (offset < chunk.length) offset += writeSync(logFd, chunk, offset, chunk.length - offset);
+      },
+      writeProgress: (line) => process.stdout.write(`${line}\n`)
+    });
     const child = spawn(process.execPath, [vitestEntry, ...vitestArgs], {
       cwd: backendDir,
       env: process.env,
-      stdio: ['ignore', logFd, logFd]
+      stdio: ['ignore', 'pipe', 'pipe']
     });
+    child.stdout?.on('data', (chunk) => progressForwarder.write('stdout', chunk));
+    child.stderr?.on('data', (chunk) => progressForwarder.write('stderr', chunk));
 
     let finalizado = false;
+    const heartbeat = setInterval(() => {
+      if (finalizado) return;
+      let logBytes = 0;
+      try { logBytes = statSync(logPath).size; } catch {}
+      process.stdout.write(`${formatProgressHeartbeat(name, Date.now() - startedAt, logBytes)}\n`);
+    }, progressIntervalMs);
+    heartbeat.unref();
     const timeout = setTimeout(() => {
       if (finalizado) return;
       finalizado = true;
-      process.stderr.write(`[backend-coverage] timeout ${name} tras ${batchTimeoutMs} ms\n`);
+      clearInterval(heartbeat);
+      progressForwarder.end();
+      process.stderr.write(`[backend-coverage] timeout ${name} tras ${timeoutMs} ms\n`);
       if (process.platform === 'win32' && child.pid) {
         spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
       } else {
@@ -577,6 +728,8 @@ function runVitest(args, name, timeoutMs = batchTimeoutMs) {
       if (finalizado) return;
       finalizado = true;
       clearTimeout(timeout);
+      clearInterval(heartbeat);
+      progressForwarder.end();
       closeSync(logFd);
       resolve(1);
     });
@@ -584,8 +737,12 @@ function runVitest(args, name, timeoutMs = batchTimeoutMs) {
       if (finalizado) return;
       finalizado = true;
       clearTimeout(timeout);
+      clearInterval(heartbeat);
+      progressForwarder.end();
       closeSync(logFd);
-      resolve(typeof code === 'number' ? code : 1);
+      const exitCode = typeof code === 'number' ? code : 1;
+      process.stdout.write(`[backend-coverage] termina ${name}; exit=${exitCode}; transcurrido=${Math.floor((Date.now() - startedAt) / 1000)}s\n`);
+      resolve(exitCode);
     });
   });
 }
@@ -705,17 +862,17 @@ async function main() {
   await prepareRun();
   const changedFrom = process.env.BACKEND_COVERAGE_CHANGED_FROM?.trim();
   if (changedFrom) {
-    const changedFiles = await resolveChangedSourceFiles(changedFrom);
-    const coveragePlan = buildDifferentialCoveragePlan(changedFrom, changedFiles);
+    const changes = await resolveChangedSourceFiles(changedFrom);
+    const coveragePlan = buildDifferentialCoveragePlan(changedFrom, changes.files, { resolved: changes.resolved });
     const { args, mode, skipReason } = coveragePlan;
-    process.stdout.write(`[backend-coverage] modo ${mode}; base=${changedFrom}; fuentes=${changedFiles.length}\n`);
+    process.stdout.write(`[backend-coverage] modo ${mode}; base=${changedFrom}; fuentes=${changes.files.length}\n`);
     if (skipReason) {
       await fs.writeFile(path.join(reportsDir, 'run-summary.json'), JSON.stringify({
         startedAt,
         finishedAt: new Date().toISOString(),
         durationMs: Date.now() - startedAtMs,
         changedFrom,
-        changedFiles,
+        changedFiles: changes.files,
         mode,
         skipped: true,
         skipReason,
@@ -725,21 +882,24 @@ async function main() {
       }, null, 2));
       process.exit(0);
     }
-    const code = await runVitest(args, 'backend-changed');
-    if (code !== 0) await emitFailureExcerpt('backend-changed', 1, 'backend-changed.log');
-    await fs.writeFile(path.join(reportsDir, 'run-summary.json'), JSON.stringify({
-      startedAt,
-      finishedAt: new Date().toISOString(),
-      durationMs: Date.now() - startedAtMs,
-      changedFrom,
-      changedFiles,
-      mode,
-      failureLog: path.relative(rootDir, path.join(logsDir, 'backend-changed.log')).replaceAll(path.sep, '/'),
-      results: [{ name: 'backend-changed', exitCode: code, durationMs: Date.now() - startedAtMs }],
-      failed: code !== 0,
-      failureStage: code === 0 ? null : 'changed-coverage'
-    }, null, 2));
-    process.exit(code);
+    if (args) {
+      const code = await runVitest(args, 'backend-changed');
+      if (code !== 0) await emitFailureExcerpt('backend-changed', 1, 'backend-changed.log');
+      await fs.writeFile(path.join(reportsDir, 'run-summary.json'), JSON.stringify({
+        startedAt,
+        finishedAt: new Date().toISOString(),
+        durationMs: Date.now() - startedAtMs,
+        changedFrom,
+        changedFiles: changes.files,
+        mode,
+        failureLog: path.relative(rootDir, path.join(logsDir, 'backend-changed.log')).replaceAll(path.sep, '/'),
+        results: [{ name: 'backend-changed', exitCode: code, durationMs: Date.now() - startedAtMs }],
+        failed: code !== 0,
+        failureStage: code === 0 ? null : 'changed-coverage'
+      }, null, 2));
+      process.exit(code);
+    }
+    process.stdout.write('[backend-coverage] sin perfil focal completo o diff no disponible; fallback a cobertura completa\n');
   }
 
   const plan = buildCoveragePlan();
@@ -797,7 +957,7 @@ async function main() {
   process.exit(mergeCode);
 }
 
-export { buildChangedCoverageArgs, buildCoveragePlan, buildDifferentialCoveragePlan, buildFocusedCoverageArgsForFiles, buildFocusedTestArgsForFiles, buildRecoveryBundleIsolationDiagnostic, buildRegenerarExamenIsolationDiagnostic, formatFailureExcerpt, getCoverageDiagnosticEnvironment, getDefaultBatchConcurrency, resolveBatchConcurrency, runBatches, runCoverageFailureDiagnostics };
+export { buildChangedCoverageArgs, buildCoveragePlan, buildDifferentialCoveragePlan, buildFocusedCoverageArgsForFiles, buildFocusedTestArgsForFiles, buildRecoveryBundleIsolationDiagnostic, buildRegenerarExamenIsolationDiagnostic, createSafeVitestProgressForwarder, formatFailureExcerpt, formatProgressHeartbeat, getCoverageDiagnosticEnvironment, getDefaultBatchConcurrency, resolveBatchConcurrency, resolveChangedSourceFiles, runBatches, runCoverageFailureDiagnostics };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error) => {

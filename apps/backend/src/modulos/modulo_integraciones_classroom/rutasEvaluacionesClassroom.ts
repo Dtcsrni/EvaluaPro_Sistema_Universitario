@@ -12,6 +12,7 @@ import {
   ejecutarImportacionClassroom,
   iniciarOauthClassroom,
   listarActividadesClassroomController,
+  listarAnunciosClassroomController,
   listarCursosClassroomController,
   obtenerContenidoActividadClassroomController,
   listarHistorialSyncClassroomController,
@@ -45,6 +46,7 @@ router.post(
 );
 router.get('/v2/classroom/cursos', requerirPermiso('classroom:pull'), listarCursosClassroomController);
 router.get('/v2/classroom/cursos/:courseId/actividades', requerirPermiso('classroom:pull'), listarActividadesClassroomController);
+router.get('/v2/classroom/cursos/:courseId/anuncios', requerirPermiso('classroom:pull'), listarAnunciosClassroomController);
 router.get('/v2/classroom/cursos/:courseId/actividades/:courseWorkId/contenido', requerirPermiso('classroom:pull'), obtenerContenidoActividadClassroomController);
 router.get('/v2/classroom/cursos/:courseId/alumnos', requerirPermiso('classroom:pull'), obtenerAlumnosCursoClassroomController);
 router.post(

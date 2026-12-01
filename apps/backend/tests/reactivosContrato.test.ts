@@ -6,6 +6,7 @@ import {
   planHashReactivos,
   validarReactivosBatch
 } from '../src/modulos/modulo_banco_preguntas/reactivosContrato.js';
+import { esquemaRegistrarVerificacionReactivo } from '../src/modulos/modulo_banco_preguntas/validacionesBancoPreguntas.js';
 
 function crearLote() {
   return {
@@ -59,6 +60,20 @@ describe('contrato de reactivos IA v1', () => {
     const invalido = crearLote() as any;
     invalido.items[0].options[2].value = 'Consulta https://example.invalid/recurso';
     expect(() => validarReactivosBatch(invalido)).toThrowError(/contrato v1/);
+  });
+
+  it('requiere evidencia completa para respuesta derivada y evaluación individual de A–E', () => {
+    const verificacion = {
+      clientRequestId: '11111111-1111-4111-8111-111111111111',
+      contentHash: 'a'.repeat(64), respuestaDerivada: 'A',
+      razonamiento: 'Resolución independiente suficiente para revisar la respuesta.',
+      opcionesRevision: ['A', 'B', 'C', 'D', 'E'].map((clave) => ({ clave, evaluacion: `Evaluación razonada para opción ${clave}.`, misconception: `Error conceptual ${clave}.` })),
+      fuentes: [{ titulo: 'Referencia primaria', referencia: 'Capítulo y sección que respaldan la derivación.' }]
+    };
+    expect(esquemaRegistrarVerificacionReactivo.safeParse(verificacion).success).toBe(true);
+    expect(esquemaRegistrarVerificacionReactivo.safeParse({ ...verificacion, opcionesRevision: verificacion.opcionesRevision.slice(0, 4) }).success).toBe(false);
+    expect(esquemaRegistrarVerificacionReactivo.safeParse({ ...verificacion, opcionesRevision: verificacion.opcionesRevision.map((item) => ({ ...item, clave: 'A' })) }).success).toBe(false);
+    expect(esquemaRegistrarVerificacionReactivo.safeParse({ ...verificacion, fuentes: [{ titulo: 'Web', referencia: 'Referencia', url: 'http://inseguro.invalid' }] }).success).toBe(false);
   });
 
   it('requiere un tema canónico por reactivo cuando un lote combina temas', () => {

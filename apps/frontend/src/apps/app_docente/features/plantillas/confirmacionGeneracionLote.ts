@@ -22,7 +22,7 @@ export function crearContenidoConfirmacionGeneracionLote({
       ? esExtraordinario ? 'Reanudar extraordinarios' : 'Reanudar paquete incompleto'
       : esExtraordinario ? 'Generar exámenes extraordinarios' : 'Generar paquete masivo';
   const message = varianteComun
-    ? `Se generarán ${cantidadAlumnos} exámenes para ${alcance} con la misma variante, el mismo orden de preguntas y opciones, y la misma clave de respuestas.`
+    ? `Se generarán ${cantidadAlumnos} exámenes para ${alcance} con el mismo orden de opciones en los reactivos comunes. La selección y cantidad de preguntas pueden variar para respetar el límite físico de páginas.`
     : lotePendiente
       ? 'Se reanudará el mismo lote, conservando los exámenes ya generados y verificados.'
       : esExtraordinario
@@ -35,8 +35,8 @@ export function crearContenidoConfirmacionGeneracionLote({
       : esExtraordinario ? 'Sí, generar extraordinarios' : 'Sí, generar paquete';
   const details = varianteComun
     ? [
-        'Advertencia: al compartir preguntas, opciones y clave, aumenta el riesgo de copiar respuestas entre alumnos.',
-        'Cada examen conservará su QR firmado y folio propios. Continúa solo si esta distribución idéntica es intencional.'
+        'Advertencia: los reactivos comunes conservan el mismo orden de opciones y aumenta el riesgo de copiar respuestas.',
+        'Cada examen conserva su QR firmado y folio propios. Una copia solo se califica si la variante y la clave del alumno coinciden con el formulario.'
       ]
     : ['Asegúrate de que plantilla, alumnos y banco estén listos antes de continuar.'];
 

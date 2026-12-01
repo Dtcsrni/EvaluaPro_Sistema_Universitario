@@ -45,6 +45,7 @@ const batchConcurrency = resolveBatchConcurrency(process.env.BACKEND_TEST_BATCH_
 
 function toTestArgs(batch) {
   const args = Array.isArray(batch?.args) ? batch.args : [];
+  const reporter = args.includes('--reporter=verbose') ? 'verbose' : 'default';
   const filters = [];
   for (const arg of args.slice(2)) {
     if (String(arg).startsWith('--coverage')) continue;
@@ -56,7 +57,7 @@ function toTestArgs(batch) {
   // `forks` aísla mejor los módulos nativos en Windows. El E2E de dos
   // equipos ya crea sus procesos independientes y no necesita compartir
   // workers de Vitest mediante `threads`.
-  return ['run', ...filters, '--pool=forks', '--reporter=default'];
+  return ['run', ...filters, '--pool=forks', `--reporter=${reporter}`];
 }
 
 function buildChangedTestArgs(baseRef) {
@@ -79,6 +80,25 @@ function buildBackendTestSelection(changedFiles, diffResolved = true) {
     ? { mode: 'focused', args: focusedArgs }
     : { mode: 'related', args: null };
 }
+
+function collectBackendChangedFiles(baseRef, runGit = (args) => spawnSync('git', args, {
+  cwd: rootDir, encoding: 'utf8', windowsHide: true
+})) {
+  const paths = ['apps/backend/src', 'apps/backend/tests'];
+  const queries = [
+    ['diff', '--name-only', '-z', `${baseRef}...HEAD`, '--', ...paths],
+    ['diff', '--cached', '--name-only', '-z', '--', ...paths],
+    ['diff', '--name-only', '-z', '--', ...paths],
+    ['ls-files', '--others', '--exclude-standard', '-z', '--', ...paths]
+  ];
+  const files = new Set();
+  for (const args of queries) {
+    const result = runGit(args);
+    if (result.status !== 0 || typeof result.stdout !== 'string') return { resolved: false, files: [] };
+    for (const file of result.stdout.split('\0')) if (file) files.add(file);
+  }
+  return { resolved: true, files: [...files] };
+}
 function runVitest(args, name) {
   return new Promise((resolve) => {
     process.stdout.write(`[backend-tests] ${name}\n`);
@@ -100,33 +120,38 @@ async function runBatch(batch) {
 }
 
 async function runBatches(batches, concurrency, executeBatch = runBatch) {
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > maximumBatchConcurrency) {
+    throw new RangeError(`concurrency debe ser un entero entre 1 y ${maximumBatchConcurrency}`);
+  }
+  const ordinaryBatches = batches.filter((batch) => !batch.exclusive);
+  const exclusiveBatches = batches.filter((batch) => batch.exclusive);
   let nextIndex = 0;
   let failureCode = 0;
   const worker = async () => {
     while (failureCode === 0) {
-      const batch = batches[nextIndex++];
+      const batch = ordinaryBatches[nextIndex++];
       if (!batch) return;
       const code = await executeBatch(batch);
       if (code !== 0) failureCode = code;
     }
   };
-  await Promise.all(Array.from({ length: Math.min(concurrency, batches.length) }, () => worker()));
+  await Promise.all(Array.from({ length: Math.min(concurrency, ordinaryBatches.length) }, () => worker()));
+  if (failureCode === 0) {
+    for (const batch of exclusiveBatches) {
+      const code = await executeBatch(batch);
+      if (code !== 0) return code;
+    }
+  }
   return failureCode;
 }
 
 async function main() {
   const changedFrom = process.env.BACKEND_TEST_CHANGED_FROM?.trim();
   if (changedFrom) {
-    const affectedArgs = buildChangedTestArgs(changedFrom);
-    const changedPaths = spawnSync('git', ['diff', '--name-only', `${changedFrom}...HEAD`, '--', 'apps/backend/src', 'apps/backend/tests'], {
-      cwd: rootDir,
-      encoding: 'utf8',
-      windowsHide: true
-    });
-    const files = changedPaths.status === 0
-      ? changedPaths.stdout.split(/\r?\n/).map((file) => file.trim()).filter(Boolean)
-      : [];
-    const selection = buildBackendTestSelection(files, changedPaths.status === 0);
+    buildChangedTestArgs(changedFrom);
+    const changes = collectBackendChangedFiles(changedFrom);
+    const files = changes.files;
+    const selection = buildBackendTestSelection(files, changes.resolved);
     if (selection.mode === 'skip') {
       process.stdout.write('[backend-tests] sin cambios backend en src/tests; pruebas omitidas\n');
       return;
@@ -137,11 +162,9 @@ async function main() {
       return;
     }
     if (selection.mode === 'related') {
-      process.stdout.write(`[backend-tests] modo Vitest --changed (source sin perfil focal); base=${changedFrom}; paths=${files.length}\n`);
-      process.exitCode = await runVitest(affectedArgs, 'backend-affected');
-      return;
+      process.stdout.write(`[backend-tests] sin perfil focal completo; fallback a suite completa; base=${changedFrom}; paths=${files.length}\n`);
     }
-    process.stdout.write('[backend-tests] no se pudo resolver el diff; fallback a suite completa\n');
+    if (!changes.resolved) process.stdout.write('[backend-tests] no se pudo resolver el diff; fallback a suite completa\n');
   }
 
   const plan = buildCoveragePlan();
@@ -150,7 +173,7 @@ async function main() {
   process.exit(code);
 }
 
-export { buildBackendTestSelection, buildChangedTestArgs, resolveBatchConcurrency, runBatches, toTestArgs };
+export { buildBackendTestSelection, buildChangedTestArgs, collectBackendChangedFiles, resolveBatchConcurrency, runBatches, toTestArgs };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error) => {

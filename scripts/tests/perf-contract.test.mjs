@@ -25,6 +25,12 @@ test('perf-collect genera reporte estable con backend y portal en Windows/local'
         cwd: root,
         env: {
           ...process.env,
+          NODE_ENV: 'production',
+          EVALUAPRO_FLAVOR: 'docente-local',
+          JWT_SECRETO: 'must-not-leak-into-perf',
+          DATABASE_URL: 'file:must-not-touch-installed-database.db',
+          BACKEND_DATABASE_URL: 'file:must-not-touch-backend-database.db',
+          PORTAL_DATABASE_URL: 'file:must-not-touch-portal-database.db',
           PERF_ITERATIONS: '10',
           PERF_WARMUP: '1',
           PERF_REPORT_PATH: reportPath,

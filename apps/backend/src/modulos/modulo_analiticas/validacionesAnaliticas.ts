@@ -4,6 +4,10 @@
 import { z } from 'zod';
 import { esquemaObjectId } from '../../compartido/validaciones/esquemas.js';
 
+export const esquemaPeriodoPlantillaXlsxQuery = z.object({
+  periodoId: z.string().trim().min(1).max(128)
+});
+
 export const esquemaCrearBandera = z
   .object({
     examenGeneradoId: esquemaObjectId,

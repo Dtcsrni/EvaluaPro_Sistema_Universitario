@@ -153,8 +153,14 @@ describe('servicioClassroomGoogle', () => {
     expect(oauth.generateAuthUrl).toHaveBeenCalledWith(expect.objectContaining({
       login_hint: 'docente@cuh.mx', code_challenge: 'pkce-challenge', code_challenge_method: 'S256', redirect_uri: resultado.redirectUri
     }));
+    expect(auth.searchParams.get('prompt')).toBeNull();
+    expect(auth.searchParams.get('access_type')).toBe('offline');
+    expect(auth.searchParams.get('include_granted_scopes')).toBe('true');
+    expect(auth.searchParams.has('prompt')).toBe(false);
     const requestedScopes = oauth.generateAuthUrl.mock.calls[0]?.[0]?.scope as string[];
     expect(requestedScopes).toContain('https://www.googleapis.com/auth/classroom.student-submissions.students.readonly');
+    expect(requestedScopes).toContain('https://www.googleapis.com/auth/classroom.announcements.readonly');
+    expect(requestedScopes).toContain('https://www.googleapis.com/auth/documents.readonly');
     const callback = new URL(resultado.redirectUri);
     callback.searchParams.set('state', resultado.state);
     callback.searchParams.set('error', 'access_denied');
@@ -197,6 +203,32 @@ describe('servicioClassroomGoogle', () => {
     }), { upsert: true });
     await expect(fetch(callback)).rejects.toThrow();
   });
+
+  it('explica sin revelar el detalle del proveedor cuando el cliente OAuth exige secret', async () => {
+    const { mod, oauth, integracion } = await cargarModulo({
+      oauth: { getToken: vi.fn().mockRejectedValue({
+        response: { status: 400, data: { error: 'invalid_request', error_description: 'client_secret missing; private provider text' } }
+      }) }
+    });
+    const resultado = await mod.construirUrlOauthClassroom('docente-42', {
+      loginHint: 'docente@cuh.mx', expectedGoogleSub: 'google-user-77'
+    });
+    const callback = new URL(resultado.redirectUri);
+    callback.searchParams.set('state', resultado.state);
+    callback.searchParams.set('code', 'oauth-code');
+    callback.searchParams.set('iss', 'https://accounts.google.com');
+
+    const respuesta = await fetch(callback);
+    const html = await respuesta.text();
+    expect(respuesta.status).toBe(400);
+    expect(html).toContain('Google rechazó el canje por client_secret_missing');
+    expect(html).toContain('corresponda al cliente Desktop esperado');
+    expect(html).toContain('client_secret como opcional');
+    expect(html).not.toContain('private provider text');
+    expect(integracion.updateOne).not.toHaveBeenCalled();
+    expect(oauth.getToken).toHaveBeenCalledOnce();
+  });
+
   it('obtiene token de acceso y actualiza integracion', async () => {
     const { mod, integracion, oauth, protegerTokenClassroom } = await cargarModulo({
       integracion: {
@@ -303,6 +335,28 @@ describe('servicioClassroomGoogle', () => {
       { _id: 'int-revoked' },
       { $set: { ultimoError: 'Google requiere volver a autorizar Classroom' } }
     );
+  });
+
+  it('no recomienda reconectar si Google devuelve client_secret_missing al renovar', async () => {
+    const { mod, logMock, integracion } = await cargarModulo({
+      oauth: { getAccessToken: vi.fn().mockRejectedValue({
+        response: { status: 400, data: { error: 'invalid_request', error_description: 'client_secret missing; private provider detail' } }
+      }) },
+      integracion: {
+        findOne: vi.fn().mockResolvedValue({ _id: 'int-oauth-config', googleSub: 'google-user-77', refreshTokenCifrado: 'dpapi:test:refresh-secret', activo: true })
+      }
+    });
+
+    await expect(mod.obtenerTokenAccesoClassroom('docente-oauth-config')).rejects.toMatchObject({
+      codigo: 'CLASSROOM_CLIENTE_OAUTH_INVALIDO',
+      message: expect.stringContaining('Google rechazó la renovación por client_secret_missing')
+    });
+    expect(logMock).toHaveBeenCalledWith('error', 'Falló la renovación OAuth de Google Classroom', expect.objectContaining({
+      providerHint: 'client_secret_missing'
+    }));
+    expect(JSON.stringify(logMock.mock.calls)).not.toContain('private provider detail');
+    expect(JSON.stringify(logMock.mock.calls)).not.toContain('refresh-secret');
+    expect(integracion.updateOne).not.toHaveBeenCalled();
   });
 
   it('registra diagnóstico OAuth saneado para depurar un 503 sin exponer secretos', async () => {

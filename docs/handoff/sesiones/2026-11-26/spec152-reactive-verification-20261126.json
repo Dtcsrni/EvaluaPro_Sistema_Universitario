@@ -1,0 +1,221 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "spec152-reactive-verification-20261126",
+  "status": "final",
+  "generatedAt": "2026-11-26T06:39:37.184Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "assistant",
+    "channel": "desktop"
+  },
+  "request": {
+    "summary": "Evitar que claves erróneas del banco causen calificaciones incorrectas mediante verificación independiente y controles de regresión."
+  },
+  "objective": "Implementar registro de verificación semántica ligado al hash, impedir el uso de reactivos no verificados en publicación y nuevos blueprints, probar los flujos y corregir las skills.",
+  "scope": [
+    "SPEC-152 aprobada: constancias por versión canónica y legacy",
+    "API, UI de revisión, publicación y blueprint/generación",
+    "Pruebas de regresión para claves, migración, variantes y flujo E2E",
+    "Skills de revisión, creación de examen y calificación"
+  ],
+  "constraints": [
+    "No modificar notas históricas ni revisar datos reales del banco",
+    "La evidencia exige una revisión humana independiente; el sistema no puede garantizar por sí mismo la verdad semántica",
+    "No inventar ni exponer secretos de prueba"
+  ],
+  "actions": [
+    {
+      "type": "implementation",
+      "summary": "Agregado registro append-only de verificación semántica, gate por hash, copy-forward transaccional a representación legacy, migración aditiva y bloqueo UI hasta evidenciar revisión.",
+      "timestamp": "2026-11-26T06:35:00.000Z",
+      "status": "ok"
+    },
+    {
+      "type": "tests",
+      "summary": "Pruebas focales backend, frontend y E2E pasaron. Runner backend directo no reportó fallas; cobertura instrumentada se detuvo manualmente por lote sin progreso.",
+      "timestamp": "2026-11-26T06:36:00.000Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "AGENTS.md",
+      "docs/IA_TRAZABILIDAD_AGENTES.md",
+      "docs/POLITICA_SDD.md",
+      "docs/POLITICA_ECONOMIA_TOKENS_CODEX.md",
+      "docs/IA_SKILLS_MCP_POLICY.md",
+      "README.md",
+      "docs/README.md",
+      "docs/specs/SPEC-152_verificacion-semantica-claves-reactivos.spec.md",
+      "apps/backend/src/modulos/modulo_banco_preguntas/servicioReactivos.ts",
+      "apps/frontend/src/apps/app_docente/SeccionBanco.tsx"
+    ],
+    "changed": [
+      ".agents/skills/evaluapro-exam-grading/SKILL.md",
+      ".agents/skills/evaluapro-exam-workflow/SKILL.md",
+      ".agents/skills/evaluapro-reactivo-review/SKILL.md",
+      "apps/backend/prisma/schema.prisma",
+      "apps/backend/src/infraestructura/baseDatos/sqlite.ts",
+      "apps/backend/src/modulos/modulo_banco_preguntas/controladorReactivos.ts",
+      "apps/backend/src/modulos/modulo_banco_preguntas/rutasBancoPreguntas.ts",
+      "apps/backend/src/modulos/modulo_banco_preguntas/servicioReactivos.ts",
+      "apps/backend/src/modulos/modulo_banco_preguntas/validacionesBancoPreguntas.ts",
+      "apps/backend/src/modulos/modulo_generacion_pdf/shared/controladorGeneracionPdfShared.ts",
+      "apps/backend/tests/calificacion.omr.payload.test.ts",
+      "apps/backend/tests/integracion/_flujoDocenteHelper.ts",
+      "apps/backend/tests/integracion/_reactivosHelper.ts",
+      "apps/backend/tests/integracion/archivarExamenGenerado.test.ts",
+      "apps/backend/tests/integracion/calificacionOmrPrioridad.test.ts",
+      "apps/backend/tests/integracion/examenesRetention.test.ts",
+      "apps/backend/tests/integracion/flujoExamen.test.ts",
+      "apps/backend/tests/integracion/omrJobsWorkflow.test.ts",
+      "apps/backend/tests/integracion/plantillasCrudYPreview.test.ts",
+      "apps/backend/tests/integracion/qrEscaneoOmr.test.ts",
+      "apps/backend/tests/integracion/reactivosIngesta.test.ts",
+      "apps/backend/tests/integracion/recoveryBundleGeneracion.test.ts",
+      "apps/backend/tests/reactivosContrato.test.ts",
+      "apps/backend/tests/reactivosPublicacionConcurrencia.test.ts",
+      "apps/backend/tests/utils/sqliteTestDatabase.ts",
+      "apps/frontend/src/apps/app_docente/SeccionBanco.tsx",
+      "apps/frontend/tests/banco.refactor.test.tsx",
+      "docs/specs/SPEC-070_api_first_automatizacion_docente.spec.md",
+      "scripts/api/CRUD_CATALOG.md",
+      "scripts/api/README.md",
+      "scripts/api/RESOURCE_LIFECYCLE.md",
+      "scripts/api/evaluapro-client.mjs",
+      "scripts/api/openapi.json",
+      "scripts/tests/evaluapro-client.test.mjs",
+      "tests/gui-responsive/banco-reactivos.spec.ts",
+      "apps/backend/spa.traineddata",
+      "apps/backend/tests/utils/verificarReactivoPrueba.ts",
+      "docs/handoff/sesiones/2026-11-26/",
+      "docs/specs/SPEC-152_verificacion-semantica-claves-reactivos.spec.md",
+      "scripts/migrate-reactivo-verificaciones-sqlite.mjs",
+      "scripts/tests/migrate-reactivo-verificaciones-sqlite.test.mjs"
+    ],
+    "artifacts": [
+      "docs/handoff/sesiones/2026-11-26/spec152-reactive-verification-20261126.json",
+      "docs/handoff/sesiones/2026-11-26/spec152-reactive-verification-20261126.md"
+    ]
+  },
+  "commands": [
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-26T06:36:39.503Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-26T06:36:39.503Z"
+    },
+    {
+      "name": "test_frontend_ci",
+      "command": "npm run test:frontend:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-26T06:36:39.503Z"
+    },
+    {
+      "name": "test_coverage_ci",
+      "command": "npm run test:coverage:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-26T06:36:39.503Z"
+    },
+    {
+      "name": "test_tdd_enforcement_ci",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-26T06:36:39.503Z"
+    },
+    {
+      "name": "test_backend_ci",
+      "command": "npm run test:backend:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-26T06:36:39.503Z"
+    },
+    {
+      "name": "test_portal_ci",
+      "command": "npm run test:portal:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-26T06:36:39.503Z"
+    },
+    {
+      "name": "perf_check",
+      "command": "npm run perf:check",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-11-26T06:36:39.503Z"
+    },
+    {
+      "name": "pipeline_contract_check",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2838,
+      "resultSummary": "✔ Stable Gate invoca el mismo guard para checkout inicial, checkpoints y guard final (2.8095ms) | ▶ el guard del checkout candidato solo permite EOL sin cambios semánticos | ✔ acepta diferencias CRLF/LF sin contenido distinto (427.7666ms) | ✔ acepta EOL-only en JSON de evidencia fuera de la allowlist histórica (382.5743ms) | ... | npm notice run evaluapro@1.2.29 pipeline:contract:check | npm notice run node scripts/pipeline-contract-check.mjs",
+      "timestamp": "2026-11-26T06:36:39.503Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 1461,
+      "resultSummary": "npm notice run evaluapro@1.2.29 docs:check | npm notice run node scripts/docs.mjs --check | [docs] desactualizado: docs/AUTO_ENV.md | [docs] corre: npm run docs:generate",
+      "timestamp": "2026-11-26T06:36:39.503Z"
+    }
+  ],
+  "decisions": [
+    "Cada reactivo requiere solución independiente, razonamiento, evaluación de cinco opciones y fuente o derivación antes de avanzar.",
+    "La constancia se liga a hash/contenido exacto; los cambios invalidan la evidencia.",
+    "Al publicar, el backend copia evidencia a la representación legacy de contenido idéntico dentro de la misma transacción.",
+    "Los legacy sin evidencia quedan bloqueados para nuevos blueprints y no se reescriben calificaciones previas."
+  ],
+  "assumptions": [
+    "La verdad semántica final depende de la calidad de la revisión y las fuentes del docente; tests sintéticos solo validan controles."
+  ],
+  "risks": [
+    "npm run test:coverage:ci no terminó: un lote no produjo progreso durante más de 13 minutos y se detuvo manualmente.",
+    "npm run test:backend:ci fue bloqueado antes de ejecutar pruebas por huella OMR desactualizada; el runner de lotes directos sí terminó sin fallas.",
+    "npm run perf:check requiere JWT_SECRETO en entorno de prueba/producción y quedó sin ejecutar por no inventar credenciales."
+  ],
+  "nextStep": "Revisar diff; reparar o actualizar la huella OMR únicamente si la causa se atribuye a cambios de sus archivos fuente; proporcionar secreto efímero autorizado para perf:check; repetir cobertura completa; después mergear conforme al flujo del repositorio.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\update-flow-fix\\EvaluaPro",
+    "branch": "codex/update-flow-integration-20261125",
+    "commit": "3f5fe901",
+    "workingTreeStatus": "M .agents/skills/evaluapro-exam-grading/SKILL.md\n M .agents/skills/evaluapro-exam-workflow/SKILL.md\n M .agents/skills/evaluapro-reactivo-review/SKILL.md\n M apps/backend/prisma/schema.prisma\n M apps/backend/src/infraestructura/baseDatos/sqlite.ts\n M apps/backend/src/modulos/modulo_banco_preguntas/controladorReactivos.ts\n M apps/backend/src/modulos/modulo_banco_preguntas/rutasBancoPreguntas.ts\n M apps/backend/src/modulos/modulo_banco_preguntas/servicioReactivos.ts\n M apps/backend/src/modulos/modulo_banco_preguntas/validacionesBancoPreguntas.ts\n M apps/backend/src/modulos/modulo_generacion_pdf/shared/controladorGeneracionPdfShared.ts\n M apps/backend/tests/calificacion.omr.payload.test.ts\n M apps/backend/tests/integracion/_flujoDocenteHelper.ts\n M apps/backend/tests/integracion/_reactivosHelper.ts\n M apps/backend/tests/integracion/archivarExamenGenerado.test.ts\n M apps/backend/tests/integracion/calificacionOmrPrioridad.test.ts\n M apps/backend/tests/integracion/examenesRetention.test.ts\n M apps/backend/tests/integracion/flujoExamen.test.ts\n M apps/backend/tests/integracion/omrJobsWorkflow.test.ts\n M apps/backend/tests/integracion/plantillasCrudYPreview.test.ts\n M apps/backend/tests/integracion/qrEscaneoOmr.test.ts\n M apps/backend/tests/integracion/reactivosIngesta.test.ts\n M apps/backend/tests/integracion/recoveryBundleGeneracion.test.ts\n M apps/backend/tests/reactivosContrato.test.ts\n M apps/backend/tests/reactivosPublicacionConcurrencia.test.ts\n M apps/backend/tests/utils/sqliteTestDatabase.ts\n M apps/frontend/src/apps/app_docente/SeccionBanco.tsx\n M apps/frontend/tests/banco.refactor.test.tsx\n M docs/specs/SPEC-070_api_first_automatizacion_docente.spec.md\n M reports/qa/latest/global-grade.json\n M scripts/api/CRUD_CATALOG.md\n M scripts/api/README.md\n M scripts/api/RESOURCE_LIFECYCLE.md\n M scripts/api/evaluapro-client.mjs\n M scripts/api/openapi.json\n M scripts/tests/evaluapro-client.test.mjs\n M tests/gui-responsive/banco-reactivos.spec.ts\n?? apps/backend/spa.traineddata\n?? apps/backend/tests/utils/verificarReactivoPrueba.ts\n?? docs/specs/SPEC-152_verificacion-semantica-claves-reactivos.spec.md\n?? scripts/migrate-reactivo-verificaciones-sqlite.mjs\n?? scripts/tests/migrate-reactivo-verificaciones-sqlite.test.mjs"
+  }
+}

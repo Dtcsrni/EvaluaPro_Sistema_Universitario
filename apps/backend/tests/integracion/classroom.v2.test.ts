@@ -137,6 +137,7 @@ describe('classroom v2', () => {
         title: 'Actividad 1',
         description: descripcionOriginal,
         maxPoints: 100,
+        materials: [{ driveFile: { driveFile: { id: 'drive-1', title: 'Guía', alternateLink: 'https://drive.google.com/file/d/drive-1/view' } } }],
         dueDate: { year: 2026, month: 2, day: 9 },
         ...(incluirHoraLimite ? { dueTime: { hours: 23, minutes: 59 } } : {}),
         updateTime: '2026-02-10T10:00:00.000Z'
@@ -167,7 +168,7 @@ describe('classroom v2', () => {
         titulo: 'Guía',
         url: 'https://drive.google.com/file/d/drive-1/view',
         texto: '',
-        error: expect.stringContaining('permisos actuales')
+        error: expect.stringContaining('Google Docs compatible')
       })
     ]);
     expect(vi.mocked(classroomGet)).not.toHaveBeenCalledWith('token-mock', expect.stringContaining('drive'));
@@ -450,6 +451,42 @@ describe('classroom v2', () => {
     expect(ejecucion.body?.errores?.length).toBeGreaterThan(0);
     // El backend enmascara errores genéricos por seguridad
     expect(ejecucion.body?.errores[0]?.mensaje).toBe('Error al sincronizar actividad');
+  });
+
+  it('no infiere una escala de 10 si Classroom omite maxPoints', async () => {
+    const { periodo, auth } = await crearContexto();
+    vi.mocked(obtenerTokenAccesoClassroom).mockResolvedValue('token-mock');
+    vi.mocked(classroomGet).mockImplementation(async (_token, path) => {
+      const ruta = String(path);
+      if (ruta === 'courses/course-1') return { id: 'course-1', name: 'Programación' };
+      if (ruta.includes('/students')) return { students: [
+        { userId: 'user-1', profile: { emailAddress: 'uno@classroom.test', name: { fullName: 'Alumno Uno' } } }
+      ] };
+      if (ruta.includes('/studentSubmissions')) return { studentSubmissions: [
+        { id: 'submission-no-scale', userId: 'user-1', assignedGrade: 8, state: 'RETURNED' }
+      ] };
+      return { id: 'cw-no-scale', title: 'Actividad sin escala' };
+    });
+
+    const preview = await request(app)
+      .post('/api/evaluaciones/v2/classroom/importaciones/preview')
+      .set(auth)
+      .send({
+        periodoId: String(periodo._id),
+        actividades: [{
+          courseId: 'course-1', courseWorkId: 'cw-no-scale', corte: 1,
+          destinoColumna: 'Tareas y Ejercicios 1er Parcial'
+        }]
+      })
+      .expect(200);
+
+    expect(preview.body?.graded).toBe(0);
+    expect(preview.body?.pending).toBe(1);
+    expect(preview.body?.actividades?.[0]?.submissions?.[0]?.calificacionDecimal).toBeUndefined();
+    expect(preview.body?.actividades?.[0]?.errors).toEqual(expect.arrayContaining([
+      expect.objectContaining({ mensaje: expect.stringContaining('no tiene maxPoints válido') })
+    ]));
+    expect(await EvidenciaEvaluacion.countDocuments({ periodoId: String(periodo._id) })).toBe(0);
   });
 
   it('persiste como cero una entrega vencida confirmada explícitamente para evaluación continua C3', async () => {

@@ -11,6 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearApp } from '../../src/app.js';
 import { extraerResumenQrExamen } from '../../src/modulos/modulo_generacion_pdf/domain/qrExamen.js';
 import { cerrarSqliteTest, conectarSqliteTest, limpiarSqliteTest } from '../utils/sqliteTestDatabase.js';
+import { verificarReactivoPrueba } from '../utils/verificarReactivoPrueba.js';
 
 function invalidarFirmaQr(textoQr: string) {
   return String(textoQr)
@@ -139,6 +140,7 @@ describe('escaneo OMR: QR asociado a examen', () => {
       .expect(200);
     const preguntasIds: string[] = [];
     for (const reactivoId of confirmado.body.reactivoIds as string[]) {
+      await verificarReactivoPrueba(app, auth, String(reactivoId));
       await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`).set(auth).send({}).expect(200);
       const publicado = await request(app)
         .post(`/api/banco-preguntas/reactivos/${reactivoId}/publicar`)

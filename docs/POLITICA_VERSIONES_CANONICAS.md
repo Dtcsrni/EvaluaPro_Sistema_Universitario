@@ -1,10 +1,11 @@
-# Política de versiones canónicas
+# Política de versión del contrato OMR
 
 ## Propósito
 
-EvaluaPro debe trabajar siempre con una única versión activa y verificable del
-contrato OMR. La versión del producto y la versión del contrato OMR son
-identidades distintas y deben mostrarse por separado.
+Esta política gobierna solo la versión activa y verificable del contrato OMR.
+La versión del producto se gobierna en [VERSIONADO.md](VERSIONADO.md). La versión
+del producto, el motor QR/OMR y el contrato OMR son identidades distintas y deben
+mostrarse por separado.
 
 ## Identidad activa
 

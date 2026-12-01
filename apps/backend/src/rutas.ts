@@ -32,6 +32,7 @@ import { rutasHidratacionCursos } from './modulos/modulo_hidratacion_cursos/comp
 import { rutasListasInstitucionales } from './modulos/modulo_listas_institucionales/composition.js';
 import { exportarMetricasPrometheus } from './compartido/observabilidad/metrics.js';
 import { obtenerPreflight } from './compartido/preflight/controladorPreflight.js';
+import { obtenerBuildIdRuntime } from './compartido/salud/buildIdentity.js';
 
 configurarCalificadorAutomaticoOmr(calificarExamenAutomatico);
 
@@ -49,6 +50,7 @@ export function crearRouterApi() {
       displayVersion: info.app.displayVersion,
       omr: info.omr,
       build: {
+        id: obtenerBuildIdRuntime(),
         commit: String(process.env.GITHUB_SHA || '').trim() || 'local',
         generatedAt: info.system.generatedAt
       }

@@ -7,6 +7,7 @@ Objetivo: continuidad verificable entre agentes heterogeneos con evidencia repro
 1. `AGENTS.md`
 2. `docs/IA_TRAZABILIDAD_AGENTES.md`
 3. `docs/POLITICA_SDD.md`
+3.1. `docs/POLITICA_TDD.md` y `docs/PRUEBAS.md` para cambios de código o pruebas.
 4. `.github/copilot-instructions.md`
 5. `ci/pipeline.contract.md`
 6. `ci/pipeline.matrix.json`
@@ -94,6 +95,7 @@ Objetivo: continuidad verificable entre agentes heterogeneos con evidencia repro
    - `npm run ci:policy:audit`
 6. Cumplir estrictamente con la política de Spec-Driven Development (SDD). Verificar que toda especificación en `docs/specs/*.spec.md` sea válida ejecutando:
    - `npm run sdd:audit`
+   Para cambios de comportamiento registrar el ciclo Rojo-Verde-Refactor conforme a `docs/POLITICA_TDD.md`; el gate de deuda de exclusiones no demuestra por sí solo ese ciclo.
 7. Validar handoffs interoperables con:
    - `npm run test:ia:handoff`
    - `node scripts/ia-handoff-envelope.mjs --validate=<archivo.json>`
@@ -119,9 +121,10 @@ Objetivo: continuidad verificable entre agentes heterogeneos con evidencia repro
 9. `npm run pipeline:contract:check`
 
 ## 8) Snapshot operativo vigente
-- Version técnica actual: `0.0.0-dev`
-- Versión visible actual: `0.0.0-dev`
-- Estado de distribución: QA local; no hay tags ni releases publicados.
+- Fuente canónica actual del checkout: `package.json` raíz, versión `1.2.32`; `npm run version:check` valida las proyecciones alineadas.
+- Versión candidata de producto: `1.2.32`; la instalación local verificada sigue en `1.2.31`.
+- Estado de distribución al 2026-11-30: GitHub publica `hub-v1.2.29`; `1.2.32` aún no está promovida ni publicada. Verificar `docs/RELEASE_STATUS.md` antes de una promoción.
+- Build local: el frontend y backend empaquetados deben compartir el mismo UUID de build; `/api/version` lo expone como `build.id`.
 - API activa: `/api/*`
 - Sync activo: schema v2 + fingerprint `sync-v2-lww-updatedAt-schema2`
 - Gate de arquitectura limpia activo en CI

@@ -17,6 +17,7 @@ import { ErrorAplicacion } from '../../src/compartido/errores/errorAplicacion.js
 import { crearCargadorArchivosPdfOmr } from '../../src/modulos/modulo_escaneo_omr/rutasEscaneoOmr.js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cerrarSqliteTest, conectarSqliteTest, limpiarSqliteTest } from '../utils/sqliteTestDatabase.js';
+import { verificarReactivoPrueba } from '../utils/verificarReactivoPrueba.js';
 
 const controlLectorQr = vi.hoisted(() => ({ forzarFalloLecturaDirecta: false, confirmarSinBonoEnPrueba: false }));
 vi.mock('../../src/modulos/modulo_escaneo_omr/servicioOmr.js', async (importOriginal) => {
@@ -274,6 +275,7 @@ describe('workflow OMR por jobs', () => {
       .expect(200);
     const preguntasIds: string[] = [];
     for (const reactivoId of confirmado.body.reactivoIds as string[]) {
+      await verificarReactivoPrueba(app, auth, String(reactivoId));
       await request(app)
         .post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`)
         .set(auth)
@@ -1100,6 +1102,16 @@ describe('workflow OMR por jobs', () => {
     expect(new Set(metadataAsignada.sharedSubmissions.map((copy) => copy.studentId))).toEqual(new Set([alumnos[0]!.id, alumnos[1]!.id]));
     expect(metadataAsignada.pages.every((page) => page.identityResult?.studentId === metadataAsignada.sharedSubmissions.find((copy) => copy.submissionId === page.submissionId)?.studentId)).toBe(true);
     expect(await prisma.calificacion.count({ where: { examenGeneradoId: { in: examenes.map((examen) => examen._id) } } })).toBe(calificacionesAntes);
+
+    // `shared` conserva opciones comunes, pero el mapa de preguntas puede coincidir
+    // por azar. Invalida la evidencia firmada del segundo destino para ejercitar
+    // siempre el cierre seguro sin depender de que dos mapas aleatorios difieran.
+    const examenDestinoIncompatible = await prisma.examenGenerado.findUniqueOrThrow({ where: { id: examenes[1]!._id } });
+    const manifiestoDestino = JSON.parse(String(examenDestinoIncompatible.recoveryManifest)) as Record<string, unknown>;
+    await prisma.examenGenerado.update({
+      where: { id: examenDestinoIncompatible.id },
+      data: { recoveryManifest: JSON.stringify({ ...manifiestoDestino, variantHash: 'VARIANTE_FIXTURE_INVALIDA' }) }
+    });
 
     const bonoIncierto = await request(app)
       .post(`/api/omr/ingestas/${jobId}/calificar`)

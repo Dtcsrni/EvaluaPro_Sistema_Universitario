@@ -38,6 +38,29 @@ describe('politicaAutoCalificacionOmr', () => {
     }
   });
 
+  it('falla cerrado si la configuración del umbral de ambigüedad no es numérica', async () => {
+    vi.stubEnv('OMR_AUTO_AMBIGUAS_MAX', 'NaN');
+    vi.resetModules();
+    try {
+      const policy = await import('../src/modulos/modulo_escaneo_omr/politicaAutoCalificacionOmr.js');
+      const resultado = policy.evaluarAutoCalificableOmr({
+        estadoAnalisis: 'ok',
+        calidadPagina: 0.99,
+        confianzaPromedioPagina: 0.99,
+        ratioAmbiguas: 0,
+        coberturaDeteccion: 1,
+        respuestasDetectadas: [{ opcion: 'A', confianza: 0.99, estadoRespuesta: 'respondida' }]
+      });
+
+      expect(resultado.hardStop).toBe(true);
+      expect(resultado.autoCalificableOmr).toBe(false);
+      expect(resultado.motivos).toContain('umbrales_ambiguedad_invalidos');
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
   it('abstiene cuando el ruido llena varias opciones, pero conserva una señal débil aislada', () => {
     const respuesta = (scoresPorOpcion: Array<{
       opcion: string;
@@ -197,7 +220,7 @@ describe('politicaAutoCalificacionOmr', () => {
     expect(decision.motivos).toContain('respuesta_requiere_revision_humana');
   });
 
-  it('cuenta una señal débil recuperable cuando no hay otra opción claramente marcada', () => {
+  it('rechaza una señal débil aunque sea dominante sobre todas las alternativas', () => {
     const respuesta = {
       opcion: null,
       confianza: 0.5,
@@ -207,7 +230,17 @@ describe('politicaAutoCalificacionOmr', () => {
         ? { opcion, score: 0.13, fillRatioCore: 0.23, nucleusFillRatio: 0.08, centroidOffsetRatio: 0.2, markConfidence: 0.25, shapeCompactness: 0.21, contraste: 0.058, estadoMarca: 'parcial' }
         : { opcion, score: 0.04, fillRatioCore: 0.12, nucleusFillRatio: 0.01, centroidOffsetRatio: 0.2, markConfidence: 0.08, shapeCompactness: 0.04, contraste: 0.03, estadoMarca: 'no_marcada' })
     };
-    expect(opcionParcialDominanteRecuperable(respuesta)).toBe('D');
+    expect(opcionParcialDominanteRecuperable(respuesta)).toBeNull();
+    const decision = evaluarAutoCalificableOmr({
+      estadoAnalisis: 'ok',
+      calidadPagina: 0.99,
+      confianzaPromedioPagina: 0.99,
+      ratioAmbiguas: 0,
+      coberturaDeteccion: 1,
+      respuestasDetectadas: [{ ...respuesta, opcion: 'D', estadoRespuesta: 'respondida' }]
+    });
+    expect(decision.autoCalificableOmr).toBe(false);
+    expect(decision.motivos).toContain('respuesta_marca_no_clara');
   });
 
   it('prefiere la opción claramente marcada a otra con señal parcial más alta', () => {
@@ -371,7 +404,7 @@ describe('politicaAutoCalificacionOmr', () => {
     expect(opcionParcialDominanteRecuperable(respuesta)).toBeNull();
   });
 
-  it('recupera una señal suficiente aunque sea débil y rechaza una doble marca real', () => {
+  it('recupera una marca clara con score moderado y rechaza una doble marca detectada', () => {
     const makeScores = (primary: number, secondary: number) => ['A', 'B', 'C', 'D', 'E'].map((opcion, index) => ({
       opcion,
       score: index === 0 ? primary : index === 1 ? secondary : 0.01,
@@ -433,9 +466,14 @@ describe('politicaAutoCalificacionOmr', () => {
 
     expect(parcialDetectadaConFormaCircularFuerte(makeResponse(0.579))).toBe(false);
     expect(parcialDetectadaConFormaCircularFuerte(makeResponse(0.6))).toBe(true);
+    const marcaConNucleoInsuficiente = makeResponse(0.6);
+    marcaConNucleoInsuficiente.scoresPorOpcion = marcaConNucleoInsuficiente.scoresPorOpcion.map((score) =>
+      score.opcion === 'E' ? { ...score, nucleusFillRatio: 0.54 } : score
+    );
+    expect(parcialDetectadaConFormaCircularFuerte(marcaConNucleoInsuficiente)).toBe(false);
   });
 
-  it('permite puntuar como incorrectas respuestas ambiguas si la página supera los controles globales', () => {
+  it('bloquea una ambigüedad global alta aunque falte el detalle de respuestas', () => {
     const resultado = evaluarAutoCalificableOmr({
       estadoAnalisis: 'ok',
       calidadPagina: 0.95,
@@ -444,22 +482,76 @@ describe('politicaAutoCalificacionOmr', () => {
       coberturaDeteccion: 0.95
     });
 
-    expect(resultado.hardStop).toBe(false);
-    expect(resultado.autoCalificableOmr).toBe(true);
+    expect(resultado.hardStop).toBe(true);
+    expect(resultado.autoCalificableOmr).toBe(false);
+    expect(resultado.motivos).toContain('ratio_ambiguas_hard_stop');
+  });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, -0.01, 1.01])(
+    'bloquea una proporción de ambigüedad inválida (%s)', (ratioAmbiguas) => {
+      const resultado = evaluarAutoCalificableOmr({
+        estadoAnalisis: 'ok',
+        calidadPagina: 0.99,
+        confianzaPromedioPagina: 0.99,
+        ratioAmbiguas,
+        coberturaDeteccion: 1,
+        respuestasDetectadas: []
+      });
+
+      expect(resultado.hardStop).toBe(true);
+      expect(resultado.autoCalificableOmr).toBe(false);
+      expect(resultado.motivos).toContain('ratio_ambiguas_invalido');
+    }
+  );
+
+  it('no autocalifica cuando no se proporcionan respuestas detalladas', () => {
+    const resultado = evaluarAutoCalificableOmr({
+      estadoAnalisis: 'ok',
+      calidadPagina: 0.99,
+      confianzaPromedioPagina: 0.99,
+      ratioAmbiguas: 0,
+      coberturaDeteccion: 1
+    });
+
+    expect(resultado.hardStop).toBe(true);
+    expect(resultado.autoCalificableOmr).toBe(false);
+    expect(resultado.motivos).toContain('respuestas_detalladas_ausentes');
   });
 
   it('autocalifica cuando cumple señal base y estado ok', () => {
+    const respuestaClara = {
+      numeroPregunta: 1,
+      opcion: 'A',
+      confianza: 0.99,
+      estadoRespuesta: 'respondida' as const,
+      scoresPorOpcion: ['A', 'B', 'C', 'D', 'E'].map((opcion) => opcion === 'A'
+        ? { opcion, score: 0.95, fillRatioCore: 0.9, nucleusFillRatio: 0.9, centroidOffsetRatio: 0.1, markConfidence: 0.95, shapeCompactness: 0.6, contraste: 0.3, estadoMarca: 'marcada' }
+        : { opcion, score: 0.02, fillRatioCore: 0.05, nucleusFillRatio: 0, centroidOffsetRatio: 0.2, markConfidence: 0.04, shapeCompactness: 0.02, contraste: 0.02, estadoMarca: 'no_marcada' })
+    };
     const resultado = evaluarAutoCalificableOmr({
       estadoAnalisis: 'ok',
       calidadPagina: 0.95,
       confianzaPromedioPagina: 0.9,
       ratioAmbiguas: 0.02,
-      coberturaDeteccion: 1
+      coberturaDeteccion: 1,
+      respuestasDetectadas: [respuestaClara]
     });
 
     expect(resultado.hardStop).toBe(false);
     expect(resultado.autoCalificableOmr).toBe(true);
     expect(resultado.motivos).toEqual([]);
+
+    const enUmbral = evaluarAutoCalificableOmr({
+      estadoAnalisis: 'ok', calidadPagina: 0.99, confianzaPromedioPagina: 0.99,
+      ratioAmbiguas: 0.4, coberturaDeteccion: 1, respuestasDetectadas: [respuestaClara]
+    });
+    const fueraDeUmbral = evaluarAutoCalificableOmr({
+      estadoAnalisis: 'ok', calidadPagina: 0.99, confianzaPromedioPagina: 0.99,
+      ratioAmbiguas: 0.41, coberturaDeteccion: 1, respuestasDetectadas: [respuestaClara]
+    });
+    expect(enUmbral.autoCalificableOmr).toBe(true);
+    expect(fueraDeUmbral.autoCalificableOmr).toBe(false);
+    expect(fueraDeUmbral.motivos).toContain('ratio_ambiguas_supera_umbral');
   });
 
   it('bloquea una respuesta ambigua sin opción aunque la página supere los controles globales', () => {

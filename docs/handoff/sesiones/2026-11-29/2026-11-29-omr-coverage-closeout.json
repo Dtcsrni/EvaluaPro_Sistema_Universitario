@@ -1,0 +1,315 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "2026-11-29-omr-coverage-closeout",
+  "status": "final",
+  "generatedAt": "2026-11-29T15:37:47.931Z",
+  "validationProfile": "full",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "assistant",
+    "channel": "desktop"
+  },
+  "request": {
+    "summary": "Cerrar pendientes verificables de OMR, cobertura y documentación, preservando el gate vigente."
+  },
+  "objective": "Validar autocalificación en la plantilla TV4 vigente y corregir el timeout de cobertura sin relajar umbrales ni criterios de elegibilidad.",
+  "scope": [
+    "Replay sintético TV4 generado desde la plantilla canónica vigente",
+    "Aislamiento del test de plantillas que excedía timeout al compartir lote",
+    "Regeneración de docs/AUTO_ENV.md con el generador oficial",
+    "Trazabilidad de gates y límites externos"
+  ],
+  "constraints": [
+    "No publicar una release ni abrir el gate del piloto real",
+    "No guardar calificaciones reales ni escribir en Classroom",
+    "No crear ni divulgar JWT_SECRETO",
+    "Preservar .tmp y artefactos locales ajenos"
+  ],
+  "actions": [
+    {
+      "type": "validation",
+      "summary": "Ejecucion de omr_tv4_current_template_replay",
+      "timestamp": "2026-11-29T15:37:47.931Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de omr_focused_tests",
+      "timestamp": "2026-11-29T15:37:47.931Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de plantillas_preview_isolated_timeout_case",
+      "timestamp": "2026-11-29T15:37:47.931Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de coverage_batch_plan_test",
+      "timestamp": "2026-11-29T15:37:47.931Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de omr_evaluator_fingerprint_check",
+      "timestamp": "2026-11-29T15:37:47.931Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de docs_generate",
+      "timestamp": "2026-11-29T15:37:47.931Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de docs_check",
+      "timestamp": "2026-11-29T15:37:47.931Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de lint",
+      "timestamp": "2026-11-29T15:37:47.931Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de typecheck",
+      "timestamp": "2026-11-29T15:37:47.931Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de tdd_enforcement_ci",
+      "timestamp": "2026-11-29T15:37:47.931Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de pipeline_contract_check",
+      "timestamp": "2026-11-29T15:37:47.931Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de perf_check",
+      "timestamp": "2026-11-29T15:37:47.931Z",
+      "status": "falla"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de backend_ci",
+      "timestamp": "2026-11-29T15:37:47.931Z",
+      "status": "omitido"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de traceability_contract_tests",
+      "timestamp": "2026-11-29T15:37:47.931Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de handoff_envelope_tests",
+      "timestamp": "2026-11-29T15:37:47.931Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de test_coverage_ci_clean_attempt",
+      "timestamp": "2026-11-29T15:37:47.931Z",
+      "status": "falla"
+    }
+  ],
+  "files": {
+    "read": [
+      "docs/IA_TRAZABILIDAD_AGENTES.md",
+      "docs/POLITICA_SDD.md",
+      "docs/specs/SPEC-142_calificacion_automatica_ingestas_omr.spec.md",
+      "scripts/testing/run-backend-coverage-batches.mjs",
+      "scripts/tests/backend-coverage-batches.test.mjs"
+    ],
+    "changed": [
+      "docs/AUTO_ENV.md",
+      "docs/specs/SPEC-156_aislamiento_preview_plantillas_cobertura.spec.md",
+      "scripts/testing/run-backend-coverage-batches.mjs",
+      "scripts/tests/backend-coverage-batches.test.mjs"
+    ],
+    "artifacts": [
+      ".tmp/omr-tv4-current-template",
+      "reports/qa/latest/omr/canonical-synthetic-eval.json"
+    ]
+  },
+  "commands": [
+    {
+      "name": "omr_tv4_current_template_replay",
+      "command": "npm run test:omr:tv4:synthetic:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "12 capturas, 120 reactivos, 6 variantes; precisión/recall/F1 0.990909, autoCoverage 1.0, autoGradeTrust 1.0 y discordancias automáticas 0.",
+      "timestamp": "2026-11-29T15:37:47.931Z"
+    },
+    {
+      "name": "omr_focused_tests",
+      "command": "npm -C apps/backend run test -- tests/omr.politicaAutoCalificacion.test.ts tests/calificacion.omr.local.test.ts tests/omr.tv4.synthetic.metrics.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "68/68 pruebas pasaron tras revertir la regla experimental.",
+      "timestamp": "2026-11-29T15:37:47.931Z"
+    },
+    {
+      "name": "plantillas_preview_isolated_timeout_case",
+      "command": "npm -C apps/backend run test -- --coverage --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 --coverage.thresholds.statements=0 tests/integracion/plantillasCrudYPreview.test.ts -t \"ajusta conteos por alumno con semilla estable y reanuda el mismo mapa de lote\"",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 60850,
+      "resultSummary": "Caso previamente expirado pasó aislado en 60.85 s; 8 casos omitidos por filtro; límite original de 90 s conservado.",
+      "timestamp": "2026-11-29T15:37:47.931Z"
+    },
+    {
+      "name": "coverage_batch_plan_test",
+      "command": "node --test scripts/tests/backend-coverage-batches.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "2/2 pruebas pasaron; el test lento aparece una vez en lote exclusivo con un worker.",
+      "timestamp": "2026-11-29T15:37:47.931Z"
+    },
+    {
+      "name": "omr_evaluator_fingerprint_check",
+      "command": "npm -C apps/backend run omr:fingerprint:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Huella coincide con el evaluador vigente después de revertir la regla experimental.",
+      "timestamp": "2026-11-29T15:37:47.931Z"
+    },
+    {
+      "name": "docs_generate",
+      "command": "npm run docs:generate",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Generador oficial actualizó AUTO_ENV; no incorpora valores de secretos.",
+      "timestamp": "2026-11-29T15:37:47.931Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Documentación generada coincide con las fuentes.",
+      "timestamp": "2026-11-29T15:37:47.931Z"
+    },
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Pasó en backend, frontend y portal.",
+      "timestamp": "2026-11-29T15:37:47.931Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Pasó.",
+      "timestamp": "2026-11-29T15:37:47.931Z"
+    },
+    {
+      "name": "tdd_enforcement_ci",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Coverage exclusions debt: 7 entradas verificadas.",
+      "timestamp": "2026-11-29T15:37:47.931Z"
+    },
+    {
+      "name": "pipeline_contract_check",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "76/76 pruebas pasaron; pipeline contract OK.",
+      "timestamp": "2026-11-29T15:37:47.931Z"
+    },
+    {
+      "name": "perf_check",
+      "command": "npm run perf:check",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "Configuración de producción requiere JWT_SECRETO; secreto no disponible en el entorno.",
+      "timestamp": "2026-11-29T15:37:47.931Z"
+    },
+    {
+      "name": "backend_ci",
+      "command": "npm run test:backend:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "Suite global no completada en esta sesión.",
+      "timestamp": "2026-11-29T15:37:47.931Z"
+    },
+    {
+      "name": "traceability_contract_tests",
+      "command": "npm run test:ia:traceability",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "7/7 pruebas pasaron.",
+      "timestamp": "2026-11-29T15:37:47.931Z"
+    },
+    {
+      "name": "handoff_envelope_tests",
+      "command": "npm run test:ia:handoff",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "11/11 pruebas pasaron.",
+      "timestamp": "2026-11-29T15:37:47.931Z"
+    },
+    {
+      "name": "test_coverage_ci_clean_attempt",
+      "command": "npm run test:coverage:ci",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 1210000,
+      "resultSummary": "Corrida limpia autorizada se detuvo manualmente a ~20 min: log de backend-integracion-omr-jobs-workflow sin cambios desde 09:16:33; su timeout de 35 min aún no había vencido, por lo que no se declara timeout del runner. La primera corrida se abortó por EACCES loopback en sandbox y generó colisión de cobertura al solaparse.",
+      "timestamp": "2026-11-29T15:37:47.931Z"
+    }
+  ],
+  "decisions": [
+    "Se revirtió la regla experimental que permitía autocalificar páginas con marcas dobles: no logró cumplir simultáneamente discordancias cero y cobertura canónica completa.",
+    "El test de plantillas se ejecuta en lote exclusivo con un worker; se conservan todos los casos y el timeout general vigente.",
+    "Las métricas sintéticas no habilitan autocalificación del piloto real; las páginas ambiguas siguen requiriendo revisión."
+  ],
+  "assumptions": [],
+  "risks": [
+    "perf:check requiere JWT_SECRETO de producción, no disponible en el entorno; no se creó ni divulgó secreto.",
+    "La suite global test:coverage:ci no se completó: luego de una corrida de diagnóstico con colisiones por ejecución solapada, la corrida limpia quedó sin actualizar el log de omrJobsWorkflow desde 09:16:33 y se detuvo a las 09:33:50 antes del timeout de 35 min.",
+    "No se completó backend CI ni se validó Classroom real; no hubo escrituras de calificaciones."
+  ],
+  "nextStep": "Revisar por qué omrJobsWorkflow no produjo salida reciente, luego completar test:coverage:ci y backend CI; correr perf:check con JWT_SECRETO provisto por el entorno autorizado y mantener cerrado el gate del piloto OMR real hasta validación independiente.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\integrate-pending-20261129\\EvaluaPro",
+    "branch": "codex/integrate-export-main-20261129",
+    "commit": "c329b767",
+    "workingTreeStatus": "tracked changes documented; unrelated local artifacts preserved"
+  }
+}

@@ -86,12 +86,21 @@ function startFakeReleaseServer() {
           body: 'release test',
           assets: [
             { name: 'EvaluaPro-InstallerHub-docente-local.exe', browser_download_url: `http://127.0.0.1:${server.address().port}/asset.exe` },
-            { name: 'EvaluaPro-InstallerHub-docente-local.exe.sha256', browser_download_url: `http://127.0.0.1:${server.address().port}/asset.exe.sha256` }
+            { name: 'EvaluaPro-InstallerHub-docente-local.exe.sha256', browser_download_url: `http://127.0.0.1:${server.address().port}/asset.exe.sha256` },
+            { name: 'EvaluaPro-release-manifest.json', browser_download_url: `http://127.0.0.1:${server.address().port}/manifest.json` }
           ]
         }
       ];
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(payload));
+      return;
+    }
+    if (req.url === '/manifest.json') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        version: '9.9.9', hubVersion: '9.9.9', appVersion: '9.9.9', build: { version: '9.9.9' },
+        flavors: [{ flavorId: 'docente-local', assetName: 'EvaluaPro-InstallerHub-docente-local.exe', sha256AssetName: 'EvaluaPro-InstallerHub-docente-local.exe.sha256' }]
+      }));
       return;
     }
     if (req.url === '/asset.exe') {
@@ -206,6 +215,7 @@ test('update API expone check y download con transición válida', { timeout: 18
   const checked = await checkRes.json();
   assert.equal(checked.state, 'available');
   assert.equal(checked.availableVersion, '9.9.9');
+  assert.equal(checked.availableHubVersion, '9.9.9');
 
   const downloadRes = await fetch(`http://127.0.0.1:${port}/api/update/download`, {
     method: 'POST',

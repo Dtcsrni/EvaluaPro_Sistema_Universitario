@@ -490,6 +490,18 @@ test('upgrade E2E acepta manifiesto legado solo antes de actualizar el baseline'
   assert.match(installedState, /expectation=\{1\}/);
 });
 
+test('upgrade E2E verifica keyring OMR instalado sin exponer secretos', () => {
+  const installedStateStart = e2e.indexOf('function Test-InstalledState {');
+  const installedStateEnd = e2e.indexOf('\nfunction ', installedStateStart + 1);
+  const installedState = e2e.slice(installedStateStart, installedStateEnd);
+  assert.match(installedState, /-Item 'omr-signing-config'/);
+  assert.match(installedState, /activeKeyInRing/);
+  assert.match(installedState, /\$activeSecret -cne \[string\]\$envValues\['JWT_SECRETO'\]/);
+  const resultDetail = installedState.match(/-Detail \("activeKeyId=\{0\}[\s\S]*?\n\s*\$activeKeyId, \$keyRingValid, \$activeKeyInRing, \(\$activeSecret -cne \[string\]\$envValues\['JWT_SECRETO'\]\)\)/)?.[0] || '';
+  assert.ok(resultDetail, 'el E2E reporta solo identificador y estados booleanos');
+  assert.doesNotMatch(resultDetail, /"[^"\r\n]*\$activeSecret|OMR_QR_HMAC_SECRETS_JSON/);
+});
+
 test('CI descarga y verifica el baseline v1.2.3 oficial y lo pasa al runner upgrade', () => {
   assert.match(workflow, /- name: Determinar si aplica upgrade desde v1\.2\.3\s+id: upgrade_gate\s+if: github\.event_name == 'pull_request' \|\| startsWith\(github\.ref, 'refs\/tags\/hub-v'\) \|\| github\.event_name == 'workflow_dispatch'/);
   assert.match(workflow, /releases\/download\/v1\.2\.3\/' \+ \$baselineName/);

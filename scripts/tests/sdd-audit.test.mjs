@@ -6,7 +6,36 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert';
+import fs from 'node:fs';
 import { validateSpecContent } from '../sdd-audit.mjs';
+
+test('políticas SDD y TDD incluyen impacto y regresiones al modificar lo existente', () => {
+  const sdd = fs.readFileSync('docs/POLITICA_SDD.md', 'utf8');
+  const tdd = fs.readFileSync('docs/POLITICA_TDD.md', 'utf8');
+  assert.match(sdd, /consumidores y contratos afectados/);
+  assert.match(sdd, /datos históricos/);
+  assert.match(tdd, /localizar sus llamadas directas, rutas/);
+  assert.match(tdd, /regresiones/);
+  assert.match(tdd, /validaciones reales pendientes/);
+});
+
+test('modo estricto exige una prueba y encabezados reales', () => {
+  const content = `---\nid: SPEC-157\ntitulo: Prueba\nversion: 1.0.0\nfecha: 2026-11-30\nautor: Test\nmodulo: test\nestado: approved\n---\n## Contexto\nTexto que cita ## Requisitos Funcionales\n## Criterios de Aceptación\n## Matriz de Trazabilidad\n| REQ-001 | Caso | pendiente | Pendiente |`;
+  const result = validateSpecContent('test.spec.md', content, { strict: true });
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some((error) => error.includes('Requisitos Funcionales')));
+  assert.ok(result.errors.some((error) => error.includes('al menos un archivo de prueba')));
+});
+
+test('modo estricto rechaza rutas fuera del repositorio aunque existan', () => {
+  const content = `---\nid: SPEC-157\ntitulo: Prueba\nversion: 1.0.0\nfecha: 2026-11-30\nautor: Test\nmodulo: test\nestado: approved\n---\n## Contexto\n## Requisitos Funcionales\n## Criterios de Aceptación\n## Matriz de Trazabilidad\n| REQ-001 | Caso | ../externo.test.js | Pendiente |`;
+  assert.ok(validateSpecContent('test.spec.md', content, { strict: true }).errors.some((error) => error.includes('fuera del repositorio')));
+});
+
+test('modo estricto identifica pruebas en matrices históricas de dos columnas', () => {
+  const content = `---\nid: SPEC-157\ntitulo: Prueba\nversion: 1.0.0\nfecha: 2026-11-30\nautor: Test\nmodulo: test\nestado: approved\n---\n## Contexto y evidencia\n## Requisitos Funcionales\n## Criterios de Aceptación\n## Matriz de Trazabilidad\n| REQ-001 | \`scripts/tests/sdd-audit.test.mjs\` |`;
+  assert.equal(validateSpecContent('test.spec.md', content, { strict: true }).ok, true);
+});
 
 test('validateSpecContent - spec válida con frontmatter y secciones correctas', () => {
   const content = `---

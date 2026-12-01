@@ -29,6 +29,7 @@ La base SQLite activa no es un mecanismo de sincronización. Usa la guía de [re
 | Build y despliegue | [Despliegue](DESPLIEGUE.md) |
 | Contratos por módulo | [Especificaciones](specs/) y [contratos](contracts/) |
 | Desarrollo guiado por specs | [Política SDD](POLITICA_SDD.md) |
+| Desarrollo guiado por pruebas | [Política TDD](POLITICA_TDD.md) |
 | Interfaz accesible | [Política WCAG](WCAG_UI_POLICY.md) y [criterios UX](UX_QUALITY_CRITERIA.md) |
 | Seguridad y cumplimiento | [Política de seguridad](SECURITY_POLICY.md), [seguridad operativa](SEGURIDAD_OPERATIVA.md), [cumplimiento](CUMPLIMIENTO.md) |
 | CI/CD y dependencias | [DevOps baseline](DEVOPS_BASELINE.md) |
@@ -36,7 +37,7 @@ La base SQLite activa no es un mecanismo de sincronización. Usa la guía de [re
 
 ## Estado y evidencia
 
-- La versión fuente se declara en `config/app-version.json`.
+- La versión fuente se declara en `package.json` raíz y se valida/sincroniza con `npm run version:check` / `npm run version:sync`.
 - `main`, el tag, una release borrador, una release pública y una instalación local son estados diferentes.
 - [GitHub Releases](https://github.com/Dtcsrni/EvaluaPro_Sistema_Universitario/releases) es la fuente de verdad para saber qué instalador está disponible.
 - Las specs describen contratos de ingeniería; no prueban por sí solas que un servicio externo esté configurado o que una función aparezca en el instalador.

@@ -1,7 +1,7 @@
 import type { Response } from 'express';
 import { obtenerDocenteId, type SolicitudDocente } from '../modulo_autenticacion/index.js';
 import { ErrorAplicacion } from '../../compartido/errores/errorAplicacion.js';
-import { esquemaListarImportacionesReactivos, esquemaListarReactivos } from './validacionesBancoPreguntas.js';
+import { esquemaListarImportacionesReactivos, esquemaListarReactivos, esquemaRegistrarVerificacionReactivo } from './validacionesBancoPreguntas.js';
 import { esquemaReactivosBatchJson, parsearArchivoReactivos, validarReactivosBatch } from './reactivosContrato.js';
 import { crearPlantillaXlsxReactivos, parsearXlsxReactivos } from './reactivosXlsx.js';
 import {
@@ -14,6 +14,8 @@ import {
   listarVersionesReactivo,
   previsualizarReactivos,
   publicarReactivo,
+  registrarVerificacionReactivo,
+  registrarVerificacionReactivoLegacy,
   listarImportacionesReactivos,
   retirarReactivo
 } from './servicioReactivos.js';
@@ -125,6 +127,33 @@ export async function listarImportacionesReactivosControlador(req: SolicitudDoce
 export async function publicarReactivoControlador(req: SolicitudDocente, res: Response) {
   const docenteId = obtenerDocenteId(req);
   res.json(await publicarReactivo(docenteId, String(req.params.reactivoId ?? '').trim()));
+}
+
+export async function registrarVerificacionReactivoControlador(req: SolicitudDocente, res: Response) {
+  const docenteId = obtenerDocenteId(req);
+  const verificacion = esquemaRegistrarVerificacionReactivo.parse(req.body);
+  res.status(201).json(await registrarVerificacionReactivo({
+    docenteId,
+    revisorId: docenteId,
+    clientRequestId: verificacion.clientRequestId,
+    reactivoId: String(req.params.reactivoId ?? '').trim(),
+    verificacion
+  }));
+}
+
+export async function registrarVerificacionReactivoLegacyControlador(req: SolicitudDocente, res: Response) {
+  const docenteId = obtenerDocenteId(req);
+  const verificacion = esquemaRegistrarVerificacionReactivo.parse(req.body);
+  const version = Number(req.params.version);
+  if (!Number.isSafeInteger(version) || version < 1) throw new ErrorAplicacion('VERSION_INVALIDA', 'La versión debe ser un entero positivo', 400);
+  res.status(201).json(await registrarVerificacionReactivoLegacy({
+    docenteId,
+    revisorId: docenteId,
+    clientRequestId: verificacion.clientRequestId,
+    preguntaId: String(req.params.preguntaId ?? '').trim(),
+    version,
+    verificacion
+  }));
 }
 
 export async function revisarReactivoControlador(req: SolicitudDocente, res: Response) {

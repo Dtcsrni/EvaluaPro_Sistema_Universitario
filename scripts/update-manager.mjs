@@ -17,6 +17,7 @@ export function createDefaultUpdateState(currentVersion = '0.0.0') {
     channel: 'stable',
     currentVersion: String(currentVersion || '0.0.0'),
     availableVersion: '',
+    availableHubVersion: '',
     releaseAssessment: 'unknown',
     releaseUrl: '',
     notes: '',
@@ -43,7 +44,7 @@ export function createDefaultUpdateState(currentVersion = '0.0.0') {
 }
 
 function parseSemver(input) {
-  const raw = String(input || '').trim().replace(/^v/i, '').split('+')[0];
+  const raw = String(input || '').trim().replace(/^(?:hub-)?v/i, '').split('+')[0];
   const m = raw.match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/);
   if (!m) return null;
   return {
@@ -182,14 +183,16 @@ export function selectLatestRelease(releases, currentVersion, options = {}) {
   const flavorId = String(options.flavorId || '').trim();
   const assetName = String(options.assetName || 'EvaluaPro-InstallerHub-docente-local.exe');
   const sha256AssetName = String(options.sha256AssetName || `${assetName}.sha256`);
+  const currentAppVersion = String(options.currentAppVersion || currentVersion || '0.0.0');
+  const currentHubVersion = String(options.currentHubVersion || currentVersion || '0.0.0');
 
   const list = Array.isArray(releases) ? releases : [];
   const candidates = list
     .map((release) => {
       const tagName = String(release?.tag_name || '').trim();
-      const version = tagName.replace(/^(?:hub-)?v/i, '');
-      const parsed = parseSemver(version);
-      return { release, version, parsed };
+      const hubVersion = tagName.replace(/^(?:hub-)?v/i, '');
+      const parsed = parseSemver(hubVersion);
+      return { release, version: hubVersion, hubVersion, parsed };
     })
     .filter((entry) => entry.parsed)
     .filter((entry) => includePrerelease || !Boolean(entry.release?.prerelease))
@@ -201,30 +204,45 @@ export function selectLatestRelease(releases, currentVersion, options = {}) {
   }
 
   const top = candidates[0];
-  const versionComparison = compareSemver(top.version, currentVersion);
-  if (versionComparison === 0) {
-    return { found: false, error: '', assessment: 'current', candidate: top };
-  }
-  if (versionComparison < 0) {
-    return { found: false, error: '', assessment: 'local-ahead-of-official', candidate: top };
-  }
   const assets = Array.isArray(top.release?.assets) ? top.release.assets : [];
   const manifestAsset = assets.find((item) => String(item?.name || '') === 'EvaluaPro-release-manifest.json') || null;
+  const manifest = top.release?.__manifest;
+  const appVersion = String(manifest?.appVersion || '');
+  const manifestHubVersion = String(manifest?.hubVersion || '');
+  if (!manifestAsset || !manifest || !parseSemver(appVersion)
+      || !parseSemver(manifestHubVersion)
+      || compareSemver(manifestHubVersion, top.hubVersion) !== 0
+      || String(manifest.version || '') !== manifestHubVersion
+      || String(manifest.build?.version || '') !== manifestHubVersion
+      || !Array.isArray(manifest.flavors)) {
+    return { found: false, error: `Release ${top.hubVersion} tiene manifiesto ausente o incoherente.`, assessment: 'release-invalid', candidate: top };
+  }
+  const appComparison = compareSemver(appVersion, currentAppVersion);
+  const hubComparison = compareSemver(top.hubVersion, currentHubVersion);
+  if (appComparison < 0 || hubComparison < 0) {
+    return { found: false, error: '', assessment: 'local-ahead-of-official', candidate: top };
+  }
+  if (appComparison === 0 && hubComparison === 0) {
+    return { found: false, error: '', assessment: 'current', candidate: top };
+  }
   let manifestFlavor = null;
   if (Array.isArray(top.release?.__manifestFlavors) && flavorId) {
     manifestFlavor = top.release.__manifestFlavors.find((item) => String(item?.flavorId || '') === flavorId) || null;
   }
+  if (!manifestFlavor && flavorId) {
+    manifestFlavor = manifest.flavors.find((item) => String(item?.flavorId || '') === flavorId) || null;
+  }
+  if (flavorId && !manifestFlavor) {
+    return { found: false, error: `Release ${top.hubVersion} no incluye flavor ${flavorId} en el manifiesto.`, assessment: 'release-invalid', candidate: top };
+  }
+  if (flavorId && (!String(manifestFlavor?.assetName || '').trim()
+      || !String(manifestFlavor?.sha256AssetName || '').trim())) {
+    return { found: false, error: `Release ${top.hubVersion} tiene assets incompletos para ${flavorId}.`, assessment: 'release-invalid', candidate: top };
+  }
   const effectiveAssetName = String(manifestFlavor?.assetName || assetName);
   const effectiveShaName = String(manifestFlavor?.sha256AssetName || sha256AssetName);
-  let installer = assets.find((item) => String(item?.name || '') === effectiveAssetName) || null;
-  let installerName = effectiveAssetName;
-  if (!installer && flavorId) {
-    const flavorPattern = new RegExp(`^EvaluaPro-InstallerHub-${flavorId}-v[0-9A-Za-z.-]+\\.exe$`, 'i');
-    installer = assets.find((item) => flavorPattern.test(String(item?.name || ''))) || null;
-    if (installer) {
-      installerName = String(installer?.name || effectiveAssetName);
-    }
-  }
+  const installer = assets.find((item) => String(item?.name || '') === effectiveAssetName) || null;
+  const installerName = effectiveAssetName;
   if (!installer) {
     return {
       found: false,
@@ -242,7 +260,9 @@ export function selectLatestRelease(releases, currentVersion, options = {}) {
     error: '',
     assessment: 'update-available',
     candidate: {
-      version: top.version,
+      version: appVersion,
+      appVersion,
+      hubVersion: top.hubVersion,
       releaseUrl: String(top.release?.html_url || ''),
       notes: String(top.release?.body || ''),
       installerUrl: String(installer?.browser_download_url || ''),
@@ -275,6 +295,7 @@ export function createUpdateManager(opts = {}) {
     retryDelayMs: Number(opts.retryDelayMs || 300),
     downloadRoot: String(opts.downloadRoot || path.resolve(process.cwd(), 'logs', 'updates'))
   };
+  const getCurrentAppVersion = typeof opts.getCurrentAppVersion === 'function' ? opts.getCurrentAppVersion : getCurrentVersion;
 
   let activeDownloadController = null;
   let state = createDefaultUpdateState(getCurrentVersion());
@@ -337,20 +358,26 @@ export function createUpdateManager(opts = {}) {
 
   async function check() {
     const currentVersion = getCurrentVersion();
-    if (!parseSemver(currentVersion)) {
+    const currentAppVersion = getCurrentAppVersion();
+    if (!parseSemver(currentVersion) || !parseSemver(currentAppVersion)) {
       setState({
         state: 'error',
         currentVersion: String(currentVersion || 'desconocida'),
         releaseAssessment: 'local-version-unknown',
-        lastError: 'No se pudo determinar una versión confiable del Installer Hub; se bloquea la propuesta de actualización.'
+        lastError: 'No se pudo determinar una versión confiable de la app o del Installer Hub; se bloquea la propuesta de actualización.'
       });
       return getStatus();
     }
     setState({
       state: 'checking',
       currentVersion,
+      availableVersion: '',
+      availableHubVersion: '',
       releaseAssessment: 'unknown',
-      lastError: ''
+      lastError: '',
+      _assetUrl: '',
+      _shaUrl: '',
+      _diffSummaryUrl: ''
     });
 
     try {
@@ -359,13 +386,17 @@ export function createUpdateManager(opts = {}) {
         headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'EvaluaPro-Updater' }
       }, config.checkRetries);
       const payload = await response.json();
+      const releases = Array.isArray(payload) ? payload : (payload && typeof payload === 'object' ? [payload] : []);
       const enriched = [];
-      for (const release of Array.isArray(payload) ? payload : []) {
+      for (const release of releases) {
         const assets = Array.isArray(release?.assets) ? release.assets : [];
         const manifestAsset = assets.find((item) => String(item?.name || '') === 'EvaluaPro-release-manifest.json');
         if (manifestAsset) {
           try {
             const manifest = await fetchReleaseManifest(fetchImpl, String(manifestAsset.browser_download_url || ''));
+            if (manifest && typeof manifest === 'object' && !Array.isArray(manifest)) {
+              release.__manifest = manifest;
+            }
             if (Array.isArray(manifest?.flavors)) {
               release.__manifestFlavors = manifest.flavors;
             }
@@ -377,6 +408,8 @@ export function createUpdateManager(opts = {}) {
         flavorId: config.flavorId,
         channel: config.channel,
         includePrerelease: config.channel !== 'stable',
+        currentAppVersion,
+        currentHubVersion: currentVersion,
         assetName: config.assetName,
         sha256AssetName: config.sha256AssetName
       });
@@ -390,6 +423,7 @@ export function createUpdateManager(opts = {}) {
         setState({
           state: 'idle',
           availableVersion: '',
+          availableHubVersion: '',
           releaseUrl: '',
           notes: '',
           diffSummary: null,
@@ -412,6 +446,7 @@ export function createUpdateManager(opts = {}) {
         state: 'available',
         flavorId: String(candidate.flavorId || config.flavorId || ''),
         availableVersion: String(candidate.version || ''),
+        availableHubVersion: String(candidate.hubVersion || ''),
         releaseUrl: String(candidate.releaseUrl || ''),
         notes: String(candidate.notes || ''),
         diffSummary,
@@ -446,7 +481,7 @@ export function createUpdateManager(opts = {}) {
     }
 
     const version = String(state.availableVersion || 'unknown');
-    const targetDir = path.join(config.downloadRoot, version);
+    const targetDir = path.join(config.downloadRoot, `${version}-${state.availableHubVersion || version}`);
     const targetFile = path.join(targetDir, config.assetName);
     fs.mkdirSync(targetDir, { recursive: true });
 
@@ -522,14 +557,16 @@ export function createUpdateManager(opts = {}) {
     }
 
     const currentVersion = String(getCurrentVersion() || state.currentVersion || '0.0.0');
-    const availableVersion = String(state.availableVersion || '');
-    const versionComparison = compareSemver(availableVersion, currentVersion);
-    if (versionComparison <= 0) {
+    const availableHubVersion = String(state.availableHubVersion || state.availableVersion || '');
+    const availableAppVersion = String(state.availableVersion || '');
+    const hubComparison = compareSemver(availableHubVersion, currentVersion);
+    const appComparison = compareSemver(availableAppVersion, getCurrentAppVersion());
+    if (hubComparison < 0 || appComparison < 0 || (hubComparison === 0 && appComparison === 0)) {
       setState({
         state: 'error',
         currentVersion,
-        releaseAssessment: versionComparison === 0 ? 'current' : 'local-ahead-of-official',
-        lastError: versionComparison === 0
+        releaseAssessment: hubComparison === 0 && appComparison === 0 ? 'current' : 'local-ahead-of-official',
+        lastError: hubComparison === 0 && appComparison === 0
           ? 'El instalador descargado corresponde a la versión actual; no se ejecutará.'
           : 'La versión oficial es menor que la instalación local; se bloquea el downgrade.'
       });
@@ -561,13 +598,15 @@ export function createUpdateManager(opts = {}) {
       if (!stop?.ok) throw new Error(String(stop?.error || 'No se pudo detener el stack antes de actualizar.'));
 
       const install = await runInstaller(state.download.filePath, {
-        version: state.availableVersion
+        version: state.availableVersion,
+        appVersion: state.availableVersion,
+        hubVersion: state.availableHubVersion || state.availableVersion
       });
       if (!install?.ok) throw new Error(String(install?.error || 'Instalador devolvió error.'));
 
       const start = await startTasks(runningBefore);
       const health = await healthCheck();
-      const nextVersion = String(state.availableVersion || getCurrentVersion());
+      const nextVersion = String(state.availableHubVersion || state.availableVersion || getCurrentVersion());
       const postInstallIssues = [
         !start?.ok ? String(start?.error || 'No se pudo reiniciar el stack después de actualizar.') : '',
         !health?.ok ? String(health?.error || 'La validación de salud post-update falló.') : ''
@@ -580,6 +619,7 @@ export function createUpdateManager(opts = {}) {
         currentVersion: nextVersion,
         releaseAssessment: 'current',
         availableVersion: '',
+        availableHubVersion: '',
         releaseUrl: '',
         notes: '',
         diffSummary: null,
@@ -608,6 +648,7 @@ export function createUpdateManager(opts = {}) {
       state: 'available',
       releaseAssessment: 'update-available',
       availableVersion: String(params?.version || ''),
+      availableHubVersion: String(params?.hubVersion || params?.version || ''),
       _assetUrl: String(params?.assetUrl || ''),
       _shaUrl: String(params?.shaUrl || ''),
       _diffSummaryUrl: String(params?.diffSummaryUrl || ''),

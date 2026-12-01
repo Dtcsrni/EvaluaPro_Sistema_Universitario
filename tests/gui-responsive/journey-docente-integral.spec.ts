@@ -5,6 +5,7 @@
  * Limites: Mantener contrato y comportamiento observable del modulo.
  */
 import { expect, test } from './visual-fixtures';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -62,6 +63,22 @@ test.describe('Journey docente integral visual', () => {
     const confirmado = await confirmarResp.json();
     expect(confirmado.reactivoIds).toHaveLength(20);
     for (const reactivoId of confirmado.reactivoIds as string[]) {
+      const detalleResp = await request.get(`${base}/banco-preguntas/reactivos/${reactivoId}`, { headers: auth });
+      expect(detalleResp.status()).toBe(200);
+      const detalle = await detalleResp.json();
+      const opciones = detalle.reactivo.version.opciones as Array<{ clave: string }>;
+      const verificacionResp = await request.post(`${base}/banco-preguntas/reactivos/${reactivoId}/verificaciones`, {
+        headers: auth,
+        data: {
+          clientRequestId: randomUUID(),
+          contentHash: detalle.reactivo.version.contentHash,
+          respuestaDerivada: 'A',
+          razonamiento: 'La opción A es la respuesta definida por el fixture sintético de esta prueba.',
+          opcionesRevision: opciones.map((opcion) => ({ clave: opcion.clave, evaluacion: `Evaluación sintética de la opción ${opcion.clave}.` })),
+          fuentes: [{ titulo: 'Fixture de prueba', referencia: 'Clave controlada por los datos sintéticos de esta E2E.' }]
+        }
+      });
+      expect(verificacionResp.status()).toBe(201);
       const revisarResp = await request.post(`${base}/banco-preguntas/reactivos/${reactivoId}/revisar`, { headers: auth, data: {} });
       expect(revisarResp.status()).toBe(200);
       const publicarResp = await request.post(`${base}/banco-preguntas/reactivos/${reactivoId}/publicar`, { headers: auth, data: {} });

@@ -1,8 +1,8 @@
 ---
 id: SPEC-070
 titulo: Operación docente automatizable por API con correspondencia en GUI
-version: 1.23.15
-fecha: 2026-11-19
+version: 1.23.18
+fecha: 2026-11-28
 autor: Codex / EvaluaPro Team
 modulo: api_docente_automatizacion
 estado: approved
@@ -300,6 +300,28 @@ extCursor` explícito. El SDK puede recorrer todas las páginas sin
   como respuesta nula y cuentan incorrectas solo si pasan los controles globales.
   La ingesta informa el resultado guardado y no sobrescribe una nota existente.
 
+- **REQ-039:** La API registra evidencia append-only de verificación independiente
+  por versión canónica o legacy: `contentHash`, respuesta derivada, evaluación de
+  las cinco opciones, fuente/derivación, revisor y `clientRequestId` idempotente.
+  Revisión, publicación y creación/revalidación de blueprints rechazan claves sin
+  evidencia vigente o discordantes. La escritura exige `banco:revisar`; la consulta
+  de estado conserva el permiso `banco:leer`. Importadores no pueden marcar un
+  reactivo como verificado ni omitir el servicio de dominio.
+
+- **REQ-041:** En Windows, `EvaluaproClient` recupera automáticamente una sesión
+  API delegada vigente desde Windows Credential Manager al ejecutar `preflight()`
+  o al recibir el primer `401` de una ruta protegida. La recuperación solo renueva
+  la credencial ya aprobada, conserva sus scopes actuales, reintenta una vez la
+  solicitud original y nunca inicia una solicitud de permisos ni imprime secretos.
+  Con credencial ausente, revocada o expirada informa el estado sin abrir GUI ni
+  ampliar permisos. Los transportes de prueba/custom requieren opt-in explícito.
+- **REQ-042:** `sesion-local.mjs authorize` reutiliza la credencial persistida si
+  el preflight confirma autenticación y todos los scopes solicitados. Solo inicia
+  un consentimiento nuevo si la credencial falta, fue revocada/expiró o no cubre
+  los scopes requeridos. Si la API no puede confirmar el estado por un error de
+  red/servicio, falla sin crear otra credencial. Ampliar scopes sigue requiriendo
+  aprobación docente y no revoca automáticamente otras credenciales.
+
 ## Criterios de Aceptación
 
 - **AC-001:** Un validador de contrato verifica el OpenAPI y detecta divergencias
@@ -337,6 +359,21 @@ extCursor` explícito. El SDK puede recorrer todas las páginas sin
   Ningún error de renovación Classroom registra mensajes/cuerpos crudos, tokens,
   secretos OAuth o PII; los logs locales conservan únicamente códigos y estados
   saneados suficientes para clasificar errores del proveedor y de red.
+- **AC-040:** Un preflight sin token en memoria restaura una credencial válida de
+  Windows Credential Manager y devuelve el estado/scopes reales del servidor. Una
+  ruta protegida con JWT vencido renueva y reintenta una vez; una credencial ausente
+  no dispara solicitud de autorización y una revocada no produce ciclos de retry.
+  Las pruebas confirman que no se amplían scopes ni se filtran valores secretos.
+- **AC-041:** `authorize` con sesión autenticada que ya satisface los scopes
+  termina sin crear una solicitud ni reemplazar la credencial. Si faltan scopes,
+  crea una solicitud solo después de confirmar el estado actual; un error de red
+  durante esa comprobación no inicia consentimiento. La autorización nueva conserva
+  el requisito de aprobación explícita y no revoca credenciales anteriores.
+- **AC-038:** Una versión solo pasa a revisión/publicación si existe constancia
+  append-only que corresponde al hash y la clave exacta; un legacy sin evidencia
+  queda bloqueado para nuevos blueprints. La plantilla vuelve a validar evidencia
+  antes de generar. Reintentar con el mismo `clientRequestId` y payload devuelve
+  el mismo registro y otro payload devuelve conflicto.
 - **AC-008:** Las solicitudes sin bearer válido, permiso o lease requerido se
   rechazan de forma consistente y no producen escrituras. Los payloads
   desconocidos/malformados devuelven error de validación con campo identificable.
@@ -572,6 +609,10 @@ implica que ya satisfagan todos los criterios nuevos.
 | REQ-036 / AC-035 | Cohorte ordinaria por grupo, validación de pertenencia y hash de reanudación | `apps/backend/tests/integracion/plantillasCrudYPreview.test.ts`; `apps/frontend/tests/plantillas.refactor.test.tsx`; `scripts/api/check-openapi-contract.mjs` | Backend 8/8 y GUI 20/20 focales aprobadas; contrato pendiente de regenerar/auditar |
 | REQ-037 / AC-036 | Exportación protegida de dataset OMR con etiquetas humanas y fuentes verificadas | `apps/backend/tests/omrDatasetExport.test.ts`; `apps/backend/tests/integracion/omrDatasetExportApi.test.ts`; `apps/frontend/tests/plantillasOmrWorkflow.test.tsx`; `scripts/tests/evaluapro-client.test.mjs`; `scripts/api/check-openapi-contract.mjs` | Implementación y pruebas focales pendientes |
 | AC-037 | Scopes explícitos para clientes API, preflight no mutante y diagnóstico local de renovación Classroom sin secretos | `apps/backend/tests/autenticacionApiDelegado.test.ts`; `apps/backend/tests/integracion/autenticacionApiBootstrap.test.ts`; `apps/backend/tests/servicioClassroomGoogle.test.ts`; `scripts/tests/evaluapro-client.test.mjs`; `scripts/api/generate-openapi.mjs` | Implementado; validación focal pendiente |
+| REQ-039 / AC-038 | Evidencia semántica por hash, bloqueo de publicación/blueprint y acceso idempotente por API | `apps/backend/tests/integracion/reactivosIngesta.test.ts`; `scripts/tests/evaluapro-client.test.mjs`; `scripts/tests/migrate-reactivo-verificaciones-sqlite.test.mjs` | En implementación y validación |
+| REQ-040 / AC-039 | Vista previa y exportación manual de calificaciones persistidas a una copia XLSX institucional, luego de validar preguntas/clave y leer de vuelta la nota guardada | `SPEC-153_exportar_calificaciones_a_plantilla_existente.spec.md`; `apps/backend/tests/analiticas.xlsx.plantilla.test.ts`; `apps/frontend/tests/seccionCalificaciones.manualSelector.test.tsx`; `scripts/api/check-openapi-contract.mjs` | Flujo documentado y UI informada; pruebas focales aprobadas, gates globales con límites de entorno documentados |
+| REQ-041 / AC-040 | Restauración automática de sesión delegada persistida durante preflight o primer 401, sin pedir permisos nuevos | `scripts/tests/evaluapro-client.test.mjs`; `apps/backend/tests/autenticacionApiDelegado.test.ts` | Cliente API y escenarios de refresh validados; preflight autenticado de instalación local verificado el 2026-11-30 |
+| REQ-042 / AC-041 | Reutilizar credencial vigente en `authorize`; bloquear creación duplicada y fallar cerrado si la API no confirma estado | `scripts/tests/api-session-permissions.test.mjs`; `scripts/api/sesion-local-auth.mjs` | 12/12 pruebas focales de sesión; 64/64 pruebas combinadas de sesión y SDK API; `ci:policy:audit` aprobado |
 
 ## Análisis de cobertura del flujo de listas
 
@@ -587,6 +628,7 @@ producción ni validado el recorrido extremo a extremo.
 | Escribir manualmente nota en columnas de lista | La consulta por alumno captura Global 0–5 y componentes físicos de P2; el bono se solicita una vez y se confirma tras previsualización. | `GET /analiticas/lista-academica` y `POST /analiticas/lista-academica/calificaciones` admiten `Exámen Global`, `Practica 2do Parcial`, `Exámen 2do Parcial` y `Bono extracurricular`, con escalas, versión, auditoría e idempotencia correspondientes. | La captura agregada Global preserva el dato manual de lista sin simular subcomponentes. La correspondencia con los libros institucionales vigentes de BI y DDAW aún requiere escritura y lectura de verificación en la GUI/API. |
 | Aplicar bono extracurricular con prioridad Global/C3 → P2 → P1 | La consulta de calificaciones presenta una columna y flujo de vista previa/confirmación para un alumno. | `POST /analiticas/lista-academica/bono/preview` no muta; `POST /analiticas/lista-academica/calificaciones` persiste `Bono extracurricular` con control de versión, auditoría e idempotencia. El SDK ofrece preview y guardado con confirmación. | Implementación y contratos focales presentes en el checkout; prueba de integración verifica preview sin escritura y reintento idempotente; prueba XLSX verifica la columna BB y fórmulas de cascada. Falta revisión contra listas institucionales vigentes, inspección en la app instalada y validación docente de reglas de notas fuente. |
 | Confirmar resultado final en listas/exportaciones | `ConsultaCalificaciones` muestra Global, continua, total P3, bono aplicado y finales por alumno. | `GET /analiticas/lista-academica` devuelve la proyección; el generador XLSX coloca la columna única BB y fórmulas de asignación/cierre. | Los libros institucionales vigentes se verificaron y actualizaron el 2026-09-29 con respaldo. Las fórmulas calculadas se extendieron a cada fila: BI 12/12 y DDAW 4/4. El recálculo posterior confirmó cero errores de fórmula y ningún parcial ni final base 10 por encima de 10. Se probó en copias temporales que el bono respeta el tope y que un cambio de examen propaga al parcial y al final. Sigue pendiente revisar los libros vigentes dentro de la GUI instalada. |
+| Completar una plantilla XLSX institucional desde EvaluaPro | `Calificaciones > Reportes y exportación` permite cargar una lista, revisar conteos/campos y descargar una copia completada. | `POST /analiticas/calificaciones-xlsx/plantilla/preview` y `/descargar`; ambos leen la proyección canónica del periodo y exigen `analiticas:leer`. | La relación usa matrícula exacta; la escritura solo toca celdas de entrada reconocidas y omite fórmulas o valores ausentes. La prueba sintética verifica fórmula, estilo y hojas; la validación contra el libro real encontró 14 coincidencias exactas. La revisión visual en Excel sigue pendiente. |
 | Ingresar, cotejar y clasificar varios PDF contra el lote OMR de referencia | `PlantillasOmrWorkflow` acepta varios PDF para el examen generado, muestra progreso, páginas/paquetes, previsualiza páginas de origen, descarga originales y permite resolver excepciones. Desde `Calificaciones → Revisión y captura`, el botón «Procesar PDFs de un lote generado» abre `Diseño de Exámenes → Historial de lotes`, donde está ese flujo. PDF e imágenes siguen jobs separados. | `POST /omr/ingestas` recibe hasta 10 PDF multipart (120 MiB por archivo); GET de job, originales/manifiesto/paquetes y PNG de cada página fuente; POST de resolución por página. El SDK ofrece wrappers para carga, lectura, vista previa, descarga y resolución confirmada. | En producción, el job CamScanner de 48 páginas terminó, conservó el original y mostró página fuente/referencia en GUI; al abrir el job, la GUI presenta el mismo resumen que la API: `completed`, 48/48, 48 en revisión. El motor no validó ningún QR (`OMR_QR_NO_VALIDO_O_FUERA_DE_LOTE` en las 48 páginas), por lo que aún no hay clasificación por alumno ni coincidencia con referencia probada para ese escaneo. No se escribieron notas. Los límites extremos de páginas/memoria siguen pendientes (SPEC-071). |
 | Leer marcas no circulares, X/palomita, blanco o múltiples marcas y revisar manualmente | La mesa OMR muestra por reactivo el estado, opción OMR, flags y las tres candidatas principales; el selector permite corregir la respuesta con motivo. Para ingestas PDF, el panel permite abrir la página fuente y la página exacta de referencia en paralelo antes de resolver. | Los detalles de `/omr/jobs/:jobId` y `/omr/ingestas/:jobId` conservan el mismo estado, opción OMR, flags y hasta tres candidatas; las rutas de resolución guardan la decisión manual sin borrar la evidencia original. Las rutas autenticadas exponen la imagen fuente y el PDF de referencia validado, y el SDK las ofrece a la GUI. | La revisión visual página–referencia y la corrección manual están implementadas y cubiertas por pruebas focalizadas de GUI/API (`SPEC-071`, AC-010/011). Sigue pendiente validar reconocimiento automático en páginas completas del lote con etiquetas adjudicadas de X/palomita, tachaduras, dobles y blancos; no se afirma reconocimiento confirmado de esas formas. |
 

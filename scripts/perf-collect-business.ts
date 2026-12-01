@@ -7,9 +7,11 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import sharp from 'sharp';
+import { prepararEntornoPerfAislado } from './perf-test-env';
 
 type Medicion = {
   service: 'backend';
@@ -140,6 +142,8 @@ async function medirRuta(
 }
 
 async function run() {
+  prepararEntornoPerfAislado(process.env);
+
   const iterations = Math.max(6, Number.parseInt(process.env.PERF_BUSINESS_ITERATIONS || '20', 10));
   const warmup = Math.max(1, Number.parseInt(process.env.PERF_BUSINESS_WARMUP || '3', 10));
   const output = path.resolve(
@@ -153,30 +157,45 @@ async function run() {
 
   process.env.DATABASE_URL = dbUrl;
   process.env.BACKEND_DATABASE_URL = dbUrl;
-  process.env.NODE_ENV = process.env.NODE_ENV || 'test';
-  process.env.JWT_SECRETO = process.env.JWT_SECRETO || 'perf_business_jwt_secret_2026';
-  process.env.PORTAL_ALUMNO_API_KEY = process.env.PORTAL_ALUMNO_API_KEY || 'perf_business_portal_key_2026';
 
-  const { execSync } = await import('node:child_process');
+  let prismaCli = path.resolve(process.cwd(), 'node_modules', 'prisma', 'build', 'index.js');
   const fsSync = await import('node:fs');
-  let prismaBin = path.resolve(process.cwd(), 'node_modules', '.bin', 'prisma');
-  if (!fsSync.existsSync(prismaBin)) {
-    prismaBin = path.resolve(process.cwd(), 'apps', 'backend', 'node_modules', '.bin', 'prisma');
+  if (!fsSync.existsSync(prismaCli)) {
+    prismaCli = path.resolve(process.cwd(), 'apps', 'backend', 'node_modules', 'prisma', 'build', 'index.js');
   }
   const schemaPath = path.resolve(process.cwd(), 'apps', 'backend', 'prisma', 'schema.prisma');
   const prismaConfigPath = path.resolve(process.cwd(), 'apps', 'backend', 'prisma.config.mjs');
-  const cmd = `"${prismaBin}" db push --config="${prismaConfigPath}" --schema="${schemaPath}" --accept-data-loss`;
 
   let desconectarSqlite: (() => Promise<void>) | undefined;
   try {
+    let schemaSql: string;
     try {
-      execSync(cmd, {
+      schemaSql = execFileSync(process.execPath, [
+        prismaCli,
+        'migrate',
+        'diff',
+        '--from-empty',
+        '--to-schema',
+        schemaPath,
+        '--config',
+        prismaConfigPath,
+        '--script'
+      ], {
         env: { ...process.env, DATABASE_URL: dbUrl },
-        stdio: 'pipe'
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe']
       });
     } catch (error: any) {
-      process.stderr.write(`Error executing prisma db push during perf business: ${String(error.stderr?.toString() || error.message)}\n`);
+      process.stderr.write(`Error generating temporary perf schema: ${String(error.stderr?.toString() || error.message)}\n`);
       throw error;
+    }
+
+    const { DatabaseSync } = await import('node:sqlite');
+    const database = new DatabaseSync(dbPath);
+    try {
+      database.exec(schemaSql);
+    } finally {
+      database.close();
     }
 
     const sqlite = await import('../apps/backend/src/infraestructura/baseDatos/sqlite');

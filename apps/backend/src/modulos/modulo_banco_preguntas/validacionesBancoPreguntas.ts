@@ -122,6 +122,27 @@ export const esquemaQuitarTemaBanco = z
 
 export const esquemaBodyVacioOpcional = z.object({}).strict().optional();
 
+export const esquemaRegistrarVerificacionReactivo = z.object({
+  clientRequestId: z.string().uuid(),
+  contentHash: z.string().regex(/^[a-fA-F0-9]{64}$/),
+  respuestaDerivada: z.enum(['A', 'B', 'C', 'D', 'E']),
+  razonamiento: z.string().trim().min(20).max(5000),
+  opcionesRevision: z.array(z.object({
+    clave: z.enum(['A', 'B', 'C', 'D', 'E']),
+    evaluacion: z.string().trim().min(10).max(1500),
+    misconception: z.string().trim().max(500).optional()
+  }).strict()).length(5),
+  fuentes: z.array(z.object({
+    titulo: z.string().trim().min(3).max(500),
+    referencia: z.string().trim().min(3).max(2000),
+    url: z.string().url().startsWith('https://').optional()
+  }).strict()).min(1).max(10)
+}).strict().superRefine((value, ctx) => {
+  if (JSON.stringify(value.opcionesRevision.map((item) => item.clave)) !== JSON.stringify(['A', 'B', 'C', 'D', 'E'])) {
+    ctx.addIssue({ code: 'custom', path: ['opcionesRevision'], message: 'Evalúa cada opción una vez y en orden A–E' });
+  }
+});
+
 export const esquemaPreviewImportacionReactivos = z.union([
   esquemaReactivosBatch,
   z.object({ payload: esquemaReactivosBatch }).strict(),

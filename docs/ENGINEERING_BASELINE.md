@@ -6,7 +6,11 @@ Versión fuente de la rama de trabajo: `1.2.8` (`config/app-version.json`)
 Release `v1.2.6`: borrador, no descarga pública
 Versión visible instalada: depende del equipo; no verificada en este corte.
 
-## Estado vigente al 2026-10-15
+## Corte histórico al 2026-10-15
+
+Este baseline es evidencia fechada, no el estado operativo actual. Para la versión
+candidata, distribución e instalación local vigentes consulta
+[`RELEASE_STATUS.md`](RELEASE_STATUS.md).
 
 - El producto se mantiene para distribución en Windows con el perfil `docente-local`.
 - La rama `codex/classroom-stability-20261014` contiene cambios candidatos a Classroom: una identidad Google activa vinculada al login docente, transporte acotado, importación local con jobs idempotentes y acceso común desde GUI y API para Codex.

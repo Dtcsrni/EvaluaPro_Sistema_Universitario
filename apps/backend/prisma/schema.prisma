@@ -386,12 +386,36 @@ model ReactivoVersion {
   updatedAt       DateTime              @updatedAt
   reactivo        Reactivo              @relation(fields: [reactivoId], references: [id], onDelete: Cascade)
   opciones        ReactivoOpcion[]
+  verificaciones  ReactivoVerificacion[]
   calibraciones   ReactivoCalibracion[]
 
   @@unique([reactivoId, numeroVersion])
   @@unique([reactivoId, contentHash])
   @@index([contentHash])
   @@map("reactivo_versiones")
+}
+
+model ReactivoVerificacion {
+  id                  String          @id @default(uuid())
+  reactivoVersionId   String?
+  legacyPreguntaId    String?
+  legacyVersion       Int?
+  contentHash         String
+  revisorId           String
+  clientRequestId     String
+  respuestaDerivada   String
+  razonamiento        String
+  opcionesRevisionJson String
+  fuentesJson         String
+  disposicion         String
+  createdAt           DateTime        @default(now())
+  reactivoVersion     ReactivoVersion? @relation(fields: [reactivoVersionId], references: [id], onDelete: Cascade)
+
+  @@index([reactivoVersionId, createdAt])
+  @@index([legacyPreguntaId, legacyVersion, createdAt])
+  @@index([contentHash])
+  @@unique([revisorId, clientRequestId])
+  @@map("reactivo_verificaciones")
 }
 
 model ReactivoOpcion {

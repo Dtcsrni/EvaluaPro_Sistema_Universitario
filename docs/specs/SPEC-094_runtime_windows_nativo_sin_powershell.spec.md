@@ -1,8 +1,8 @@
 ---
 id: SPEC-094
 titulo: Runtime Windows nativo y reducción de PowerShell en EvaluaPro
-version: 1.0.0
-fecha: 2026-10-12
+version: 1.1.0
+fecha: 2026-11-30
 autor: Codex
 modulo: modulo_instalador_windows
 estado: approved
@@ -25,6 +25,7 @@ Se requiere reducir esos puntos de fallo sin retirar herramientas que sigan sien
 - REQ-007: Actualizar contratos, manifiestos, documentación y detección de instalación para que el payload no declare scripts de runtime retirados como archivos críticos; mantener compatibilidad de upgrade desde instalaciones previas sin romper accesos directos ni eliminar datos.
 - REQ-008: Añadir cobertura automatizada para invocaciones runtime ausentes, instalación y actualización, cancelación, errores de permisos, verificación de firma/hash, fallos de proceso, rollback, regeneración de accesos directos desde Cuenta y upgrade desde una versión con launchers PowerShell. Ejecutar smoke/E2E en Windows antes de declarar el runtime migrado.
 - REQ-009: Serializar los arranques del bootstrap Hub y usar temporales de descarga únicos para evitar colisiones entre clicks/procesos; un fallo no debe dejar un `.partial` compartido que bloquee los siguientes intentos.
+- REQ-010: La configuración nativa posterior a instalar/actualizar `docente-local` debe asegurar una clave HMAC OMR estable e independiente de `JWT_SECRETO`. Si no existe configuración previa, genera una clave aleatoria criptográficamente segura, registra su `keyId` activo y el keyring en `.env`; si ya existe, conserva exactamente la clave activa y sus entradas históricas. Una configuración parcial, contradictoria o mal formada aborta la transacción y no se reemplaza por una clave nueva. Cuando se migra una instalación sin clave OMR pero con JWT, el JWT solo puede quedar como candidato histórico de verificación, nunca como clave OMR activa de firma.
 
 ## Criterios de Aceptación
 
@@ -36,6 +37,7 @@ Se requiere reducir esos puntos de fallo sin retirar herramientas que sigan sien
 6. La actualización conserva los datos docentes, migra accesos directos y completa el flujo desde una instalación previa con los launchers actuales.
 7. CI Windows compila BA/helper/MSI/bundle y ejecuta pruebas de contrato más el smoke/E2E de instalación/actualización aplicable.
 8. Dos invocaciones simultáneas del acceso Hub no compiten por la misma descarga parcial y el cierre de la ventana oculta no abre diálogos de cierre docente.
+9. Una instalación limpia crea una clave OMR aleatoria diferente de JWT; una actualización conserva `keyId`, clave activa y keyring; una configuración parcial o corrupta falla sin rotar claves.
 
 ## Matriz de Trazabilidad
 
@@ -50,6 +52,7 @@ Se requiere reducir esos puntos de fallo sin retirar herramientas que sigan sien
 | REQ-007 | Upgrade y regeneración de shortcuts/manifiestos sin exigir launchers retirados | `scripts/tests/installer-hub-contract.test.mjs` | Contrato actualizado; upgrade real pendiente |
 | REQ-008 | Pruebas de regeneración desde Cuenta, AppHost nativo y smoke/E2E Windows | `scripts/tests/app-host-health.contract.test.mjs` | Contrato actualizado; ejecución real del botón pendiente |
 | REQ-009 | Instancia única, temporales de descarga aislados y cierre del bootstrap Hub | `scripts/tests/app-host-health.contract.test.mjs` | Contrato actualizado; E2E concurrente pendiente |
+| REQ-010 | Configuración nativa conserva/crea keyring OMR independiente del JWT y falla cerrado | `scripts/tests/installer-hub-contract.test.mjs`, `scripts/tests/installer-upgrade-e2e-contract.test.mjs` | Implementado; contratos, build del helper, Hub e instalación local 1.2.31 verificados; runtime quedó detenido |
 
 ## Alternativas y decisión
 

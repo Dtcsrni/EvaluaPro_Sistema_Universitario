@@ -2772,6 +2772,11 @@ button.chip-docente-sesion:active {
   --screen-accent: #34d399;
 }
 
+.classroom-announcement__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 :where(.calif-omr-panel, .calif-grade-card, .calificaciones-consulta, .calificaciones-encuadre-panel, .calificaciones-manual-panel, .calificaciones-revision-panel, .calif-action-deck) {
   --screen-accent: #a3e635;
 }

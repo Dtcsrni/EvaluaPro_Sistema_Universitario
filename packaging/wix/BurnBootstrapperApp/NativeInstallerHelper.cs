@@ -488,6 +488,7 @@ internal static class NativeInstallerHelper
         if (string.IsNullOrWhiteSpace(GetString(values, "PUERTO_PORTAL"))) values["PUERTO_PORTAL"] = "4518";
         if (string.IsNullOrWhiteSpace(GetString(values, "CORS_ORIGENES"))) values["CORS_ORIGENES"] = "http://localhost:4173,http://127.0.0.1:4173";
         if (string.IsNullOrWhiteSpace(GetString(values, "JWT_SECRETO"))) values["JWT_SECRETO"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
+        EnsureOmrSigningConfig(values);
 
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var qaRootPrefix = Path.GetFullPath(Path.Combine(localAppData, "EvaluaPro-QA-Isolated-"));
@@ -525,6 +526,78 @@ internal static class NativeInstallerHelper
         };
         WriteAtomicText(envPath, string.Join(Environment.NewLine, values.OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase).Select(x => $"{x.Key}={EscapeEnv(x.Value)}")) + Environment.NewLine);
         WriteJsonAtomic(Path.Combine(root, "config", "update-config.json"), updateConfig);
+    }
+
+    private static void EnsureOmrSigningConfig(Dictionary<string, string> values)
+    {
+        if (!string.Equals(GetString(values, "NODE_ENV").Trim(), "production", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(GetString(values, "EVALUAPRO_FLAVOR").Trim(), "docente-local", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var configuredKeyId = GetString(values, "OMR_QR_HMAC_KEY_ID").Trim();
+        var keyIdWasConfigured = !string.IsNullOrWhiteSpace(configuredKeyId);
+        var keyId = keyIdWasConfigured ? configuredKeyId : "qr-h1-v1";
+        if (!Regex.IsMatch(keyId, "^[A-Za-z0-9_-]{1,20}$", RegexOptions.CultureInvariant))
+            throw new InvalidDataException("OMR_QR_HMAC_KEY_ID debe contener entre 1 y 20 caracteres alfanuméricos, guion o guion bajo.");
+
+        var keyRing = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var rawKeyRing = GetString(values, "OMR_QR_HMAC_SECRETS_JSON").Trim();
+        if (!string.IsNullOrWhiteSpace(rawKeyRing))
+        {
+            try
+            {
+                using var parsed = JsonDocument.Parse(rawKeyRing);
+                if (parsed.RootElement.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException("OMR_QR_HMAC_SECRETS_JSON debe ser un objeto de identificadores y secretos.");
+                foreach (var entry in parsed.RootElement.EnumerateObject())
+                {
+                    var secret = entry.Value.ValueKind == JsonValueKind.String ? entry.Value.GetString()?.Trim() ?? string.Empty : string.Empty;
+                    if (!Regex.IsMatch(entry.Name, "^[A-Za-z0-9_-]{1,20}$", RegexOptions.CultureInvariant) || string.IsNullOrWhiteSpace(secret))
+                        throw new InvalidDataException("OMR_QR_HMAC_SECRETS_JSON contiene una entrada vacía o un keyId inválido.");
+                    if (keyRing.TryGetValue(entry.Name, out var existing) && !string.Equals(existing, secret, StringComparison.Ordinal))
+                        throw new InvalidDataException("OMR_QR_HMAC_SECRETS_JSON contiene keyId duplicados con valores contradictorios.");
+                    keyRing[entry.Name] = secret;
+                }
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidDataException("OMR_QR_HMAC_SECRETS_JSON debe ser un objeto JSON válido de keyId a secreto.", ex);
+            }
+        }
+
+        var configuredSecret = GetString(values, "OMR_QR_HMAC_SECRET").Trim();
+        var ringSecret = keyRing.TryGetValue(keyId, out var existingSecret) ? existingSecret : string.Empty;
+        if (!string.IsNullOrWhiteSpace(configuredSecret) && !string.IsNullOrWhiteSpace(ringSecret) &&
+            !string.Equals(configuredSecret, ringSecret, StringComparison.Ordinal))
+            throw new InvalidDataException("OMR_QR_HMAC_SECRET contradice la entrada activa de OMR_QR_HMAC_SECRETS_JSON.");
+
+        var activeSecret = !string.IsNullOrWhiteSpace(ringSecret) ? ringSecret : configuredSecret;
+        if (string.IsNullOrWhiteSpace(activeSecret))
+        {
+            if (keyRing.Count > 0 || keyIdWasConfigured)
+                throw new InvalidDataException("Falta la clave OMR activa en una instalación con configuración previa; se cancela para no reemplazar claves de firma.");
+
+            var legacyJwt = GetString(values, "JWT_SECRETO").Trim();
+            if (!string.IsNullOrWhiteSpace(legacyJwt))
+            {
+                const string legacyKeyId = "QR-H1-V1";
+                if (!keyRing.ContainsKey(legacyKeyId)) keyRing[legacyKeyId] = legacyJwt;
+                keyId = "qr-h1-v2";
+            }
+            else
+            {
+                keyId = "qr-h1-v1";
+            }
+
+            var randomBytes = RandomNumberGenerator.GetBytes(48);
+            activeSecret = Convert.ToBase64String(randomBytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            CryptographicOperations.ZeroMemory(randomBytes);
+        }
+
+        keyRing[keyId] = activeSecret;
+        values["OMR_QR_HMAC_KEY_ID"] = keyId;
+        values["OMR_QR_HMAC_SECRET"] = activeSecret;
+        values["OMR_QR_HMAC_SECRETS_JSON"] = JsonSerializer.Serialize(keyRing);
     }
 
     private static void EnsureSqlite(string root)

@@ -30,7 +30,7 @@ async function listTypeScriptFiles(directory) {
   return files;
 }
 
-export async function calcularHuellaCodigoEvaluador() {
+export async function listarArchivosHuellaEvaluador() {
   const codeFiles = [
     path.join(backendRoot, 'scripts', 'omr-tv4-validate-pilot-real.ts'),
     path.join(backendRoot, 'scripts', 'omr-evaluator-code-hash.mjs'),
@@ -40,6 +40,10 @@ export async function calcularHuellaCodigoEvaluador() {
     path.resolve(backendRoot, '..', '..', 'package-lock.json'),
     path.resolve(backendRoot, '..', '..', 'tsconfig.base.json'),
     path.join(backendRoot, 'src', 'compartido', 'utilidades', 'calculoCalificacion.ts'),
+    path.join(backendRoot, 'src', 'modulos', 'modulo_generacion_pdf', 'domain', 'qrExamen.ts'),
+    path.join(backendRoot, 'src', 'modulos', 'modulo_generacion_pdf', 'domain', 'recoveryManifest.ts'),
+    path.join(backendRoot, 'src', 'modulos', 'modulo_generacion_pdf', 'domain', 'templateCanonico.ts'),
+    path.join(backendRoot, 'src', 'modulos', 'modulo_generacion_pdf', 'domain', 'contratosOmrHistoricos.ts'),
     ...await listTypeScriptFiles(path.join(backendRoot, 'src', 'modulos', 'modulo_escaneo_omr')),
     ...await listTypeScriptFiles(path.join(backendRoot, 'src', 'modulos', 'modulo_calificacion'))
   ].filter((filePath) => path.resolve(filePath) !== fingerprintModulePath)
@@ -49,14 +53,22 @@ export async function calcularHuellaCodigoEvaluador() {
     }))
     .sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
 
+  return codeFiles;
+}
+
+export async function calcularHuellaFuentes(codeFiles, read = (filePath) => fs.readFile(filePath, 'utf8')) {
   const codeHashes = await Promise.all(codeFiles.map(async ({ filePath, file }) => {
-    const source = await fs.readFile(filePath, 'utf8');
+    const source = await read(filePath);
     return {
       file,
       sha256: sha256(normalizarSaltosLinea(source))
     };
   }));
   return sha256(JSON.stringify(codeHashes));
+}
+
+export async function calcularHuellaCodigoEvaluador() {
+  return calcularHuellaFuentes(await listarArchivosHuellaEvaluador());
 }
 
 function moduleSource(sha256Value) {

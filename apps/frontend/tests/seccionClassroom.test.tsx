@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SeccionClassroom } from '../src/apps/app_docente/SeccionClassroomSync';
 import { GuiaClassroomVisual } from '../src/apps/app_docente/GuiaClassroomVisual';
 import { clienteApi } from '../src/apps/app_docente/clienteApiDocente';
@@ -25,6 +25,7 @@ function renderSeccion(props?: Partial<React.ComponentProps<typeof SeccionClassr
 describe('SeccionClassroom: conexión y estado', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(window, 'open').mockReturnValue(null);
     confirmarMock.mockResolvedValue(true);
     vi.mocked(clienteApi.obtener).mockImplementation(async (ruta) => {
       if (ruta === '/evaluaciones/v2/classroom/estado') return { estado: {
@@ -35,6 +36,8 @@ describe('SeccionClassroom: conexión y estado', () => {
     });
     vi.mocked(clienteApi.enviar).mockResolvedValue({ estado: { conectado: false } });
   });
+
+  afterEach(() => vi.restoreAllMocks());
 
   it('presenta consulta inicial antes de afirmar que no se pudo verificar la conexión', () => {
     vi.mocked(clienteApi.obtener).mockReturnValue(new Promise(() => {}) as never);
@@ -101,10 +104,9 @@ describe('SeccionClassroom: conexión y estado', () => {
     expect(enlace).toHaveAttribute('href', 'https://accounts.google.com/authorize');
     expect(enlace).toHaveAttribute('target', '_blank');
     expect(enlace).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(screen.getByRole('status')).toHaveTextContent(/vence en 10 minutos/i);
-    expect(screen.getByRole('status')).toHaveTextContent(/si vence o cancelas, solicita otro enlace/i);
+    expect(screen.getByRole('status')).toHaveTextContent(/ventana/i);
     expect(screen.queryByRole('button', { name: 'Conectar Google Classroom' })).not.toBeInTheDocument();
-    const solicitarOtroEnlace = screen.getByRole('button', { name: 'Solicitar otro enlace' });
+    const solicitarOtroEnlace = screen.getByRole('button', { name: 'Reintentar autorización' });
     expect(solicitarOtroEnlace).toHaveClass('secundario');
     fireEvent.click(solicitarOtroEnlace);
     expect(await screen.findByRole('link', { name: /Continuar con Google.*pestaña nueva/i })).toHaveAttribute(
@@ -112,7 +114,8 @@ describe('SeccionClassroom: conexión y estado', () => {
       'https://accounts.google.com/authorize'
     );
     expect(clienteApi.obtener.mock.calls.filter(([ruta]) => ruta === '/evaluaciones/v2/classroom/oauth/iniciar')).toHaveLength(2);
-    expect(abrir).not.toHaveBeenCalled();
+    expect(abrir).toHaveBeenCalledTimes(2);
+    expect(abrir).toHaveBeenCalledWith('about:blank', 'oauth_classroom', 'popup,width=980,height=760');
     conectado = true;
     fireEvent(window, new Event('focus'));
     expect(await screen.findByText('Cuenta conectada')).toBeInTheDocument();
@@ -120,7 +123,25 @@ describe('SeccionClassroom: conexión y estado', () => {
     expect(clienteApi.obtener).not.toHaveBeenCalledWith('/evaluaciones/v2/classroom/cursos');
   });
 
-  it('permite preparar y activar el enlace OAuth mediante teclado', async () => {
+  it('navega la ventana abierta durante el clic directamente a Google', async () => {
+    vi.mocked(clienteApi.obtener).mockImplementation(async (ruta) => {
+      if (ruta === '/evaluaciones/v2/classroom/estado') return { estado: { conectado: false } };
+      if (ruta === '/evaluaciones/v2/classroom/oauth/iniciar') return { url: 'https://accounts.google.com/authorize' };
+      return {};
+    });
+    const replace = vi.fn();
+    const ventana = { closed: false, opener: window, location: { replace }, close: vi.fn() } as unknown as Window;
+    const abrir = vi.spyOn(window, 'open').mockReturnValue(ventana);
+    renderSeccion();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Conectar Google Classroom' }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('https://accounts.google.com/authorize'));
+    expect(abrir).toHaveBeenCalledWith('about:blank', 'oauth_classroom', 'popup,width=980,height=760');
+    expect(ventana.opener).toBeNull();
+    expect(screen.queryByRole('link', { name: /Continuar con Google/i })).not.toBeInTheDocument();
+  });
+
+  it('inicia OAuth mediante teclado y conserva un enlace de respaldo accesible', async () => {
     vi.mocked(clienteApi.obtener).mockImplementation(async (ruta) => {
       if (ruta === '/evaluaciones/v2/classroom/estado') return { estado: { conectado: false } };
       if (ruta === '/evaluaciones/v2/classroom/oauth/iniciar') return { url: 'https://accounts.google.com/authorize' };

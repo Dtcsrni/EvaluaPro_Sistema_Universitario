@@ -285,10 +285,11 @@ describe('useRecursosAcademicosDocente hook', () => {
       return {};
     });
 
+    const montadoRef = { current: true };
     const { result } = renderHook(() => useRecursosAcademicosDocente({
       docente: docenteMock,
       permisosUI: permisosUIMock,
-      montadoRef: { current: true }
+      montadoRef
     }));
 
     await waitFor(() => expect(result.current.cargandoMaterias).toBe(false));

@@ -31,6 +31,7 @@ import {
 import { listarHistorialEntregaClassroom, listarSnapshotsClassroomCorte, obtenerCapturaHistorialClassroom } from './servicioHistorialClassroom.js';
 import { iniciarJobImportacionClassroom, obtenerJobImportacionClassroom } from './servicioJobsImportacionClassroom.js';
 import { calcularPlanHashImportacionClassroom } from './planImportacionClassroom.js';
+import { consultarAnunciosClassroom } from './servicioMuroClassroom.js';
 
 function normalizarTexto(valor: unknown): string {
   return String(valor || '').trim();
@@ -104,6 +105,14 @@ export async function listarActividadesClassroomController(req: SolicitudDocente
   res.json(consulta);
 }
 
+export async function listarAnunciosClassroomController(req: SolicitudDocente, res: Response) {
+  const docenteId = obtenerDocenteId(req);
+  const courseId = normalizarTexto(req.params.courseId);
+  const anuncios = await consultarAnunciosClassroom(docenteId, courseId);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.json(anuncios);
+}
+
 export async function obtenerContenidoActividadClassroomController(req: SolicitudDocente, res: Response) {
   const docenteId = obtenerDocenteId(req);
   const courseId = normalizarTexto(req.params.courseId);
@@ -149,7 +158,14 @@ export async function previewImportacionClassroom(req: SolicitudDocente, res: Re
       descripcionEvidencia?: string;
       ponderacion?: number;
       corte?: number;
-      destinoColumna?: 'Tareas y Ejercicios 2do Parcial' | 'Practica 2do Parcial' | 'Excluir' | null;
+      destinoColumna?:
+        | 'Tareas y Ejercicios 1er Parcial'
+        | 'Practica 1er Parcial'
+        | 'Tareas y Ejercicios 2do Parcial'
+        | 'Practica 2do Parcial'
+        | 'Evaluación Continua Global'
+        | 'Excluir'
+        | null;
       activo?: boolean;
       faltantesConfirmados?: string[];
       reentregasConfirmadas?: string[];
@@ -180,7 +196,14 @@ export async function ejecutarImportacionClassroom(req: SolicitudDocente, res: R
       descripcionEvidencia?: string;
       ponderacion?: number;
       corte?: number;
-      destinoColumna?: 'Tareas y Ejercicios 2do Parcial' | 'Practica 2do Parcial' | 'Excluir' | null;
+      destinoColumna?:
+        | 'Tareas y Ejercicios 1er Parcial'
+        | 'Practica 1er Parcial'
+        | 'Tareas y Ejercicios 2do Parcial'
+        | 'Practica 2do Parcial'
+        | 'Evaluación Continua Global'
+        | 'Excluir'
+        | null;
       activo?: boolean;
       faltantesConfirmados?: string[];
       reentregasConfirmadas?: string[];
@@ -363,8 +386,11 @@ export async function ejecutarPullClassroom(req: SolicitudDocente, res: Response
       ponderacion: Number(mapeo.ponderacion ?? 1),
       corte: Number.isFinite(Number(mapeo.corte)) ? Number(mapeo.corte) : undefined,
       destinoColumna:
+        mapeo.destinoColumna === 'Tareas y Ejercicios 1er Parcial' ||
+        mapeo.destinoColumna === 'Practica 1er Parcial' ||
         mapeo.destinoColumna === 'Tareas y Ejercicios 2do Parcial' ||
         mapeo.destinoColumna === 'Practica 2do Parcial' ||
+        mapeo.destinoColumna === 'Evaluación Continua Global' ||
         mapeo.destinoColumna === 'Excluir'
           ? mapeo.destinoColumna
           : undefined,

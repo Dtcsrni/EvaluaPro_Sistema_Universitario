@@ -5,8 +5,17 @@ Este archivo sigue el formato "Keep a Changelog" (alto nivel) y SemVer.
 ## [Unreleased]
 
 ### Fixed
+- La API y la interfaz docente empaquetada verifican un ID de build común; el empaquetado rechaza payloads frontend/backend desalineados antes de completarlos.
+- El versionado del producto tiene una fuente canónica y comandos comprobables para detectar deriva, sincronizar y elevar SemVer en paquetes, lockfiles, metadatos, contratos y OpenAPI.
+- Los incrementos SemVer exigen impacto declarado, spec aprobada e incremento coherente; el historial conserva cada decisión, los cambios ordinarios se agrupan por hito y la promoción estable exige todos los gates verdes para el SHA candidato.
+- La API mantiene la versión observada al iniciar aunque se sustituyan después los metadatos en disco.
+- La lectura de QR y manifiestos TV4 conserva su contrato histórico y la huella OMR incluye esos archivos; un cambio de contrato invalida la evidencia previa del piloto.
+- Los nuevos paquetes y candidatos estables docente-local rechazan versiones distintas de aplicación y Hub.
+- El post-install nativo del Hub crea y conserva una clave HMAC OMR independiente del JWT; las configuraciones parciales fallan sin rotar claves.
 - La validación OMR TV4 de CI comprueba siempre las 12 páginas y 120 reactivos del corpus vigente; las marcas débiles no inflan la cobertura autocalificable.
 - La autocalificación exige señales completas por opción: una sola marca clara para respuestas y ausencia confirmada para omisiones.
+- El rescate OMR desde la imagen original acepta una sola opción que supera todos los umbrales de marca clara; una señal débil dominante y dos opciones claras continúan en revisión.
+- Classroom carga actividades y anuncios paginados, consulta contenido de Google Docs de forma segura y conserva el destino de calificaciones para P1, P2 y Global.
 - El banner compara releases `hub-vX.Y.Z` con la versión instalada del Hub, y el flujo GUI preselecciona actualización cuando la app o el Hub incluidos superan las versiones instaladas; una app más nueva nunca se degrada.
 - En el perfil `docente-local`, la raíz del supervisor redirige a la Web Docente para evitar mostrar un dashboard administrativo obsoleto; las rutas API requeridas por el host se conservan.
 - La salud local omite MongoDB cuando el perfil no usa Docker y ejecuta las sondas independientes en paralelo, evitando falsos avisos y esperas secuenciales.

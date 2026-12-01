@@ -1,8 +1,8 @@
 ---
 id: SPEC-100
 titulo: Resiliencia operativa de la integración Google Classroom
-version: 1.2.0
-fecha: 2026-10-22
+version: 1.4.0
+fecha: 2026-11-26
 autor: Codex / EvaluaPro
 modulo: modulo_integraciones_classroom
 estado: approved
@@ -118,11 +118,23 @@ petición HTTP permanezca abierta.
   arbitraria del proveedor. La traza distingue callback no recibido, parámetros inválidos,
   cancelación, error de canje, identidad no coincidente, refresh token ausente y error de
   persistencia.
-- **REQ-014 (Autenticación del cliente OAuth Classroom):** El cliente Desktop de Classroom
-  podrá usar `GOOGLE_CLASSROOM_CLIENT_SECRET` cuando Google lo requiera durante el canje.
-  El valor se leerá solo desde la configuración local del proceso y se enviará al endpoint
-  OAuth mediante `client_secret_post`; no se incluirá en el repositorio, respuestas API o
-  logs. Si falta, el doctor local lo informa como prerequisito sin imprimir su valor.
+- **REQ-014 (Autenticación del cliente OAuth Classroom):** La instalación usa un cliente
+  OAuth de tipo Desktop con PKCE y no depende de que un secreto sea confidencial. Si el
+  proveedor responde `client_secret_missing`, la interfaz identifica el rechazo y pide
+  verificar el tipo e ID del cliente y sus credenciales en Google Cloud; no expone el
+  detalle arbitrario del proveedor ni pide repetir la autorización. No presenta la causa
+  como confirmada: Google documenta `client_secret` como opcional para clientes Desktop.
+  El vínculo y el token almacenado se conservan.
+- **REQ-015 (OAuth sin consentimiento forzado):** El enlace de autorización usa PKCE,
+  `access_type=offline` y el conjunto mínimo completo de scopes declarados para el flujo
+  Desktop. No envía `prompt=consent` ni `include_granted_scopes`, porque las apps
+  instaladas no admiten autorización incremental. Google conserva su decisión de mostrar
+  consentimiento cuando el grant es nuevo o cambian permisos; el backend reutiliza el
+  refresh token vigente.
+- **REQ-016 (Conexión en una acción):** Al elegir Conectar, la interfaz abre de inmediato
+  una pestaña/ventana provisional y la navega a Google cuando el backend entrega la URL.
+  Si el navegador bloquea la ventana o el inicio falla, se ofrece un enlace de respaldo
+  accesible. No exige preparar un enlace y pulsarlo después.
 
 ## Diagnóstico Verificado
 
@@ -174,6 +186,14 @@ snapshots deduplicados; tras reinicio se vuelven a consultar actividades ya comp
   completos de Classroom.
 - OAuth usa `login_hint` de la sesión; cualquier `sub` distinto de `Docente.googleSub`
   falla sin reemplazar/desactivar el vínculo vigente.
+- La URL OAuth no fuerza `prompt=consent`; el botón de conexión inicia y abre el flujo en
+  una sola acción, con enlace accesible de respaldo cuando el popup no está disponible.
+- La solicitud Desktop pide de una vez sus scopes mínimos completos y no incluye
+  `include_granted_scopes`, que Google no admite para autorización incremental en apps
+  instaladas.
+- Un error de canje o renovación `client_secret_missing` presenta una verificación
+  accionable del tipo de cliente Desktop, sin exponer el texto de error crudo ni mutar el
+  vínculo anterior o pedir otra autorización.
 - GUI y API concuerdan; no se modifica Classroom.
 - La promoción estable falla si falta la evidencia E2E real o si su versión no coincide
   con la versión candidata; el gate no acepta evidencia generada solo con fixtures.
@@ -194,7 +214,9 @@ snapshots deduplicados; tras reinicio se vuelven a consultar actividades ya comp
 | REQ-011 | UI de identidad y reconexión | `apps/frontend/tests/seccionClassroom.test.tsx`; `apps/backend/tests/integracion/classroom.v2.test.ts`; `tests/gui-responsive/classroom-importacion.spec.ts` | Implementación local verificada: frontend 18/18 y E2E simulado 1/1; OAuth Google real pendiente |
 | REQ-012 | La promoción estable exige evidencia real de Classroom correspondiente a la versión candidata | `scripts/tests/release-stable-promotion.test.mjs`; `scripts/tests/classroom-e2e-evidence.test.mjs` | Aprobado; pendiente de implementación y validación |
 | REQ-013 | Correlacionar callback OAuth Classroom por etapa con códigos/status sanitizados | `apps/backend/tests/servicioClassroomGoogle.test.ts` | Implementado; prueba omitida por instrucción del usuario |
-| REQ-014 | Enviar secret de cliente Classroom solo desde entorno local y diagnosticar su ausencia sin revelarlo | `apps/backend/tests/servicioClassroomGoogle.test.ts`; `scripts/tests/classroom-doctor.test.mjs` | Implementado; pruebas omitidas por instrucción del usuario |
+| REQ-014 | Error `client_secret_missing` distingue rechazo observado de causa aún no confirmada y orienta verificar ID/tipo de cliente | `apps/backend/tests/servicioClassroomGoogle.test.ts` | Implementado; pruebas focales 18/18 |
+| REQ-015 | OAuth Desktop usa PKCE, solicita sus scopes mínimos completos y no fuerza consentimiento ni autorización incremental | `apps/backend/tests/servicioClassroomGoogle.test.ts` | Implementado; prueba focal por ejecutar |
+| REQ-016 | Una acción abre OAuth; bloqueo del popup conserva enlace accesible de respaldo | `apps/frontend/tests/seccionClassroom.test.tsx` | Implementado; pruebas focales 16/16 |
 
 La cobertura global se intentó con concurrencia 1 y timeout de 20 min por lote; el
 lote OMR `backend-integracion-n-z-04` excedió ese límite en el caso pesado

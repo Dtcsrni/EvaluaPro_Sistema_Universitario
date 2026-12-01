@@ -175,6 +175,9 @@ function validateInstallerReleaseManifest(manifestPathArg, expectedVersion = '')
   if (!buildVersion || !buildCommit || !deploymentTarget) {
     throw new Error('Manifest release incompleto: faltan build.version, build.commit o deployment.target');
   }
+  if (!topLevelVersion || manifest.appVersion !== buildVersion || manifest.hubVersion !== buildVersion || topLevelVersion !== buildVersion) {
+    throw new Error('Manifest release: las versiones de app y Hub deben coincidir con build.version y version.');
+  }
   if (expectedVersion && buildVersion !== expectedVersion) {
     throw new Error(`Manifest release version invalida: build.version=${buildVersion}, esperado=${expectedVersion}`);
   }

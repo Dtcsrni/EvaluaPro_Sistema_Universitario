@@ -133,6 +133,7 @@ type BlueprintReactivo = {
   reactivoId?: string;
   reactivoVersionId?: string;
   reactivoVersion?: number;
+  verificationId?: string;
 };
 
 type BlueprintPlantilla = {
@@ -187,14 +188,32 @@ export async function construirBlueprintPlantilla(
   const canonicos = !opciones.legacyOnly && legacyIds.length > 0
     ? await prisma.reactivo.findMany({
       where: { legacyPreguntaId: { in: legacyIds }, estado: 'published' },
-      include: { versiones: true }
+      include: { versiones: { include: { opciones: true, verificaciones: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] } } } }
     })
     : [];
   const canonicosPorLegacy = new Map(canonicos.map((reactivo) => [String(reactivo.legacyPreguntaId), reactivo]));
+  const verificacionesLegacy = legacyIds.length > 0
+    ? await prisma.reactivoVerificacion.findMany({ where: { legacyPreguntaId: { in: legacyIds } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] })
+    : [];
   const items = preguntasDb.map((pregunta) => {
     const legacyVersion = Number(pregunta.versionActual);
     const reactivo = canonicosPorLegacy.get(String(pregunta.id));
     const reactivoVersion = reactivo?.versiones.find((version) => version.numeroVersion === reactivo.versionActual);
+    if (reactivo && reactivoVersion) {
+      const clave = reactivoVersion.opciones.find((opcion) => opcion.esCorrecta)?.clave;
+      const verificacion = reactivoVersion.verificaciones.find((item) => item.contentHash === reactivoVersion.contentHash
+        && item.disposicion === 'verificada' && item.respuestaDerivada === clave);
+      if (!verificacion) throw new ErrorAplicacion('REACTIVO_SIN_VERIFICACION_SEMANTICA', 'Un reactivo del blueprint no tiene revisión independiente vigente', 409, { reactivoId: reactivo.id, reactivoVersionId: reactivoVersion.id, contentHash: reactivoVersion.contentHash });
+      return {
+        id: String(pregunta.id), version: legacyVersion, contentHash: reactivoVersion.contentHash,
+        source: 'canonical' as const, reactivoId: reactivo.id, reactivoVersionId: reactivoVersion.id,
+        reactivoVersion: reactivoVersion.numeroVersion, verificationId: verificacion.id
+      };
+    }
+    const contentHash = hashContenidoPregunta(pregunta, legacyVersion);
+    const verificacion = verificacionesLegacy.find((item) => item.legacyPreguntaId === String(pregunta.id)
+      && item.legacyVersion === legacyVersion && item.contentHash === contentHash && item.disposicion === 'verificada');
+    if (!verificacion) throw new ErrorAplicacion('REACTIVO_LEGACY_SIN_VERIFICACION', 'Una pregunta histórica del banco requiere revisión independiente antes de usarse en un examen nuevo', 409, { preguntaId: String(pregunta.id), version: legacyVersion, contentHash });
     return reactivo && reactivoVersion
       ? {
         id: String(pregunta.id),
@@ -208,8 +227,9 @@ export async function construirBlueprintPlantilla(
       : {
         id: String(pregunta.id),
         version: legacyVersion,
-        contentHash: hashContenidoPregunta(pregunta, legacyVersion),
-        source: 'legacy' as const
+        contentHash,
+        source: 'legacy' as const,
+        verificationId: verificacion.id
       };
   });
   return {
@@ -247,14 +267,16 @@ export function construirSnapshotVersionesBlueprint(params: {
       source: item.source ?? 'legacy',
       reactivoId: item.reactivoId ?? null,
       reactivoVersionId: item.reactivoVersionId ?? null,
-      reactivoVersion: item.reactivoVersion ?? null
+      reactivoVersion: item.reactivoVersion ?? null,
+      verificationId: item.verificationId ?? null
     })),
     questionMap: Object.fromEntries(items.map((item) => [item.id, {
       version: item.version,
       contentHash: item.contentHash,
       reactivoId: item.reactivoId ?? null,
       reactivoVersionId: item.reactivoVersionId ?? null,
-      reactivoVersion: item.reactivoVersion ?? null
+      reactivoVersion: item.reactivoVersion ?? null,
+      verificationId: item.verificationId ?? null
     }]))
   };
 }
@@ -901,16 +923,23 @@ export async function resolverPreguntasPlantilla(params: {
     const canonicalVersions = canonicalVersionIds.length > 0
       ? await prisma.reactivoVersion.findMany({
         where: { id: { in: canonicalVersionIds } },
-        include: { opciones: true, reactivo: { include: { asignaciones: { select: { periodoId: true } } } } }
+        include: { opciones: true, verificaciones: true, reactivo: { include: { asignaciones: { select: { periodoId: true } } } } }
       })
       : [];
     const canonicalById = new Map(canonicalVersions.map((version) => [version.id, version]));
+    const legacyVerifications = await prisma.reactivoVerificacion.findMany({
+      where: { legacyPreguntaId: { in: listIds } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]
+    });
     const blueprintHash = hashSha256Local(JSON.stringify(blueprint.items));
     const divergentes = blueprint.items.filter((item) => {
       const pregunta = byId.get(item.id);
       if (item.reactivoVersionId) {
         const versionCanonica = canonicalById.get(item.reactivoVersionId);
         return !versionCanonica ||
+          !versionCanonica.verificaciones.some((verification) => verification.id === item.verificationId
+            && verification.contentHash === item.contentHash && verification.disposicion === 'verificada'
+            && verification.respuestaDerivada === versionCanonica.opciones.find((option) => option.esCorrecta)?.clave) ||
           versionCanonica.reactivoId !== item.reactivoId ||
           versionCanonica.contentHash !== item.contentHash ||
           versionCanonica.reactivo.docenteId !== docId ||
@@ -921,7 +950,10 @@ export async function resolverPreguntasPlantilla(params: {
           versionCanonica.numeroVersion !== item.reactivoVersion;
       }
       const version = pregunta?.versiones?.find((candidate: { numeroVersion: number }) => candidate.numeroVersion === item.version);
-      return !version || hashContenidoPregunta(pregunta as unknown as BancoPreguntaLean, item.version) !== item.contentHash;
+      return !version || hashContenidoPregunta(pregunta as unknown as BancoPreguntaLean, item.version) !== item.contentHash
+        || !legacyVerifications.some((verification) => verification.id === item.verificationId
+          && verification.legacyPreguntaId === item.id && verification.legacyVersion === item.version
+          && verification.contentHash === item.contentHash && verification.disposicion === 'verificada');
     }).map((item) => ({ id: item.id, version: item.version, reactivoVersionId: item.reactivoVersionId, contentHash: item.contentHash }));
     if (blueprintHash !== blueprint.setHash) divergentes.push({ id: '__set__', version: 0, reactivoVersionId: undefined, contentHash: blueprint.setHash });
     if (divergentes.length > 0) {

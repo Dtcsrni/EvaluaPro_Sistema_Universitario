@@ -13,6 +13,7 @@ import { prisma } from '../../src/infraestructura/baseDatos/sqlite.js';
 import { excluirReferenciasTecnologiaRetirada, mapearPreguntasBase, resolverPreguntasExtraordinarioArchivado, resolverPreguntasPlantilla } from '../../src/modulos/modulo_generacion_pdf/shared/controladorGeneracionPdfShared.js';
 import { generarExtraordinarioMaximo } from '../../src/modulos/modulo_generacion_pdf/application/usecases/previsualizacionPlantillas.js';
 import { cerrarSqliteTest, conectarSqliteTest, limpiarSqliteTest } from '../utils/sqliteTestDatabase.js';
+import { verificarReactivoPrueba } from '../utils/verificarReactivoPrueba.js';
 
 describe('flujo de examen', () => {
   it('busca reactivos compactos fuera del prefijo aleatorio para maximizar la selección', async () => {
@@ -317,6 +318,7 @@ describe('flujo de examen', () => {
       .expect(200);
     const preguntasIds: string[] = [];
     for (const reactivoId of confirmado.body.reactivoIds as string[]) {
+      await verificarReactivoPrueba(app, auth, String(reactivoId));
       await request(app)
         .post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`)
         .set(auth)

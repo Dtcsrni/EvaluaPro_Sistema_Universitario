@@ -40,6 +40,7 @@ export async function conectarSqlite(): Promise<void> {
   await prisma.$connect();
   await asegurarEsquemaSqlite();
   ejecutarMigracionReactivosAditiva();
+  ejecutarMigracionSqliteAdicional('migrate-reactivo-verificaciones-sqlite.mjs');
   ejecutarMigracionSqliteAdicional('migrate-calificacion-origen-inferida-sqlite.mjs');
   ejecutarMigracionSqliteAdicional('migrate-preferencias-retencion-parcial-sqlite.mjs');
   ejecutarMigracionSqliteAdicional('migrate-resultados-extra-externos-sqlite.mjs');

@@ -4,6 +4,7 @@
  * Responsabilidad: Modulo interno del sistema.
  * Limites: Mantener contrato y comportamiento observable del modulo.
  */
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearApp } from '../../src/app.js';
@@ -103,6 +104,16 @@ describe('calificación OMR cuenta respuestas sin opción como incorrectas', () 
       .send({ planHash: previewReactivos.body.planHash, payload: loteReactivos })
       .expect(200);
     const reactivoId = String(confirmacionReactivos.body.reactivoIds[0]);
+    const detalleReactivo = await request(app).get(`/api/banco-preguntas/reactivos/${reactivoId}`).set(auth).expect(200);
+    const opcionesReactivo = detalleReactivo.body.reactivo.version.opciones as Array<{ clave: string }>;
+    await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/verificaciones`).set(auth).send({
+      clientRequestId: randomUUID(),
+      contentHash: detalleReactivo.body.reactivo.version.contentHash,
+      respuestaDerivada: 'A',
+      razonamiento: 'Conservar la confianza y el estado permite rastrear la lectura OMR.',
+      opcionesRevision: opcionesReactivo.map((opcion) => ({ clave: opcion.clave, evaluacion: `Evaluación de control de ${opcion.clave}.` })),
+      fuentes: [{ titulo: 'Referencia de fixture', referencia: 'Trazabilidad de estados y confianza de lectura OMR.' }]
+    }).expect(201);
     await request(app).post(`/api/banco-preguntas/reactivos/${reactivoId}/revisar`).set(auth).send({}).expect(200);
     const publicacionReactivo = await request(app)
       .post(`/api/banco-preguntas/reactivos/${reactivoId}/publicar`)
