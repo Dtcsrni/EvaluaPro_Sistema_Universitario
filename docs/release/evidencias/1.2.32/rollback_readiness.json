@@ -1,0 +1,27 @@
+{
+  "version": "1.2.32",
+  "status": "ready",
+  "previousStableVersion": "1.2.29",
+  "activationCriteria": [
+    "La API o la UI no responden HTTP 200 después de la actualización",
+    "La versión del Hub, la API y la UI no coincide con 1.2.32",
+    "La verificación de firma, checksum o manifiesto del instalador falla",
+    "Se detecta corrupción o pérdida de datos durante la instalación o recuperación"
+  ],
+  "rollbackSteps": [
+    "Detener la promoción y conservar la release estable previa hub-v1.2.29",
+    "Si falla la verificación de assets públicos, usar el flujo de release para ocultar la candidata y no distribuirla",
+    "En una instalación ya actualizada, conservar la base activa y restaurar solo desde el respaldo verificado por Installer Hub",
+    "Corregir la causa y repetir los gates antes de volver a publicar"
+  ],
+  "postRollbackChecks": [
+    "GET /api/salud/live",
+    "GET /api/version: verificar identidad y versión de API",
+    "GET / en el puerto UI documentado",
+    "GET /api/status en el puerto del broker",
+    "Verificar datos mediante el flujo de respaldo/restauración documentado"
+  ],
+  "approvedBy": "responsable de producto (autorización explícita en Codex)",
+  "approvedAt": "2026-12-01T20:36:32Z"
+}
+
