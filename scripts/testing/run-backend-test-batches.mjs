@@ -167,7 +167,7 @@ async function main() {
     if (!changes.resolved) process.stdout.write('[backend-tests] no se pudo resolver el diff; fallback a suite completa\n');
   }
 
-  const plan = buildCoveragePlan();
+  const plan = buildCoveragePlan({ cacheNamespace: 'backend-tests' });
   process.stdout.write(`[backend-tests] concurrencia=${batchConcurrency}; lotes=${plan.batches.length}\n`);
   const code = await runBatches(plan.batches, batchConcurrency);
   process.exit(code);

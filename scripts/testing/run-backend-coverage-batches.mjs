@@ -23,6 +23,7 @@
  * Responsabilidad: Ejecutar cobertura backend por lotes y aplicar umbrales en el merge global.
  * Limites: No altera la seleccion de tests ni los thresholds definidos por Vitest.
  */
+import { randomUUID } from 'node:crypto';
 import { execFile as execFileCallback, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { closeSync, openSync, readdirSync, statSync, writeSync } from 'node:fs';
@@ -39,6 +40,7 @@ const rootDir = path.resolve(__dirname, '..', '..');
 const execFile = promisify(execFileCallback);
 const backendDir = path.join(rootDir, 'apps', 'backend');
 const reportsRootDir = path.join(backendDir, '.vitest-reports');
+const vitestModuleCacheRootDir = path.join(rootDir, 'node_modules', '.vitest-cache', 'evaluapro');
 const reportsDir = path.join(
   reportsRootDir,
   process.env.BACKEND_COVERAGE_REPORTS_DIR || `backend-coverage-batches-run-${process.pid}-${Date.now()}`
@@ -230,7 +232,7 @@ function listRootCoverageFiles() {
   return [...rootTests, ...nestedTests, ...utilityTests].sort();
 }
 
-function buildRootCoverageBatches() {
+function buildRootCoverageBatches(cacheNamespace, cacheRunId) {
   const files = listRootCoverageFiles().filter((file) => file !== 'tests/pdf.layout.visual.guard.test.ts');
   const batches = [];
   let index = 0;
@@ -247,7 +249,7 @@ function buildRootCoverageBatches() {
     const omrTimeoutMs = current === 'tests/omr.geometry.reference.test.ts' ? 5 * 60 * 1000 : 12 * 60 * 1000;
     batches.push({
       name,
-      args: batchArgs(name, files.slice(index, index + chunkSize)),
+      args: batchArgs(name, files.slice(index, index + chunkSize), cacheNamespace, cacheRunId),
       ...(exclusiveOmrSuite ? { exclusive: true, timeoutMs: omrTimeoutMs } : {})
     });
     index += chunkSize;
@@ -436,7 +438,7 @@ async function resolveChangedSourceFiles(baseRef, runGit = (args) => execFile(
   return { resolved: true, files: [...files] };
 }
 
-function batchArgs(name, filters) {
+function batchArgs(name, filters, cacheNamespace = 'backend-coverage', cacheRunId = String(process.pid)) {
   const pool = filters.some((filter) => String(filter).includes('sincronizacion.dos-equipos.e2e.test.ts'))
     ? '--pool=threads'
     : '--pool=forks';
@@ -454,6 +456,7 @@ function batchArgs(name, filters) {
     `--reporter=${reporter}`,
     '--reporter=blob',
     `--outputFile.blob=${path.join(coverageBlobDir, `${name}.blob.json`)}`,
+    `--fsModuleCachePath=${path.join(vitestModuleCacheRootDir, cacheNamespace, cacheRunId, name)}`,
     ...zeroThresholdArgs,
     `--coverage.reportsDirectory=${path.join('coverage', 'backend-coverage-batches', name)}`
   ];
@@ -589,7 +592,7 @@ function formatFailureExcerpt(log, lineLimit = failureExcerptLineLimit, lineLeng
   return lines.slice(-lineLimit).map((line) => line.slice(0, lineLengthLimit)).join('\n');
 }
 
-function chunkFiles(namePrefix, files, size = integrationChunkSize) {
+function chunkFiles(namePrefix, files, size = integrationChunkSize, cacheNamespace = 'backend-coverage', cacheRunId = String(process.pid)) {
   const batches = [];
   const isIsolated = (file) => /flujoDocente(Global|Parcial)E2E|qrEscaneoOmr|omrJobsWorkflow|pdfImpresionContrato|recoveryBundleGeneracion|recuperacionExamenes/.test(file);
 
@@ -605,7 +608,7 @@ function chunkFiles(namePrefix, files, size = integrationChunkSize) {
     const name = `${namePrefix}-${suffix}`;
     batches.push({
       name,
-      args: batchArgs(name, chunk)
+      args: batchArgs(name, chunk, cacheNamespace, cacheRunId)
     });
     index += chunkSize;
   }
@@ -613,7 +616,7 @@ function chunkFiles(namePrefix, files, size = integrationChunkSize) {
   return batches;
 }
 
-function buildExclusiveCoverageBatches() {
+function buildExclusiveCoverageBatches(cacheNamespace, cacheRunId) {
   const pdfLayoutBatch = 'backend-root-pdf-layout';
   return [
     {
@@ -621,50 +624,58 @@ function buildExclusiveCoverageBatches() {
       exclusive: true,
       timeoutMs: 2_100_000,
       args: [
-        ...batchArgs(pdfLayoutBatch, ['tests/pdf.layout.visual.guard.test.ts']),
+        ...batchArgs(pdfLayoutBatch, ['tests/pdf.layout.visual.guard.test.ts'], cacheNamespace, cacheRunId),
         '--maxWorkers=1'
       ]
     },
     {
       name: 'backend-integracion-flujo-examen',
       exclusive: true,
-      args: batchArgs('backend-integracion-flujo-examen', ['tests/integracion/flujoExamen.test.ts'])
+      args: batchArgs('backend-integracion-flujo-examen', ['tests/integracion/flujoExamen.test.ts'], cacheNamespace, cacheRunId)
     },
     {
       name: 'backend-integracion-omr-jobs-workflow',
       exclusive: true,
       timeoutMs: 2_100_000,
-      args: batchArgs('backend-integracion-omr-jobs-workflow', integrationFilesNZExclusive)
+      args: batchArgs('backend-integracion-omr-jobs-workflow', integrationFilesNZExclusive, cacheNamespace, cacheRunId)
     },
     {
       name: 'backend-integracion-regenerar-examen',
       exclusive: true,
-      args: [...batchArgs('backend-integracion-regenerar-examen', [regenerarExamenCoverageTest]), '--maxWorkers=1']
+      args: [...batchArgs('backend-integracion-regenerar-examen', [regenerarExamenCoverageTest], cacheNamespace, cacheRunId), '--maxWorkers=1']
     },
     {
       name: 'backend-integracion-plantillas-preview',
       exclusive: true,
-      args: [...batchArgs('backend-integracion-plantillas-preview', [plantillasPreviewCoverageTest]), '--maxWorkers=1']
+      args: [...batchArgs('backend-integracion-plantillas-preview', [plantillasPreviewCoverageTest], cacheNamespace, cacheRunId), '--maxWorkers=1']
     }
   ];
 }
 
-function buildCoveragePlan() {
+function buildCoveragePlan({ cacheNamespace = 'backend-coverage', cacheRunId = randomUUID() } = {}) {
+  const namespace = String(cacheNamespace).trim();
+  if (!/^[a-z0-9_-]+$/i.test(namespace)) {
+    throw new TypeError('cacheNamespace debe usar solo letras, números, guiones o guiones bajos');
+  }
+  const runId = String(cacheRunId).trim();
+  if (!/^[a-z0-9_-]+$/i.test(runId)) {
+    throw new TypeError('cacheRunId debe usar solo letras, números, guiones o guiones bajos');
+  }
   return {
     batches: [
-      ...buildRootCoverageBatches(),
+      ...buildRootCoverageBatches(namespace, runId),
       {
         name: 'backend-calificacion-omr-payload',
-        args: batchArgs('backend-calificacion-omr-payload', ['tests/calificacion.omr.payload.test.ts'])
+        args: batchArgs('backend-calificacion-omr-payload', ['tests/calificacion.omr.payload.test.ts'], namespace, runId)
       },
-      ...chunkFiles('backend-integracion-a-m', integrationFilesAM),
+      ...chunkFiles('backend-integracion-a-m', integrationFilesAM, integrationChunkSize, namespace, runId),
       ...chunkFiles('backend-integracion-n-z', integrationFilesNZ.filter((file) => (
         !integrationFilesNZExclusive.includes(file) && file !== regenerarExamenCoverageTest && file !== plantillasPreviewCoverageTest
-      ))),
-      ...buildExclusiveCoverageBatches(),
+      )), integrationChunkSize, namespace, runId),
+      ...buildExclusiveCoverageBatches(namespace, runId),
       {
         name: 'backend-aislamiento',
-        args: batchArgs('backend-aislamiento', ['tests/integracion/aislamientoDocente.test.ts'])
+        args: batchArgs('backend-aislamiento', ['tests/integracion/aislamientoDocente.test.ts'], namespace, runId)
       }
     ],
     merge: {
