@@ -1,8 +1,8 @@
 ---
 id: SPEC-154
 titulo: Importación completa y persistente de Classroom
-version: 1.0.0
-fecha: 2026-11-29
+version: 1.0.1
+fecha: 2026-12-02
 autor: Codex
 modulo: modulo_integraciones_classroom
 estado: approved
@@ -39,10 +39,13 @@ la cuenta o al habilitar por primera vez un alcance nuevo.
   publicaciones.
 - **REQ-006:** Obtener el detalle de una actividad por su ID, sin volver a descargar
   toda la lista del curso para abrir una sola ficha.
-- **REQ-007:** Mantener OAuth de lectura con `access_type=offline`, refresh token cifrado,
-  deduplicación de renovaciones concurrentes y `include_granted_scopes=true`; no forzar
-  `prompt=consent` en cada vínculo. Solo pedir autorización nuevamente ante revocación
-  o para conceder un alcance nuevo que el usuario solicite usar.
+- **REQ-007:** Mantener OAuth de lectura con `access_type=offline`, refresh token cifrado
+  y deduplicación de renovaciones concurrentes. Solicitar en una autorización el
+  conjunto completo de scopes de lectura del cliente Desktop y no enviar
+  `include_granted_scopes`, porque Google no admite autorización incremental para apps
+  instaladas. No forzar `prompt=consent` cuando existe un refresh token activo reutilizable
+  de la misma identidad; solicitar consentimiento al vincular o renovar explícitamente
+  el grant completo.
 - **REQ-008:** Usar alcances de solo lectura para anuncios y Google Docs. Si Google no
   devuelve un alcance necesario, deshabilitar solo esa capacidad y explicar el permiso
   faltante sin invalidar las demás funciones Classroom.
@@ -61,8 +64,9 @@ la cuenta o al habilitar por primera vez un alcance nuevo.
   Google Docs soportado se extrae en lectura y el resto declara su límite.
 - El muro carga anuncios por páginas y los enlaces se restringen a HTTPS/hosts permitidos.
 - La apertura de detalle no vuelve a cargar la colección entera de actividades.
-- Las pruebas demuestran renovación offline, ausencia de `prompt=consent`, uso de los
-  alcances solicitados y error claro si el usuario no concedió un alcance.
+- Las pruebas demuestran renovación offline, ausencia de `include_granted_scopes`,
+  `prompt=consent` solo para vínculo sin refresh token reutilizable, uso del conjunto
+  completo de alcances solicitados y error claro si Google no concedió un alcance.
 - No se escribe ni publica información en Google Classroom.
 
 ## Matriz de Trazabilidad
@@ -73,4 +77,4 @@ la cuenta o al habilitar por primera vez un alcance nuevo.
 | REQ-002, REQ-003, REQ-009 | Normalización de notas, cortes y persistencia idempotente | `apps/backend/tests/servicioClassroomGoogle.test.ts`; `apps/backend/tests/listaAcademicaResumen.test.ts`; `apps/backend/tests/listaFisicaParcial2.test.ts`; `apps/backend/tests/integracion/classroom.v2.test.ts` | Pruebas focales aprobadas; integración simulada aprobada. No se ejecutó E2E con cuenta Classroom real |
 | REQ-004 | Descripción y lectura segura de materiales Google Docs | `apps/backend/tests/classroomContenidoYMuro.test.ts`; `apps/backend/tests/servicioConsultaActividadesClassroom.test.ts` | Aprobado en pruebas focalizadas |
 | REQ-005 | Lectura paginada de anuncios del muro | `apps/backend/tests/classroomContenidoYMuro.test.ts`; `apps/frontend/tests/centroClassroom.test.tsx` | Aprobado en pruebas focalizadas |
-| REQ-007, REQ-008 | OAuth offline, incremental y permisos granulares | `apps/backend/tests/servicioClassroomGoogle.test.ts`; `apps/backend/tests/classroomContenidoYMuro.test.ts` | Pruebas focales OAuth/alcances y pruebas unitarias aprobadas; no se conectó una cuenta Google real |
+| REQ-007, REQ-008 | OAuth Desktop offline sin autorización incremental y permisos de lectura | `apps/backend/tests/servicioClassroomGoogle.test.ts`; `apps/backend/tests/classroomContenidoYMuro.test.ts` | Pruebas focales OAuth/alcances aprobadas; no se conectó una cuenta Google real |

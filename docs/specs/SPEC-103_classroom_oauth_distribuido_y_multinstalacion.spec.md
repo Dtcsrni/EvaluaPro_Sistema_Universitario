@@ -1,8 +1,8 @@
 ---
 id: SPEC-103
 titulo: Classroom disponible en todas las instalaciones del flavor docente
-version: 0.1.1
-fecha: 2026-11-30
+version: 0.1.2
+fecha: 2026-12-02
 autor: Codex / EvaluaPro
 modulo: modulo_integraciones_classroom, instalador_burn
 estado: approved
@@ -79,7 +79,11 @@ Google verificada y protección de tokens persistentes.
   valida disponibilidad del módulo, OAuth client type, PKCE, almacenamiento
   seguro, redirect/callback y scopes requeridos sin imprimir secretos ni tokens.
   Explica si hace falta que el docente vincule cuenta, si falta configuración
-  pública del producto o si Google solicita verificación de la app.
+  pública del producto o si Google solicita verificación de la app. El secreto
+  OAuth es opcional para el cliente Desktop versionado; su ausencia no bloquea
+  el diagnóstico ni se presenta como causa confirmada de un error devuelto por
+  Google. El doctor debe distinguir ese estado de una falla de DPAPI u otro
+  requisito real de la instalación.
 - **REQ-009 (Operación independiente):** Cursos, temas y actividades se pueden
   consultar después de vincular la cuenta docente aunque no se haya ejecutado
   `configurar-oauth-classroom.ps1` ni se hayan copiado secretos al runtime. La
@@ -115,6 +119,10 @@ Google verificada y protección de tokens persistentes.
    no corresponde al SHA/versión candidata. La publicación OAuth debe permitir
    las cuentas previstas; el estado de prueba de Google, sus usuarios permitidos
    y la verificación de scopes se comprueban antes de liberar.
+9. El doctor de una instalación Desktop sin `GOOGLE_CLASSROOM_CLIENT_SECRET`
+   pasa esa comprobación y reporta que es opcional; sigue fallando si DPAPI u
+   otro requisito obligatorio no está disponible, y nunca imprime valores
+   sensibles.
 
 ## Matriz de Trazabilidad
 
@@ -127,7 +135,7 @@ Google verificada y protección de tokens persistentes.
 | REQ-005 | `apps/backend/tests/proteccionTokensClassroom.test.ts`; `scripts/tests/installer-hub-e2e-docente.ps1` |
 | REQ-006 | `apps/backend/tests/proteccionTokensClassroom.test.ts`; `apps/backend/tests/servicioClassroomGoogle.test.ts` |
 | REQ-007 | `scripts/tests/classroom-doctor.test.mjs`; `scripts/tests/installer-hub-contract.test.mjs` |
-| REQ-008 | `scripts/tests/classroom-doctor.test.mjs`; `apps/frontend/tests/seccionClassroom.test.tsx` |
+| REQ-008 | `scripts/tests/classroom-doctor.test.mjs` (secreto Desktop opcional; DPAPI sigue bloqueante); `apps/frontend/tests/seccionClassroom.test.tsx` |
 | REQ-009 | `scripts/tests/installer-hub-e2e-docente.ps1`; `apps/backend/tests/integracion/classroom.v2.test.ts` |
 
 ## Decisiones de arquitectura y validación
