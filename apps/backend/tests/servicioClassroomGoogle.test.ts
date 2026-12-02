@@ -136,7 +136,7 @@ describe('servicioClassroomGoogle', () => {
     vi.restoreAllMocks();
   });
 
-  it('fuerza consentimiento PKCE al conectar sin refresh token reutilizable', async () => {
+  it('usa consentimiento solo si no hay refresh token reutilizable y no usa autorización incremental', async () => {
     const { mod, oauth, OAuth2Client } = await cargarModulo();
     const resultado = await mod.construirUrlOauthClassroom('docente-42', {
       loginHint: 'Docente@CUH.MX', expectedGoogleSub: 'google-user-77'
@@ -155,8 +155,7 @@ describe('servicioClassroomGoogle', () => {
     }));
     expect(auth.searchParams.get('prompt')).toBe('consent');
     expect(auth.searchParams.get('access_type')).toBe('offline');
-    expect(auth.searchParams.get('include_granted_scopes')).toBe('true');
-    expect(auth.searchParams.has('prompt')).toBe(true);
+    expect(auth.searchParams.has('include_granted_scopes')).toBe(false);
     const requestedScopes = oauth.generateAuthUrl.mock.calls[0]?.[0]?.scope as string[];
     expect(requestedScopes).toContain('https://www.googleapis.com/auth/classroom.student-submissions.students.readonly');
     expect(requestedScopes).toContain('https://www.googleapis.com/auth/classroom.announcements.readonly');
@@ -185,8 +184,8 @@ describe('servicioClassroomGoogle', () => {
 
     expect(auth.searchParams.get('prompt')).toBeNull();
     expect(auth.searchParams.get('access_type')).toBe('offline');
+    expect(auth.searchParams.has('include_granted_scopes')).toBe(false);
     expect(oauth.generateAuthUrl).toHaveBeenCalledWith(expect.objectContaining({
-      include_granted_scopes: true,
       scope: expect.arrayContaining(['https://www.googleapis.com/auth/classroom.courses.readonly'])
     }));
   });

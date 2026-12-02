@@ -5,6 +5,7 @@ Este archivo sigue el formato "Keep a Changelog" (alto nivel) y SemVer.
 ## [Unreleased]
 
 ### Fixed
+- Classroom Desktop ya no envía `include_granted_scopes`; conserva el consentimiento condicional necesario cuando no existe un refresh token activo reutilizable del mismo sujeto.
 - La API y la interfaz docente empaquetada verifican un ID de build común; el empaquetado rechaza payloads frontend/backend desalineados antes de completarlos.
 - El versionado del producto tiene una fuente canónica y comandos comprobables para detectar deriva, sincronizar y elevar SemVer en paquetes, lockfiles, metadatos, contratos y OpenAPI.
 - Los incrementos SemVer exigen impacto declarado, spec aprobada e incremento coherente; el historial conserva cada decisión, los cambios ordinarios se agrupan por hito y la promoción estable exige todos los gates verdes para el SHA candidato.
