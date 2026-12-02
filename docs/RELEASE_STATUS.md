@@ -1,5 +1,15 @@
 # Estado de releases
 
+## Revalidación actual: 2026-12-02
+
+- La versión fuente sigue en `1.2.32`; `main` apunta al merge `7dc4da54fb775bfa4768a124c65a68f9178e5cf0`. La última release pública consultada es `hub-v1.2.29`. No se elevó la versión por la corrección de pruebas/documentación.
+- La instalación local conserva `1.2.31` en `config/app-version.json` y `config/hub-version.json`. API `4000`, UI `4173` y broker `4519` no respondieron a GET y no tenían listeners; no inicié ni actualicé la instalación.
+- En el SHA de `main`, `CI Checks` (run `46888072796`) aún ejecutaba `Extended Funcionales`; Frontend, Backend/Portal, Perf/Arquitectura, Contract/Docs/Gov, Security/Compliance y el gate Core habían terminado en verde. Los pasos de cobertura por módulo fueron omitidos por selección de impacto. CodeQL (`46888073041`) terminó en verde. No hay ejecución `CI Installer Windows` para el SHA de merge.
+- La evidencia candidata sigue desalineada: el manifiesto de QA es del SHA `2ef5520c34b4f7f559c3fb8a8d43d25e31fe63b8`; el manifiesto de release de `1.2.32`, del SHA `4daf93fb8690781d4c80d9231bf27aa36bdb14b6`. El archivo manual de Classroom conserva placeholders y `resultado: pendiente`.
+- Classroom usa su propio cliente OAuth Desktop con PKCE. `GOOGLE_CLASSROOM_CLIENT_SECRET` es opcional; la ausencia no se corrige creando/rotando el secreto. El doctor pasa sin él y el canje/refresh sin secret está cubierto por pruebas locales (39/39 servicio/configuración/OAuth y 7/7 doctor). Google especifica `client_secret` como opcional para canje y renovación de apps Desktop: <https://developers.google.com/identity/protocols/oauth2/native-app>.
+- El mensaje de proveedor `client_secret_missing` no demuestra por sí solo que falte una credencial obligatoria. El código actual identifica ese rechazo y conserva el vínculo; la causa exacta de la respuesta remota sigue sin verificación live. No leí, creé ni roté secretos, y no hice OAuth ni llamadas Classroom en este turno.
+- **Decisión actual: No-Go.** Faltan la conclusión del CI exacto de `main`, el instalador Windows firmado para ese mismo SHA, QA/evidencia versionada frescas y el E2E real de Classroom asociado a la candidata. No publicaré ni actualizaré la instalación hasta que el gate oficial resulte `Go`.
+
 ## Revalidación local: 2026-12-01
 
 - La candidata permanece en `1.2.32`; esta corrección no eleva versión. El worktree parte de `main` en `660717abab2fe2d350e79d89f511fe2c4a71d4f9`. El último instalador CI observado corresponde a un SHA anterior, así que no valida esta revisión.
