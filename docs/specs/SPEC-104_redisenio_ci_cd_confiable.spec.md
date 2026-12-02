@@ -1,8 +1,8 @@
 ---
 id: SPEC-104
 titulo: CI/CD confiable, determinista y sin gates omitidos
-version: 1.1.0
-fecha: 2026-11-22
+version: 1.1.1
+fecha: 2026-12-02
 autor: Codex
 modulo: devops
 estado: approved
@@ -16,7 +16,7 @@ La finalidad es que una PR tenga una única decisión confiable y explicable, qu
 
 ## Requisitos Funcionales
 
-- **REQ-001 — Gate agregado consciente del plan:** El gate Core debe depender explícitamente del detector. Debe fallar si el detector no termina con éxito. Para cada job Core, `skipped` solo es válido cuando el plan de cambios concluyó correctamente y el output correspondiente indica que ese job no era requerido. En `schedule` y `workflow_dispatch` con `force_full_ci`, los jobs integrales requeridos deben concluir en `success`.
+- **REQ-001 — Gate agregado consciente del plan:** El gate Core debe depender explícitamente del detector. Debe fallar si el detector no termina con éxito. Para cada job Core, `skipped` solo es válido cuando el plan de cambios concluyó correctamente y el output correspondiente indica que ese job no era requerido. Cada gate afectado debe contrastarse con el job real que lo ejecuta según el workflow; las comprobaciones Classroom pertenecen a `core_backend_portal`, no a `ext_funcionales`. En `schedule` y `workflow_dispatch` con `force_full_ci`, los jobs integrales requeridos deben concluir en `success`.
 - **REQ-002 — Gate extendido trazable:** El agregado Extended debe validar el resultado del detector y distinguir `skipped` por alcance de cualquier job requerido que no haya corrido. El reporte del gate debe identificar el SHA, evento, escalación, grupos/jobs requeridos y resultados finales, sin incluir secretos ni contenido de datos personales.
 - **REQ-003 — Un único dueño automático:** `CI Checks` será el único orquestador automático de las validaciones de PR, `main` y schedule. Los workflows Backend/Frontend/Portal/Docs quedan para diagnóstico manual (`workflow_dispatch`). Las pruebas especializadas que no estén cubiertas por el mapa affected se conservarán en el flujo central o se identificarán expresamente como manuales. El gate OMR canónico de datos reales tiene un solo dueño automático.
 - **REQ-004 — Dependencias reproducibles:** La preparación del runtime debe derivarse de los manifests/lockfiles comprometidos. El workflow no debe resolver paquetes de runtime mediante instalaciones sin versión y ajenas al lockfile. Debe conservar smoke tests para validar dependencias nativas necesarias.
@@ -28,7 +28,7 @@ La finalidad es que una PR tenga una única decisión confiable y explicable, qu
 
 ## Criterios de Aceptación
 
-- **AC-001:** Pruebas de contrato cubren detector `success/failure`, job requerido que `success/skipped/failure`, job no requerido omitido y dispatch/schedule integral; una salida incompleta o contradictoria falla el agregado.
+- **AC-001:** Pruebas de contrato cubren detector `success/failure`, job requerido que `success/skipped/failure`, job no requerido omitido y dispatch/schedule integral; una salida incompleta o contradictoria falla el agregado. Una regresión verifica que `classroom_audit_check` se valida contra `core_backend_portal`, el job que realmente ejecuta `test:classroom:audit:ci`.
 - **AC-002:** Las pruebas confirman que cada resultado agregado conserva SHA, evento, plan affected y resultados, y que el artefacto no agrega secretos ni PII.
 - **AC-003:** Pruebas de contratos confirman que `CI Checks` cubre PR/push/schedule y que los cuatro workflows modulares no tienen triggers automáticos. El gate OMR canónico solo se ejecuta automáticamente en `CI Checks` y puede ejecutarse manualmente en `CI Backend Module`.
 - **AC-004:** Contratos verifican que instalaciones nativas usan la versión resuelta por lockfile y que el smoke test falla si falta el módulo/binario esperado.
@@ -42,7 +42,7 @@ La finalidad es que una PR tenga una única decisión confiable y explicable, qu
 
 | ID Requisito | Descripción del Caso | Archivo de Test Vinculado | Estado |
 | --- | --- | --- | --- |
-| REQ-001 | Gate Core contra detector y plan affected | `scripts/tests/ci-gate-summary.test.mjs`; `scripts/tests/ci-redesign-contract.test.mjs` | En implementación |
+| REQ-001 | Gate Core contra detector, plan affected y dueño real de cada gate | `scripts/tests/ci-gate-summary.test.mjs`; `scripts/tests/ci-redesign-contract.test.mjs` | TDD: regresión de asignación del gate Classroom |
 | REQ-002 | Gate Extended y resumen de plan/resultados | `scripts/tests/ci-gate-summary.test.mjs`; `scripts/tests/ci-redesign-contract.test.mjs` | En implementación |
 | REQ-003 | Orquestador único automático y módulos manuales | `scripts/tests/ci-redesign-contract.test.mjs` | En implementación |
 | REQ-004 | Runtime nativo fijado al lockfile | `scripts/tests/ci-redesign-contract.test.mjs` | En implementación |

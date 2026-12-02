@@ -202,6 +202,48 @@ test('el plan incompleto falla cerrado', () => {
   assert.ok(summary.failures.some((failure) => failure.includes('escalación válida')));
 });
 
+test('el gate Classroom se valida contra el job Core que realmente lo ejecuta', () => {
+  const planClassroom = {
+    ...coreNeeds,
+    detectar_cambios: {
+      ...coreNeeds.detectar_cambios,
+      outputs: {
+        ...coreNeeds.detectar_cambios.outputs,
+        backend: 'false',
+        gate_omr_tv_extended_gate: 'false',
+        gate_classroom_audit_check: 'true',
+        job_core_backend_portal: 'true',
+        job_ext_funcionales: 'false'
+      }
+    },
+    core_backend_portal: { result: 'success' }
+  };
+  const summary = buildGateSummary({ mode: 'core', eventName: 'pull_request', needs: planClassroom });
+
+  assert.equal(summary.decision, 'success');
+  assert.equal(summary.requiredJobs.core_backend_portal, true);
+
+  const omiteJobReal = buildGateSummary({
+    mode: 'core', eventName: 'pull_request', needs: {
+      ...planClassroom,
+      detectar_cambios: {
+        ...planClassroom.detectar_cambios,
+        outputs: {
+          ...planClassroom.detectar_cambios.outputs,
+          job_core_backend_portal: 'false',
+          job_ext_funcionales: 'true'
+        }
+      },
+      core_backend_portal: { result: 'skipped' }
+    }
+  });
+
+  assert.equal(omiteJobReal.decision, 'failure');
+  assert.ok(omiteJobReal.failures.some((failure) => (
+    failure.includes('gate_classroom_audit_check') && failure.includes('job_core_backend_portal')
+  )));
+});
+
 test('un gate seleccionado no puede quedar fuera de su job Extended y el reporte no refleja salidas desconocidas', () => {
   const summary = buildGateSummary({
     mode: 'extended', eventName: 'pull_request', sha: 'feedface', needs: {
