@@ -171,6 +171,30 @@ test('cada ejecución de coverage aísla sus blobs y fusiona solo su propio dire
   assert.notEqual(blobDirectory, path.resolve('.vitest-reports/backend-coverage-batches'));
 });
 
+test('cada lote de Vitest aísla su caché filesystem por ejecución y namespace de runner', () => {
+  const plan = buildCoveragePlan({ cacheRunId: 'coverage-run-one' });
+  const cachePaths = plan.batches.map(({ args, name }) => {
+    const value = args.find((arg) => arg.startsWith('--fsModuleCachePath='));
+    assert.ok(value, `falta caché de módulos aislada para ${name}`);
+    const cachePath = path.resolve(value.slice('--fsModuleCachePath='.length));
+    assert.equal(path.basename(cachePath), name, `${name} debe tener su propio subdirectorio`);
+    const relative = path.relative(path.resolve('node_modules/.vitest-cache/evaluapro'), cachePath);
+    assert.ok(!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`));
+    assert.deepEqual(relative.split(path.sep).slice(0, 2), ['backend-coverage', 'coverage-run-one']);
+    return cachePath;
+  });
+
+  assert.equal(new Set(cachePaths).size, plan.batches.length, 'ningún proceso debe compartir la caché filesystem de otro lote');
+  const nextRun = buildCoveragePlan({ cacheRunId: 'coverage-run-two' });
+  assert.notEqual(
+    cachePaths[0],
+    path.resolve(nextRun.batches[0].args.find((arg) => arg.startsWith('--fsModuleCachePath=')).slice('--fsModuleCachePath='.length)),
+    'ejecuciones simultáneas no deben compartir su caché aunque usen el mismo lote'
+  );
+  assert.throws(() => buildCoveragePlan({ cacheNamespace: '../escape' }), /cacheNamespace/);
+  assert.throws(() => buildCoveragePlan({ cacheRunId: '../escape' }), /cacheRunId/);
+});
+
 test('plantillas CRUD y preview corren aisladas sin ampliar el timeout de sus pruebas', () => {
   const batches = buildCoveragePlan().batches;
   const file = 'tests/integracion/plantillasCrudYPreview.test.ts';

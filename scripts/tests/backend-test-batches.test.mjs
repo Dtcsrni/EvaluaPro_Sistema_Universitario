@@ -7,9 +7,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
+import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { buildBackendTestSelection, buildChangedTestArgs, collectBackendChangedFiles, resolveBatchConcurrency, runBatches, toTestArgs } from '../testing/run-backend-test-batches.mjs';
 import {
+  buildCoveragePlan,
   buildFocusedTestArgsForFiles,
   buildDifferentialCoveragePlan,
   formatProgressHeartbeat,
@@ -162,6 +164,7 @@ test('backend test batches conserva filtros y elimina flags de coverage', () => 
       'tests/integracion/**',
       '--reporter=blob',
       '--outputFile.blob=.vitest-reports/backend-coverage-batches/backend-root.blob.json',
+      '--fsModuleCachePath=.vitest-reports/backend-coverage-batches-run-1/module-cache/backend-root',
       '--coverage.thresholds.lines=0',
       'tests/unitario.test.ts'
     ]
@@ -171,10 +174,33 @@ test('backend test batches conserva filtros y elimina flags de coverage', () => 
     'run',
     '--exclude',
     'tests/integracion/**',
+    '--fsModuleCachePath=.vitest-reports/backend-coverage-batches-run-1/module-cache/backend-root',
     'tests/unitario.test.ts',
     '--pool=forks',
     '--reporter=default'
   ]);
+});
+
+test('backend test batches aisla la caché filesystem por ejecución, lote y namespace', () => {
+  const backendPlan = buildCoveragePlan({ cacheNamespace: 'backend-tests', cacheRunId: 'backend-run-one' });
+  const coveragePlan = buildCoveragePlan({ cacheRunId: 'coverage-run-one' });
+  const backendCachePaths = backendPlan.batches.map(({ args, name }) => {
+    const value = args.find((arg) => arg.startsWith('--fsModuleCachePath='));
+    assert.ok(value, `falta caché filesystem para ${name}`);
+    const cachePath = path.resolve(value.slice('--fsModuleCachePath='.length));
+    assert.equal(path.basename(cachePath), name);
+    const relative = path.relative(path.resolve('node_modules/.vitest-cache/evaluapro'), cachePath);
+    assert.deepEqual(relative.split(path.sep).slice(0, 2), ['backend-tests', 'backend-run-one']);
+    return cachePath;
+  });
+  const coverageCachePath = path.resolve(coveragePlan.batches[0].args.find((arg) => arg.startsWith('--fsModuleCachePath=')).slice('--fsModuleCachePath='.length));
+  const anotherBackendRun = buildCoveragePlan({ cacheNamespace: 'backend-tests' });
+  const anotherBackendCachePath = path.resolve(anotherBackendRun.batches[0].args.find((arg) => arg.startsWith('--fsModuleCachePath=')).slice('--fsModuleCachePath='.length));
+
+  assert.equal(new Set(backendCachePaths).size, backendPlan.batches.length);
+  assert.notEqual(backendCachePaths[0], coverageCachePath, 'los dos runners nunca deben compartir caché');
+  assert.notEqual(backendCachePaths[0], anotherBackendCachePath, 'dos ejecuciones normales concurrentes nunca deben compartir caché');
+  assert.ok(toTestArgs(backendPlan.batches[0]).some((arg) => arg.startsWith('--fsModuleCachePath=')));
 });
 
 test('backend test batches conserva progreso verbose solicitado por un lote largo', () => {
