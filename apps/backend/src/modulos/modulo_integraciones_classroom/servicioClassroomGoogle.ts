@@ -443,7 +443,6 @@ export async function construirUrlOauthClassroom(
   const url = cliente.generateAuthUrl({
     access_type: 'offline',
     ...(!refreshTokenReutilizable ? { prompt: 'consent' } : {}),
-    include_granted_scopes: true,
     scope: CLASSROOM_SCOPES,
     login_hint: loginHint,
     state,

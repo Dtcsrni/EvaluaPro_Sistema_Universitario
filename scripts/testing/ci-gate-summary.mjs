@@ -30,7 +30,7 @@ const JOB_FOR_GATE = {
   docente_alumno_e2e_check: 'ext_funcionales',
   global_grade_check: 'ext_funcionales',
   pdf_print_check: 'ext_funcionales',
-  classroom_audit_check: 'ext_funcionales',
+  classroom_audit_check: 'core_backend_portal',
   ux_visual_check: 'ext_funcionales',
   perf_check: 'ext_perf_arquitectura',
   perf_business_check: 'ext_perf_arquitectura',

@@ -1,8 +1,8 @@
 ---
 id: SPEC-100
 titulo: Resiliencia operativa de la integración Google Classroom
-version: 1.4.0
-fecha: 2026-11-26
+version: 1.4.1
+fecha: 2026-12-01
 autor: Codex / EvaluaPro
 modulo: modulo_integraciones_classroom
 estado: approved
@@ -125,12 +125,11 @@ petición HTTP permanezca abierta.
   detalle arbitrario del proveedor ni pide repetir la autorización. No presenta la causa
   como confirmada: Google documenta `client_secret` como opcional para clientes Desktop.
   El vínculo y el token almacenado se conservan.
-- **REQ-015 (OAuth sin consentimiento forzado):** El enlace de autorización usa PKCE,
-  `access_type=offline` y el conjunto mínimo completo de scopes declarados para el flujo
-  Desktop. No envía `prompt=consent` ni `include_granted_scopes`, porque las apps
-  instaladas no admiten autorización incremental. Google conserva su decisión de mostrar
-  consentimiento cuando el grant es nuevo o cambian permisos; el backend reutiliza el
-  refresh token vigente.
+- **REQ-015 (OAuth Desktop con refresh recuperable):** El enlace de autorización usa
+  PKCE, `access_type=offline` y el conjunto mínimo completo de scopes declarados para el
+  flujo Desktop. No envía `include_granted_scopes`, porque las apps instaladas no admiten
+  autorización incremental. Solo envía `prompt=consent` cuando no hay un refresh token
+  activo reutilizable para el mismo `sub`; si existe, evita pedir consentimiento de nuevo.
 - **REQ-016 (Conexión en una acción):** Al elegir Conectar, la interfaz abre de inmediato
   una pestaña/ventana provisional y la navega a Google cuando el backend entrega la URL.
   Si el navegador bloquea la ventana o el inicio falla, se ofrece un enlace de respaldo
@@ -186,8 +185,9 @@ snapshots deduplicados; tras reinicio se vuelven a consultar actividades ya comp
   completos de Classroom.
 - OAuth usa `login_hint` de la sesión; cualquier `sub` distinto de `Docente.googleSub`
   falla sin reemplazar/desactivar el vínculo vigente.
-- La URL OAuth no fuerza `prompt=consent`; el botón de conexión inicia y abre el flujo en
-  una sola acción, con enlace accesible de respaldo cuando el popup no está disponible.
+- La URL OAuth fuerza `prompt=consent` únicamente si falta un refresh token activo y
+  reutilizable del mismo `sub`; el botón de conexión inicia y abre el flujo en una sola
+  acción, con enlace accesible de respaldo cuando el popup no está disponible.
 - La solicitud Desktop pide de una vez sus scopes mínimos completos y no incluye
   `include_granted_scopes`, que Google no admite para autorización incremental en apps
   instaladas.
@@ -214,8 +214,8 @@ snapshots deduplicados; tras reinicio se vuelven a consultar actividades ya comp
 | REQ-011 | UI de identidad y reconexión | `apps/frontend/tests/seccionClassroom.test.tsx`; `apps/backend/tests/integracion/classroom.v2.test.ts`; `tests/gui-responsive/classroom-importacion.spec.ts` | Implementación local verificada: frontend 18/18 y E2E simulado 1/1; OAuth Google real pendiente |
 | REQ-012 | La promoción estable exige evidencia real de Classroom correspondiente a la versión candidata | `scripts/tests/release-stable-promotion.test.mjs`; `scripts/tests/classroom-e2e-evidence.test.mjs` | Aprobado; pendiente de implementación y validación |
 | REQ-013 | Correlacionar callback OAuth Classroom por etapa con códigos/status sanitizados | `apps/backend/tests/servicioClassroomGoogle.test.ts` | Implementado; prueba omitida por instrucción del usuario |
-| REQ-014 | Error `client_secret_missing` distingue rechazo observado de causa aún no confirmada y orienta verificar ID/tipo de cliente | `apps/backend/tests/servicioClassroomGoogle.test.ts` | Implementado; pruebas focales 18/18 |
-| REQ-015 | OAuth Desktop usa PKCE, solicita sus scopes mínimos completos y no fuerza consentimiento ni autorización incremental | `apps/backend/tests/servicioClassroomGoogle.test.ts` | Implementado; prueba focal por ejecutar |
+| REQ-014 | Error `client_secret_missing` distingue rechazo observado de causa aún no confirmada y orienta verificar ID/tipo de cliente | `apps/backend/tests/servicioClassroomGoogle.test.ts` | Implementado; servicio Classroom focal 21/21 |
+| REQ-015 | OAuth Desktop usa PKCE/scopes completos, evita autorización incremental y fuerza consentimiento solo si no hay refresh token activo reutilizable del mismo sujeto | `apps/backend/tests/servicioClassroomGoogle.test.ts`; `apps/backend/tests/googleOauthDesktopNoSecret.test.ts` | TDD: Rojo reprodujo 2 fallas por falta de consentimiento condicional; Verde focal 23/23. OAuth real sigue pendiente. |
 | REQ-016 | Una acción abre OAuth; bloqueo del popup conserva enlace accesible de respaldo | `apps/frontend/tests/seccionClassroom.test.tsx` | Implementado; pruebas focales 16/16 |
 
 La cobertura global se intentó con concurrencia 1 y timeout de 20 min por lote; el

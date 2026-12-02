@@ -1,5 +1,14 @@
 # Estado de releases
 
+## Revalidación local: 2026-12-01
+
+- La candidata permanece en `1.2.32`; esta corrección no eleva versión. El worktree parte de `main` en `660717abab2fe2d350e79d89f511fe2c4a71d4f9`. El último instalador CI observado corresponde a un SHA anterior, así que no valida esta revisión.
+- La instalación es `1.2.31`; en esta comprobación GET, API `4000`, UI `4173` y broker `4519` no respondieron. No inicié ni reparé el runtime. El release público observado sigue en `hub-v1.2.29`.
+- El bundle instalado y la configuración fuente vinculan Classroom al cliente público `g285…`; en Google Cloud Console, solo lectura, aparece como tipo Desktop y con dos secretos habilitados. `.env` instalado no tiene secreto Classroom. La guía de Google indica que Desktop es cliente público, admite `client_secret` opcional y no admite autorización incremental: https://developers.google.com/identity/protocols/oauth2/native-app. No leí, creé ni deshabilité secretos.
+- El error observado `client_secret_missing` no queda explicado solo por la ausencia de secreto: el cliente es Desktop y el secreto es opcional. Su causa exacta aún requiere una conexión OAuth en vivo; no ejecuté consentimiento ni lecturas de Classroom.
+- El parche elimina `include_granted_scopes` y conserva `prompt=consent` solo cuando falta un refresh token activo reutilizable del mismo sujeto. TDD: rojo con 2 fallas esperadas; verde con 23/23 pruebas focales. `test:classroom:audit:ci` pasó backend 36/36 y frontend 37/37; backend lint, typecheck y `version:check` pasaron.
+- La promoción estable sigue No-Go: requiere QA/coverage fresca y gates para el SHA corregido, instalador firmado para ese mismo candidato y evidencia Classroom real. No publiqué ni actualicé la instalación.
+
 ## Revalidación local: 2026-12-01; estado remoto consultado durante esta sesión
 
 - La candidata del producto permanece en `1.2.32`; no se elevó la versión por estas correcciones. La PR #337 está abierta contra `main`; el remoto apunta a `80c4f7481ebb0e2de67ce3e1263cdddeae331e3d` y `main` a `514b6f63f0b0f3e45fd13c9b5ed3551ef596e06d`. El checkout contiene correcciones locales aún no subidas para dos gates.
