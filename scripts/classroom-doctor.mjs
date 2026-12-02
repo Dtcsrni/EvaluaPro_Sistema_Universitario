@@ -65,8 +65,12 @@ export function evaluateClassroomConfig(env, { dpapiSupported = true } = {}) {
   const clientSecretConfigured = Boolean(String(env.GOOGLE_CLASSROOM_CLIENT_SECRET || '').trim());
   checks.push({
     id: 'GOOGLE_CLASSROOM_CLIENT_SECRET',
-    ok: !enabled || clientSecretConfigured,
-    detail: !enabled ? 'no-requerido-classroom-deshabilitado' : clientSecretConfigured ? 'configurado' : 'faltante'
+    ok: true,
+    detail: !enabled
+      ? 'no-requerido-classroom-deshabilitado'
+      : clientSecretConfigured
+        ? 'opcional-configurado'
+        : 'opcional-desktop-no-configurado'
   });
 
   for (const key of LEGACY_KEYS) {

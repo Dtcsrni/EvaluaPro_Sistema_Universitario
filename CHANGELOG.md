@@ -5,6 +5,7 @@ Este archivo sigue el formato "Keep a Changelog" (alto nivel) y SemVer.
 ## [Unreleased]
 
 ### Fixed
+- El doctor Classroom ya trata `client_secret` como opcional en el cliente Desktop y mantiene DPAPI como requisito real; ya no reporta falsamente que falta configuración para vincular.
 - El agregado CI valida el gate `classroom_audit_check` contra `core_backend_portal`, que es el job que realmente ejecuta la auditoría Classroom.
 - Classroom Desktop ya no envía `include_granted_scopes`; conserva el consentimiento condicional necesario cuando no existe un refresh token activo reutilizable del mismo sujeto.
 - La API y la interfaz docente empaquetada verifican un ID de build común; el empaquetado rechaza payloads frontend/backend desalineados antes de completarlos.

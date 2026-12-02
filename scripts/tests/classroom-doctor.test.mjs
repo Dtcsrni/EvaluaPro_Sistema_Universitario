@@ -18,16 +18,30 @@ function validEnv() {
   };
 }
 
-test('classroom doctor pasa con OAuth Desktop, secreto central y DPAPI sin secretos por instalación', () => {
+test('classroom doctor pasa con OAuth Desktop si hay un secreto opcional configurado', () => {
   const result = evaluateClassroomConfig(validEnv());
   assert.equal(result.ok, true);
   assert.equal(result.checks.every((check) => check.ok), true);
 });
 
+test('classroom doctor no bloquea OAuth Desktop cuando el secreto opcional no está configurado', () => {
+  const env = { CLASSROOM_ENABLED: '1' };
+  const result = evaluateClassroomConfig(env);
+  const secretCheck = result.checks.find((check) => check.id === 'GOOGLE_CLASSROOM_CLIENT_SECRET');
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(secretCheck, {
+    id: 'GOOGLE_CLASSROOM_CLIENT_SECRET',
+    ok: true,
+    detail: 'opcional-desktop-no-configurado'
+  });
+});
+
 test('classroom doctor falla si DPAPI CurrentUser no está disponible', () => {
-  const result = evaluateClassroomConfig(validEnv(), { dpapiSupported: false });
+  const result = evaluateClassroomConfig({ CLASSROOM_ENABLED: '1' }, { dpapiSupported: false });
   assert.equal(result.ok, false);
   assert.equal(result.checks.some((check) => check.id === 'DPAPI_CURRENT_USER' && check.ok === false), true);
+  assert.equal(result.checks.some((check) => check.id === 'GOOGLE_CLASSROOM_CLIENT_SECRET' && check.ok), true);
 });
 
 test('classroom doctor resuelve DPAPI desde el paquete backend instalado', () => {
