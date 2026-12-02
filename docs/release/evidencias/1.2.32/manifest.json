@@ -1,0 +1,27 @@
+{
+  "version": "1.2.32",
+  "displayVersion": "1.2.32",
+  "commit": "4daf93fb8690781d4c80d9231bf27aa36bdb14b6",
+  "ciChecks": {
+    "runId": 46770789022,
+    "conclusion": "success",
+    "candidateSha": "4daf93fb8690781d4c80d9231bf27aa36bdb14b6"
+  },
+  "ciInstallerWindows": {
+    "runId": 46771714621,
+    "conclusion": "success",
+    "candidateSha": "4daf93fb8690781d4c80d9231bf27aa36bdb14b6",
+    "artifactId": 15554002231,
+    "artifactSha256": "85eea486ccabce374b2b1935e7863d381192ed91fe6ea41a339166ac2a9104c9"
+  },
+  "evidenciaWindows": {
+    "path": "docs/release/evidencias/1.2.32/ci-installer-candidate-46771714621.md"
+  },
+  "classroomE2e": {
+    "required": true,
+    "status": "pending",
+    "manualEvidence": "docs/release/manual/classroom-e2e-real-mayo-junio.json"
+  },
+  "stablePromotion": "pending"
+}
+
