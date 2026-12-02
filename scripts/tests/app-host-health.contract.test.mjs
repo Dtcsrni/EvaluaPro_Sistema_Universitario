@@ -65,7 +65,7 @@ test('el acceso Hub acepta el tag hub-v y arranca desde SHA-256 oficial cuando n
   assert.match(source, /installedHubPath is null \|\| installedHubVersion is null \|\| releaseVersion > installedHubVersion/);
   assert.match(source, /ReadExpectedHashAsync\(client, checksum\)/);
   assert.match(source, /RegisterTrustedInstallerHub\(targetPath, latest, expectedHash\)/);
-  assert.match(source, /HashMatches\(path, sha256\.GetString\(\)!\)/);
+  assert.match(trustRegistration, /HashMatches\(path,\s*expectedHash\)/);
   assert.match(source, /VerifySameTrustedPublisher\(targetPath\)/);
   assert.match(source, /Guid\.NewGuid\(\)\.ToString\("N"\) \+ "\.partial"/);
   assert.match(app, /HubBootstrapSingletonMutexName/);
@@ -82,11 +82,11 @@ test('las confirmaciones de descarga del Hub no dependen de una ventana oculta',
 });
 
 test('el cierre limpia servicios antes de volver al Dispatcher y no reentra al cierre async', () => {
-  const closing = source.slice(source.indexOf('private async void MainWindow_Closing'));
+  const closing = source.slice(source.indexOf('private void MainWindow_Closing'));
   assert.match(source, /private bool shutdownCompleted;/);
   assert.match(closing, /if \(shutdownCompleted\) return;/);
   assert.match(closing, /if \(App\.IsInstallerHubInvocation\) return;/);
   assert.match(closing, /stopped = await ShutdownServicesAsync\(\)/);
-  assert.match(closing, /shutdownCompleted = true;[\s\S]*Dispatcher\.BeginInvoke\(new Action\(Close\)\)/);
+  assert.match(closing, /shutdownCompleted = true;\s*closeAuthorized = true;[\s\S]*Dispatcher\.BeginInvoke\(new Action\(\(\) => System\.Windows\.Application\.Current\.Shutdown\(\)\)\)/);
   assert.doesNotMatch(closing, /await ShutdownServicesAsync\(\);\s*Close\(\);/);
 });
