@@ -50,5 +50,5 @@ El arranque frío de la API docente puede ejecutar comprobaciones OMR y preparar
 | REQ-005 | Servicios sanos sin propietario identificado no se reutilizan | `scripts/tests/app-host-shutdown.contract.test.mjs` | Completado |
 | REQ-006 | El singleton recupera solo un App Host huérfano y reintenta la adquisición | `scripts/tests/app-host-shutdown.contract.test.mjs` | Completado |
 | REQ-007 | El arranque frío usa un timeout finito de 60 s y exige salud web/API | `scripts/tests/app-host-health.contract.test.mjs` | Completado |
-| REQ-008 | «No» difiere la ocultación, conserva bandeja y APIs, y evita excepciones WPF | `scripts/tests/app-host-shutdown.contract.test.mjs`; `scripts/tests/installer-hub-e2e-docente.ps1` | Implementado; E2E Windows previo detectó fallo, falta validar el fix |
+| REQ-008 | «No» difiere la ocultación, conserva bandeja y APIs, y evita excepciones WPF | `scripts/tests/app-host-shutdown.contract.test.mjs`; `scripts/tests/installer-hub-e2e-docente.ps1` | Validado en CI Installer Windows #1306, SHA `3de0e8bad50c8ec96f3ed906d46e097fb3c444e1`: E2E completa y E2E visual PDF en Edge verdes |
 | REQ-009 | «No» es la opción predeterminada y detener requiere elección explícita | `scripts/tests/app-host-shutdown.contract.test.mjs` | Completado |

@@ -741,7 +741,13 @@ function New-DocentePayloadArchive {
     'scripts/migrate-preferencias-retencion-parcial-sqlite.mjs',
     'scripts/migrate-resultados-extra-externos-sqlite.mjs',
     'scripts/migrate-banco-taxonomia-temario-sqlite.mjs',
-    'scripts/migrate-api-local-credentials-sqlite.mjs'
+    'scripts/migrate-api-local-credentials-sqlite.mjs',
+    'scripts/api/evaluapro-client.mjs',
+    'scripts/api/credential-store.windows.mjs',
+    'scripts/api/credential-manager.ps1',
+    'scripts/api/sesion-local.mjs',
+    'scripts/api/sesion-local-auth.mjs',
+    'scripts/api/sesion-local-permissions.mjs'
   )
   foreach ($relativePath in $required) {
     if (-not (Test-Path -LiteralPath (Join-Path $StagingRoot $relativePath))) {
@@ -762,7 +768,10 @@ function New-DocentePayloadArchive {
         throw "Archivo de payload fuera del staging: $fullFilePath"
       }
       $relative = $fullFilePath.Substring($stagingPrefix.Length) -replace '\\', '/'
-      if ($relative -match '(^|/)scripts/installer-burn/' -or $relative -match '\.(ps1|psm1|vbs)$') { continue }
+      # El cliente API local ejecuta este helper PowerShell desde el payload instalado.
+      $isInstallerOnlyScript = $relative -match '(^|/)scripts/installer-burn/' -or $relative -match '\.(ps1|psm1|vbs)$'
+      $isRuntimeApiCredentialHelper = $relative -ieq 'scripts/api/credential-manager.ps1'
+      if ($isInstallerOnlyScript -and -not $isRuntimeApiCredentialHelper) { continue }
       $null = [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
         $archive, $file.FullName, $relative, [System.IO.Compression.CompressionLevel]::Optimal
       )
