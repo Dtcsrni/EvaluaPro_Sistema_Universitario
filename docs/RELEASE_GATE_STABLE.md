@@ -8,7 +8,7 @@ Se promueve a estable solo si se cumplen todos:
 
 1. La ejecución `CI Checks` debe terminar en verde para el SHA completo candidato de `main`.
 2. La ejecución `CI Installer Windows` que produjo el artefacto debe terminar en verde para ese mismo SHA candidato.
-3. Gating de calidad beta completo en verde (`lint`, `typecheck`, `tests`, `coverage`, `perf`, `security`, `docs`, `routes`, `pipeline contract`).
+3. Gating de calidad beta completo en verde (`lint`, `typecheck`, `tests`, `coverage`, `perf`, `security`, `docs`, `routes`, `pipeline contract`). El workflow estable ejecuta `npm run test:coverage:ci` dentro del checkout del SHA candidato antes de la QA final.
 4. Evidencia QA automatizada completa en `reports/qa/latest/manifest.json`.
 5. `clean-architecture-check` en verde y evidencia `reports/qa/latest/clean-architecture.json` presente.
 6. Evidencia versionada en `docs/release/evidencias/<version>/`.
@@ -82,8 +82,11 @@ El gate estable genera ademas:
 
 La E2E real de Google Classroom es obligatoria para promover una versión estable y
 debe estar ligada a la misma versión candidata; las pruebas con mocks o fixtures no
-la sustituyen. Validar el archivo con `npm run release:check:classroom-e2e --
---candidate-sha=<sha> --manual=docs/release/manual/classroom-e2e-real-mayo-junio.json`.
+la sustituyen. El gate valida explícitamente
+`docs/release/evidencias/<version>/classroom-e2e-real.json` junto con el manifiesto
+versionado; no reutiliza el archivo manual histórico como evidencia de una release
+nueva. Validar el archivo con `npm run release:check:classroom-e2e --
+--candidate-sha=<sha> --manual=docs/release/evidencias/<version>/classroom-e2e-real.json`.
 
 Checklist base de rollback:
 

@@ -304,9 +304,10 @@ describe('servicioClassroomGoogle', () => {
     const respuesta = await fetch(callback);
     const html = await respuesta.text();
     expect(respuesta.status).toBe(400);
-    expect(html).toContain('Google rechazó el canje por client_secret_missing');
-    expect(html).toContain('corresponda al cliente Desktop esperado');
-    expect(html).toContain('client_secret como opcional');
+    expect(html).toContain('Google rechazó el intercambio por client_secret_missing');
+    expect(html).toContain('GOOGLE_CLASSROOM_CLIENT_SECRET');
+    expect(html).toContain('reinicia su API');
+    expect(html).toContain('Desktop');
     expect(html).not.toContain('private provider text');
     expect(integracion.updateOne).not.toHaveBeenCalled();
     expect(oauth.getToken).toHaveBeenCalledOnce();
@@ -420,7 +421,7 @@ describe('servicioClassroomGoogle', () => {
     );
   });
 
-  it('no recomienda reconectar si Google devuelve client_secret_missing al renovar', async () => {
+  it('orienta corregir la configuración local si Google devuelve client_secret_missing al renovar', async () => {
     const { mod, logMock, integracion } = await cargarModulo({
       oauth: { getAccessToken: vi.fn().mockRejectedValue({
         response: { status: 400, data: { error: 'invalid_request', error_description: 'client_secret missing; private provider detail' } }
@@ -430,10 +431,13 @@ describe('servicioClassroomGoogle', () => {
       }
     });
 
-    await expect(mod.obtenerTokenAccesoClassroom('docente-oauth-config')).rejects.toMatchObject({
+    const error = await mod.obtenerTokenAccesoClassroom('docente-oauth-config').catch((value: unknown) => value as Error & { codigo?: string });
+    expect(error).toMatchObject({
       codigo: 'CLASSROOM_CLIENTE_OAUTH_INVALIDO',
-      message: expect.stringContaining('Google rechazó la renovación por client_secret_missing')
+      message: expect.stringContaining('Google rechazó el intercambio por client_secret_missing')
     });
+    expect(error.message).toContain('GOOGLE_CLASSROOM_CLIENT_SECRET');
+    expect(error.message).toContain('reinicia su API');
     expect(logMock).toHaveBeenCalledWith('error', 'Falló la renovación OAuth de Google Classroom', expect.objectContaining({
       providerHint: 'client_secret_missing'
     }));

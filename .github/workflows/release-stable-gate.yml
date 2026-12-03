@@ -209,6 +209,13 @@ jobs:
           set -euo pipefail
           node scripts/release/assert-candidate-clean.mjs 'guard final previo a QA completa'
 
+      - name: Ejecutar cobertura completa del SHA candidato
+        working-directory: candidate
+        run: |
+          set -euo pipefail
+          npm run test:coverage:ci
+          node scripts/release/assert-candidate-clean.mjs 'cobertura completa'
+
       - name: Generar evidencia QA completa del SHA candidato
         working-directory: candidate
         run: npm run qa:full
@@ -226,8 +233,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          args=("--repo=$REPOSITORY" "--version=$TARGET_VERSION" "--candidate-sha=$SOURCE_SHA" "--installer-run-id=$INSTALLER_RUN_ID" "--workflow=ci.yml" "--branch=main" "--qa-manifest=$QA_MANIFEST")
-          [[ -z "$EVIDENCE_DIR" ]] || args+=("--evidence-dir=$EVIDENCE_DIR")
+          EVIDENCE_DIR="${EVIDENCE_DIR:-docs/release/evidencias/$TARGET_VERSION}"
+          args=("--repo=$REPOSITORY" "--version=$TARGET_VERSION" "--candidate-sha=$SOURCE_SHA" "--installer-run-id=$INSTALLER_RUN_ID" "--workflow=ci.yml" "--branch=main" "--qa-manifest=$QA_MANIFEST" "--evidence-dir=$EVIDENCE_DIR" "--classroom-e2e-manual=$EVIDENCE_DIR/classroom-e2e-real.json")
           RELEASE_CANDIDATE_SHA="$SOURCE_SHA" node scripts/release/validate-stable-promotion.mjs "${args[@]}"
 
       - name: Publicar decisión de auditoría

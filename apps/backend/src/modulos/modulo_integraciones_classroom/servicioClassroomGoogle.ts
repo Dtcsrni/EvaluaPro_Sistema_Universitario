@@ -27,6 +27,8 @@ const CLASSROOM_SCOPES = [
   'https://www.googleapis.com/auth/documents.readonly'
 ];
 
+const MENSAJE_CLIENT_SECRET_FALTANTE = 'Google rechazó el intercambio por client_secret_missing. Aunque Google documenta client_secret como opcional para clientes Desktop, este intercambio lo solicitó. Verifica que GOOGLE_CLASSROOM_CLIENT_ID corresponda al cliente Desktop de Classroom; si el .env local omite GOOGLE_CLASSROOM_CLIENT_SECRET, configúralo en esa instalación y reinicia su API antes de reintentar. No incluyas su valor en logs o mensajes. El vínculo existente se conserva.';
+
 const STATE_EXPIRA_SEGUNDOS = 10 * 60;
 const CLASSROOM_REQUEST_TIMEOUT_MS = configuracion.classroomRequestTimeoutMs ?? 15_000;
 const CLASSROOM_MAX_ATTEMPTS = 3;
@@ -108,7 +110,7 @@ function errorOauthSeguro(error: unknown) {
 function mensajeErrorOauthClassroom(error: unknown): string {
   const diagnostico = errorOauthSeguro(error);
   if ('pista' in diagnostico && diagnostico.pista === 'client_secret_missing') {
-    return 'Google rechazó el canje por client_secret_missing. Verifica que el ID configurado corresponda al cliente Desktop esperado y revisa sus credenciales en Google Cloud. En clientes Desktop, Google documenta client_secret como opcional; no lo trates como secreto confidencial.';
+    return MENSAJE_CLIENT_SECRET_FALTANTE;
   }
   return error instanceof ErrorAplicacion
     ? error.message
@@ -504,7 +506,7 @@ async function renovarTokenAccesoClassroom(docenteId: string): Promise<string> {
     if (diagnostico.providerHint === 'client_secret_missing') {
       throw new ErrorAplicacion(
         'CLASSROOM_CLIENTE_OAUTH_INVALIDO',
-        'Google rechazó la renovación por client_secret_missing. Verifica que el ID configurado corresponda al cliente Desktop esperado y revisa sus credenciales en Google Cloud. El vínculo actual se conserva; en clientes Desktop, Google documenta client_secret como opcional.',
+        MENSAJE_CLIENT_SECRET_FALTANTE,
         503
       );
     }
