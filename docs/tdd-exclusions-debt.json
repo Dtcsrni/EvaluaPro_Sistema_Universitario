@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "description": "Registro de deuda temporal de exclusiones de cobertura con owner y fecha de expiración.",
+  "version": 2,
+  "description": "Registro de deuda temporal y exclusiones de cobertura activas, con trazabilidad y owner.",
   "entries": [
     {
       "id": "backend-banco-preguntas",
@@ -64,6 +64,22 @@
       "dueDate": "2026-03-22",
       "status": "resolved",
       "reason": "Cobertura de comportamiento ampliada; exclusión retirada del frontend."
+    }
+  ],
+  "activeExclusions": [
+    {
+      "config": "apps/frontend/vitest.config.ts",
+      "pattern": "src/main.tsx",
+      "owner": "@frontend-core",
+      "reason": "Punto de entrada que ensambla providers y monta App; el contrato UI verifica la composición del entrypoint.",
+      "test": "scripts/tests/ui-cards.contract.test.mjs"
+    },
+    {
+      "config": "apps/portal_alumno_cloud/vitest.config.ts",
+      "pattern": "**/generado/**",
+      "owner": "@portal-core",
+      "reason": "Salida del cliente Prisma regenerada desde el schema; la integración del portal ejercita persistencia a través del cliente generado.",
+      "test": "apps/portal_alumno_cloud/tests/integracion/portal.test.ts"
     }
   ]
 }

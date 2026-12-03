@@ -1,6 +1,7 @@
 # Cliente API de EvaluaPro
 
 El backend publica `/api`; este cliente usa `fetch` nativo de Node y no inicia navegador ni automatiza la GUI.
+`baseUrl` acepta el origen (`http://127.0.0.1:4000`) o la URL API (`http://127.0.0.1:4000/api`); ambas formas se canonicalizan a una sola ruta `/api/` y a la misma clave de credencial local.
 
 ```js
 import { EvaluaproClient } from './scripts/api/evaluapro-client.mjs';

@@ -17,8 +17,10 @@
  * Responsabilidad: Diagnosticar prerequisitos locales de Google Classroom.
  * Limites: No imprime secretos; solo reporta presencia y formato.
  */
+import { Buffer } from 'node:buffer';
 import fs from 'node:fs';
 import path from 'node:path';
+import process from 'node:process';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 

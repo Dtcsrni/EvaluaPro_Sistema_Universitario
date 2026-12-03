@@ -193,6 +193,16 @@ test('core backend ejecuta auditoria focal classroom cuando el mapa la activa', 
   assert.match(block, /npm run test:classroom:audit:ci/);
 });
 
+test('CI Checks audita specs SDD antes de los gates afectados', () => {
+  const workflow = fs.readFileSync(workflowPath, 'utf8');
+  const block = extractJobBlock(workflow, 'detectar_cambios');
+  const packageManifest = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
+
+  assert.match(block, /name: Auditoría SDD estricta[\s\S]*?npm run sdd:audit/);
+  assert.match(block, /name: Gate de deuda TDD y exclusiones de cobertura[\s\S]*?npm run test:tdd:enforcement:ci/);
+  assert.match(packageManifest.scripts['test:coverage:exclusions:debt'], /node scripts\/testing\/run-coverage-exclusions-debt-gate\.mjs/);
+});
+
 test('core contract valida installer afectado sin depender del bundle release', () => {
   const workflow = fs.readFileSync(workflowPath, 'utf8');
   const block = extractJobBlock(workflow, 'core_contract_docs_gov');

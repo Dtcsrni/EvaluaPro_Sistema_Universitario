@@ -60,10 +60,17 @@ public partial class App : System.Windows.Application
 
         if (!IsInstallerHubInvocation && !TryAcquireDesktopSingleton())
         {
-            FocusExistingWindow();
-            // The window is created explicitly only after singleton ownership is
-            // established; a duplicate therefore exits without opening another UI.
-            LogLifecycleDiagnostic("DesktopSingleton", "Instancia duplicada enfocó el host activo y terminó sin crear ventana.");
+            var command = IsTrayStartupInvocation ? "ensure-running-background" : "ensure-running";
+            var requested = await RequestExistingInstanceCommandAsync(command);
+            if (!requested)
+            {
+                // If the host is still starting or its pipe is unavailable, keep
+                // the previous safe behavior: focus it when possible, never kill it.
+                FocusExistingWindow();
+            }
+            LogLifecycleDiagnostic("DesktopSingleton", requested
+                ? $"Instancia duplicada solicitó recuperación del host ({command})."
+                : "Instancia duplicada no pudo solicitar recuperación; se intentó enfocar el host activo.");
             Shutdown();
             return;
         }
@@ -111,7 +118,7 @@ public partial class App : System.Windows.Application
                 {
                     await using var pipe = new NamedPipeServerStream(
                         GetDesktopControlPipeName(),
-                        PipeDirection.In,
+                        PipeDirection.InOut,
                         maxNumberOfServerInstances: 1,
                         PipeTransmissionMode.Byte,
                         PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
@@ -119,6 +126,32 @@ public partial class App : System.Windows.Application
                     await pipe.WaitForConnectionAsync(cancellationToken);
                     using var reader = new StreamReader(pipe, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 1024, leaveOpen: true);
                     var command = await reader.ReadLineAsync(cancellationToken);
+                    if (command is "ensure-running" or "ensure-running-background")
+                    {
+                        var startInBackground = command == "ensure-running-background";
+                        LogLifecycleDiagnostic("DesktopControl.EnsureRunning", $"Solicitud de recuperación recibida (bandeja={startInBackground}).");
+                        _ = Dispatcher.BeginInvoke(new Action(async () =>
+                        {
+                            try
+                            {
+                                if (this.MainWindow is not EvaluaPro.AppHost.MainWindow window) return;
+                                SetTrayStartupInvocation(startInBackground);
+                                if (!startInBackground) RestoreWindow(window);
+                                await window.StartApplicationFlowAsync();
+                            }
+                            catch (Exception ex)
+                            {
+                                LogException("DesktopControl.EnsureRunning", ex);
+                            }
+                        }));
+                        using (var writer = new StreamWriter(pipe, Encoding.UTF8, bufferSize: 1024, leaveOpen: true) { AutoFlush = true })
+                        {
+                            await writer.WriteLineAsync("accepted");
+                            await writer.FlushAsync(cancellationToken);
+                        }
+                        continue;
+                    }
+
                     if (!string.Equals(command, "shutdown", StringComparison.Ordinal))
                     {
                         continue;
@@ -149,6 +182,67 @@ public partial class App : System.Windows.Application
             }
         }, cancellationToken);
     }
+
+    private static async Task<bool> RequestExistingInstanceCommandAsync(string command)
+    {
+        using var self = Process.GetCurrentProcess();
+        Process? target = null;
+        try
+        {
+            var currentPath = TryGetExecutablePath(self);
+            foreach (var candidate in Process.GetProcessesByName("EvaluaPro"))
+            {
+                if (candidate.Id == self.Id)
+                {
+                    candidate.Dispose();
+                    continue;
+                }
+
+                try
+                {
+                    if (candidate.SessionId == self.SessionId &&
+                        PathsEqual(TryGetExecutablePath(candidate), currentPath))
+                    {
+                        target = candidate;
+                        break;
+                    }
+                }
+                catch
+                {
+                    // An inaccessible or exiting process is never a valid target.
+                }
+
+                candidate.Dispose();
+            }
+
+            if (target is null)
+            {
+                LogLifecycleDiagnostic("DesktopControl.EnsureRunning", "No se encontró un App Host de la misma instalación y sesión.");
+                return false;
+            }
+
+            using var client = new NamedPipeClientStream(
+                ".", GetDesktopControlPipeName(), PipeDirection.InOut, PipeOptions.Asynchronous);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            await client.ConnectAsync(timeout.Token);
+            using var writer = new StreamWriter(client, Encoding.UTF8, bufferSize: 1024, leaveOpen: true) { AutoFlush = true };
+            await writer.WriteLineAsync(command);
+            await writer.FlushAsync(timeout.Token);
+            using var reader = new StreamReader(client, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 1024, leaveOpen: true);
+            return string.Equals(await reader.ReadLineAsync(timeout.Token), "accepted", StringComparison.Ordinal);
+        }
+        catch (Exception ex)
+        {
+            LogLifecycleDiagnostic("DesktopControl.EnsureRunning", $"No se pudo entregar la solicitud acotada al host identificado: {ex.GetType().Name}: {ex.Message}");
+            return false;
+        }
+        finally
+        {
+            target?.Dispose();
+        }
+    }
+
+    internal static void SetTrayStartupInvocation(bool isTrayStartup) => IsTrayStartupInvocation = isTrayStartup;
 
     private static async Task<int> RequestHeadlessShutdownAsync()
     {

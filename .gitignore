@@ -20,6 +20,7 @@ pnpm-debug.log*
 # Coverage and local scan artifacts
 coverage/
 apps/**/coverage/
+apps/**/.vitest-cache/
 apps/**/.vitest-reports/
 apps/backend/storage/omr_scans/
 *.lcov

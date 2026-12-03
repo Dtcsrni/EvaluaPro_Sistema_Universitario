@@ -46,7 +46,7 @@ test('permite que el launcher nativo priorice las URLs SQLite del .env instalado
   assert.equal(target.DATABASE_URL, 'file:C:/Users/evega/AppData/Local/EvaluaPro/data/evaluapro.db');
 });
 
-test('el runtime docente local recarga solo el interruptor y la llave legado de Classroom', () => {
+test('el runtime docente local prioriza el client secret Classroom del .env instalado', () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-runtime-env-'));
   const envPath = path.join(tempRoot, '.env');
   fs.writeFileSync(envPath, [
@@ -70,13 +70,32 @@ test('el runtime docente local recarga solo el interruptor y la llave legado de 
     CLASSROOM_TOKEN_CIPHER_KEY: 'stale-cipher'
   };
   const overrideKeys = obtenerClavesEnvAutoritativas({ nodeEnv: 'production', flavor: 'docente-local' });
-  cargarVariablesEnvDesdeArchivo(envPath, target, { overrideKeys });
+  cargarVariablesEnvDesdeArchivo(envPath, target, {
+    overrideKeys,
+    clearMissingKeys: obtenerClavesEnvLimpiarSiAusentes({ nodeEnv: 'production', flavor: 'docente-local' })
+  });
 
+  assert.ok(overrideKeys.includes('GOOGLE_CLASSROOM_CLIENT_SECRET'));
   assert.equal(target.CLASSROOM_ENABLED, '1');
   assert.equal(target.GOOGLE_CLASSROOM_CLIENT_ID, 'stale-client');
-  assert.equal(target.GOOGLE_CLASSROOM_CLIENT_SECRET, 'stale-secret');
+  assert.equal(target.GOOGLE_CLASSROOM_CLIENT_SECRET, 'secret-current');
   assert.equal(target.GOOGLE_CLASSROOM_REDIRECT_URI, 'http://127.0.0.1:3999/stale');
   assert.equal(target.CLASSROOM_TOKEN_CIPHER_KEY, 'cipher-current');
+});
+
+test('el runtime docente local elimina un client secret heredado cuando el .env lo omite', () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-runtime-env-'));
+  const envPath = path.join(tempRoot, '.env');
+  fs.writeFileSync(envPath, 'CLASSROOM_ENABLED=1\\n', 'utf8');
+  const target = { GOOGLE_CLASSROOM_CLIENT_SECRET: 'secret-obsoleto-del-supervisor' };
+  const runtime = { nodeEnv: 'production', flavor: 'docente-local' };
+
+  cargarVariablesEnvDesdeArchivo(envPath, target, {
+    overrideKeys: obtenerClavesEnvAutoritativas(runtime),
+    clearMissingKeys: obtenerClavesEnvLimpiarSiAusentes(runtime)
+  });
+
+  assert.equal(Object.hasOwn(target, 'GOOGLE_CLASSROOM_CLIENT_SECRET'), false);
 });
 
 test('el runtime productivo local prioriza el JWT y las claves OMR del .env instalado', () => {
@@ -230,14 +249,19 @@ test('un runtime que no es producción docente-local no reemplaza overrides Clas
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-runtime-env-'));
   const envPath = path.join(tempRoot, '.env');
   fs.writeFileSync(envPath, 'CLASSROOM_ENABLED=1\nGOOGLE_CLASSROOM_CLIENT_ID=file-client\n', 'utf8');
-  const target = { CLASSROOM_ENABLED: '0', GOOGLE_CLASSROOM_CLIENT_ID: 'parent-client' };
+  const target = {
+    CLASSROOM_ENABLED: '0',
+    GOOGLE_CLASSROOM_CLIENT_ID: 'parent-client',
+    GOOGLE_CLASSROOM_CLIENT_SECRET: 'parent-secret'
+  };
   const overrideKeys = obtenerClavesEnvAutoritativas({ nodeEnv: 'production', flavor: 'docente-cloud' });
   const clearMissingKeys = obtenerClavesEnvLimpiarSiAusentes({ nodeEnv: 'production', flavor: 'docente-cloud' });
 
-  cargarVariablesEnvDesdeArchivo(envPath, target, { overrideKeys });
+  cargarVariablesEnvDesdeArchivo(envPath, target, { overrideKeys, clearMissingKeys });
 
   assert.deepEqual(overrideKeys, []);
   assert.deepEqual(clearMissingKeys, []);
   assert.equal(target.CLASSROOM_ENABLED, '0');
   assert.equal(target.GOOGLE_CLASSROOM_CLIENT_ID, 'parent-client');
+  assert.equal(target.GOOGLE_CLASSROOM_CLIENT_SECRET, 'parent-secret');
 });

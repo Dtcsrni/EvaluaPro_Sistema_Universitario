@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import { EvaluaproClient, EvaluaproApiError } from '../api/evaluapro-client.mjs';
-import { crearCredentialStoreFake } from '../api/credential-store.windows.mjs';
+import { crearCredentialStoreFake, WindowsCredentialStore } from '../api/credential-store.windows.mjs';
 
 test('Credential Manager restringe operaciones, nombre de destino y tamaño del secreto', () => {
   const helper = readFileSync(new URL('../api/credential-manager.ps1', import.meta.url), 'utf8');
@@ -12,6 +12,32 @@ test('Credential Manager restringe operaciones, nombre de destino y tamaño del 
   assert.match(helper, /CredReadW/);
   assert.match(helper, /CredWriteW/);
   assert.match(helper, /CredDeleteW/);
+});
+
+test('baseUrl con o sin /api produce la misma ruta y clave de Credential Manager', async () => {
+  const originBase = new EvaluaproClient({ baseUrl: 'http://127.0.0.1:4000' });
+  const apiBaseWithoutSlash = new EvaluaproClient({ baseUrl: 'http://127.0.0.1:4000/api' });
+  const apiBase = new EvaluaproClient({ baseUrl: 'http://127.0.0.1:4000/api/' });
+  const credentialFromOrigin = new WindowsCredentialStore(originBase.baseUrl.href);
+  const credentialFromApiBaseWithoutSlash = new WindowsCredentialStore(apiBaseWithoutSlash.baseUrl.href);
+  const credentialFromApiBase = new WindowsCredentialStore(apiBase.baseUrl.href);
+
+  assert.equal(originBase.baseUrl.href, 'http://127.0.0.1:4000/api/');
+  assert.equal(apiBaseWithoutSlash.baseUrl.href, 'http://127.0.0.1:4000/api/');
+  assert.equal(apiBase.baseUrl.href, 'http://127.0.0.1:4000/api/');
+  assert.equal(credentialFromApiBaseWithoutSlash.target, credentialFromOrigin.target);
+  assert.equal(credentialFromApiBase.target, credentialFromOrigin.target);
+
+  const requestedUrls = [];
+  const requestClient = new EvaluaproClient({
+    baseUrl: 'http://127.0.0.1:4000/api',
+    fetchImpl: async (url) => {
+      requestedUrls.push(new URL(url));
+      return Response.json({ version: '1.2.32' });
+    }
+  });
+  await requestClient.request('/version');
+  assert.equal(requestedUrls[0].pathname, '/api/version');
 });
 
 test('el bootstrap API local crea autorización PKCE sin bearer y guarda solo el refresh token', async () => {
@@ -168,6 +194,16 @@ test('SDK consulta actividades Classroom, previsualiza sin escribir y confirma l
   assert.equal(calls[2].url.pathname, '/api/evaluaciones/v2/classroom/importaciones/ejecutar');
   assert.equal(calls[2].init.method, 'POST');
   assert.deepEqual(JSON.parse(calls[2].init.body), seleccion);
+});
+
+test('SDK Classroom genera clientRequestId UUID para reintentos idempotentes', () => {
+  const client = new EvaluaproClient({ baseUrl: 'http://localhost:4000' });
+  const first = client.crearClientRequestIdClassroom();
+  const second = client.crearClientRequestIdClassroom();
+
+  assert.match(first, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+  assert.match(second, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+  assert.notEqual(first, second);
 });
 
 test('SDK Classroom inicia el job con UUID estable y espera por GET sin repetir mutaciones', async () => {

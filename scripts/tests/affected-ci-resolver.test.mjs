@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import process from 'node:process';
 
 import { evaluateAffectedChangeSet } from '../testing/resolve-affected-ci.mjs';
 
@@ -70,6 +71,22 @@ test('docs-only activa docs y evita gates extended no relacionados', () => {
   assert.equal(result.matchedJobs.ext_funcionales, false);
   assert.equal(result.matchedJobs.ext_perf_arquitectura, false);
   assert.equal(result.matchedJobs.ext_compliance_evidencia, false);
+});
+
+test('cambios SDD/TDD y del auditor seleccionan solo los checks locales SDD', () => {
+  for (const file of [
+    'docs/specs/SPEC-170_sdd_auditoria_estricta_por_defecto.spec.md',
+    'docs/POLITICA_SDD.md',
+    'docs/POLITICA_TDD.md',
+    'scripts/sdd-audit.mjs',
+    'scripts/tests/sdd-audit.test.mjs'
+  ]) {
+    const result = evaluateAffectedChangeSet(config, [file]);
+
+    assert.equal(result.matchedGroups.docs, true, `${file} debe activar el grupo docs`);
+    assert.ok(result.commands.includes('npm run sdd:audit'));
+    assert.ok(result.commands.includes('npm run test:sdd:policy'));
+  }
 });
 
 test('cambios CI escalan el workflow a gates extendidos sin seleccionar jobs funcionales directamente', () => {
@@ -136,6 +153,25 @@ test('los gates OMR solo corren cuando cambia OMR o su dataset', () => {
   assert.equal(omrTest.matchedGates['omr-tv-extended-gate'], true);
   assert.equal(omrTest.matchedGates['pdf-print-check'], false);
   assert.equal(omrTest.matchedGates['dataset-prodlike-check'], false);
+});
+
+test('cambios al runner de cobertura seleccionan solo los contratos focales de infraestructura', () => {
+  const result = evaluateAffectedChangeSet(config, [
+    'scripts/testing/run-backend-coverage-batches.mjs',
+    'scripts/testing/source-tree-identity.mjs',
+    'scripts/tests/source-tree-identity.test.mjs'
+  ]);
+
+  assert.equal(result.matchedGroups.coverage_runner, true);
+  assert.equal(result.matchedGroups.backend, false);
+  assert.equal(result.matchedGroups.backend_omr, false);
+  assert.equal(result.matchedGroups.ci_tooling, false);
+  assert.equal(result.escalation, 'affected');
+  assert.equal(result.matchedJobs.core_contract_docs_gov, true);
+  assert.ok(result.commands.some((command) => command.includes('affected-ci-resolver.test.mjs')));
+  assert.ok(result.commands.some((command) => command.includes('backend-test-batches.test.mjs')));
+  assert.ok(result.commands.some((command) => command.includes('source-tree-identity.test.mjs')));
+  assert.equal(result.commands.includes('npm run test:backend:ci'), false);
 });
 
 test('shared backend compartido escala al menos a full-core', () => {

@@ -43,7 +43,7 @@ function parseFrontmatter(content) {
   return metadata;
 }
 
-export function validateSpecContent(filename, content, { strict = false } = {}) {
+export function validateSpecContent(filename, content, { strict = true } = {}) {
   const errors = [];
 
   // 1. Validar Frontmatter
@@ -145,7 +145,7 @@ export function validateSpecContent(filename, content, { strict = false } = {}) 
   };
 }
 
-export async function runSddAudit({ strict = false } = {}) {
+export async function runSddAudit({ strict = true } = {}) {
   if (!fs.existsSync(specsDir)) {
     console.log('[sdd-audit] El directorio docs/specs/ no existe.');
     return { ok: true, reports: [] };
@@ -178,7 +178,7 @@ export async function runSddAudit({ strict = false } = {}) {
 
 async function main() {
   try {
-    const result = await runSddAudit({ strict: process.argv.includes('--strict') });
+    const result = await runSddAudit({ strict: !process.argv.includes('--lenient') });
     if (!result.ok) {
       console.error('\n[sdd-audit] Auditoría fallida. Spec-Driven Development no se cumple.');
       process.exit(1);

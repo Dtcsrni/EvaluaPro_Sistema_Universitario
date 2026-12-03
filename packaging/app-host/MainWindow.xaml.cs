@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     private bool closePromptPending;
     private bool closeAuthorized;
     private bool shutdownCompleted;
+    private bool hasSuccessfulUiNavigation;
     private string appRoot = string.Empty;
     private const int DashboardPortFallback = 4519;
     private static readonly TimeSpan ServiceStartupTimeout = TimeSpan.FromSeconds(60);
@@ -363,7 +364,7 @@ public partial class MainWindow : Window
         process.Dispose();
     }
 
-    private async Task StartApplicationFlowAsync()
+    internal async Task StartApplicationFlowAsync()
     {
         if (!await startupSemaphore.WaitAsync(0))
         {
@@ -383,9 +384,13 @@ public partial class MainWindow : Window
 
     private async Task StartApplicationFlowCoreAsync()
     {
-        SplashOverlay.Visibility = Visibility.Visible;
-        ErrorOverlay.Visibility = Visibility.Collapsed;
-        SplashStatusTextBlock.Text = "Iniciando servicios locales...";
+        var uiAlreadyLoaded = hasSuccessfulUiNavigation;
+        if (!uiAlreadyLoaded)
+        {
+            SplashOverlay.Visibility = Visibility.Visible;
+            ErrorOverlay.Visibility = Visibility.Collapsed;
+            SplashStatusTextBlock.Text = "Iniciando servicios locales...";
+        }
 
         ResolveAppRoot();
 
@@ -396,6 +401,12 @@ public partial class MainWindow : Window
             {
                 WriteStartupDiagnostic("El servicio local no alcanzó salud web/API dentro del tiempo límite.");
                 ShowError("No se pudo iniciar la plataforma local. Revisa logs/app-host.log y vuelve a intentar.");
+                return;
+            }
+
+            if (hasSuccessfulUiNavigation)
+            {
+                ErrorOverlay.Visibility = Visibility.Collapsed;
                 return;
             }
 
@@ -413,8 +424,10 @@ public partial class MainWindow : Window
             AppWebView.CoreWebView2.Settings.IsStatusBarEnabled = false;
             AppWebView.CoreWebView2.Settings.AreDevToolsEnabled = Environment.GetEnvironmentVariable("EVALUAPRO_DEBUG") == "1";
             AppWebView.CoreWebView2.Settings.IsZoomControlEnabled = true;
+            AppWebView.CoreWebView2.WebMessageReceived -= AppWebView_WebMessageReceived;
             AppWebView.CoreWebView2.WebMessageReceived += AppWebView_WebMessageReceived;
 
+            AppWebView.NavigationCompleted -= AppWebView_NavigationCompleted;
             AppWebView.NavigationCompleted += AppWebView_NavigationCompleted;
             AppWebView.Source = new Uri("http://127.0.0.1:4173/");
         }
@@ -436,6 +449,7 @@ public partial class MainWindow : Window
     private void AppWebView_NavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
     {
         AppWebView.NavigationCompleted -= AppWebView_NavigationCompleted;
+        hasSuccessfulUiNavigation = e.IsSuccess && AppWebView.Source is not null;
 
         if (e.IsSuccess)
         {
@@ -443,8 +457,8 @@ public partial class MainWindow : Window
             var fadeOut = new DoubleAnimation(1.0, 0.0, TimeSpan.FromMilliseconds(300));
             fadeOut.Completed += (_, _) => SplashOverlay.Visibility = Visibility.Collapsed;
             SplashOverlay.BeginAnimation(OpacityProperty, fadeOut);
-                if (App.IsTrayStartupInvocation && System.Windows.Application.Current is App app)
-                    app.EnterTrayMode(this);
+            if (App.IsTrayStartupInvocation && System.Windows.Application.Current is App app)
+                app.EnterTrayMode(this);
         }
         else
         {

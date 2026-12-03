@@ -100,15 +100,19 @@ test('el cierre asíncrono evita reentrada y cierra después de limpiar servicio
 });
 
 test('el App Host admite cierre sin GUI autenticado al usuario y sesión actuales', () => {
+  const shutdownClient = appSource.slice(
+    appSource.indexOf('private static async Task<int> RequestHeadlessShutdownAsync'),
+    appSource.indexOf('private static bool TryAcquireDesktopSingleton')
+  );
   assert.match(appSource, /"--shutdown"/);
   assert.match(appSource, /var exitCode = await RequestHeadlessShutdownAsync\(\);[\s\S]*?Environment\.Exit\(exitCode\);/,
     'el cliente headless termina aunque WPF no haya abierto el bucle normal de interfaz');
-  assert.match(appSource, /NamedPipeServerStream\([\s\S]*?PipeDirection\.In,[\s\S]*?PipeOptions\.CurrentUserOnly/);
+  assert.match(appSource, /NamedPipeServerStream\([\s\S]*?PipeDirection\.InOut,[\s\S]*?PipeOptions\.CurrentUserOnly/);
   assert.match(appSource, /Canal local listo para órdenes del mismo usuario y sesión/);
   assert.match(appSource, /NamedPipeClientStream\([\s\S]*?GetDesktopControlPipeName\(\), PipeDirection\.Out/);
   assert.match(appSource, /WriteLineAsync\("shutdown"\);[\s\S]*?FlushAsync\(timeout\.Token\);[\s\S]*?Orden de cierre enviada al host verificado/);
   assert.match(appSource, /Orden unidireccional recibida por el host; cierre ordenado programado/);
-  assert.doesNotMatch(appSource, /ReadLineAsync\(timeout\.Token\)|target\.WaitForExitAsync\(\)/,
+  assert.doesNotMatch(shutdownClient, /ReadLineAsync\(timeout\.Token\)|target\.WaitForExitAsync\(\)/,
     'el cliente no espera una respuesta inversa ni la salida del host dentro del handshake IPC');
   assert.match(appSource, /candidate\.SessionId == self\.SessionId[\s\S]*?PathsEqual\(TryGetExecutablePath\(candidate\), TryGetExecutablePath\(self\)\)/);
   assert.match(appSource, /ShutdownFromTrayAsync\(\)/);
@@ -248,5 +252,57 @@ test('la ventana nativa inicia grande, centrada y redimensionable para cubrir el
   assert.match(hostSource, /0\.92/);
   assert.match(hostSource, /1040/);
   assert.match(windowSource, /WindowStyle="SingleBorderWindow"/);
+});
+
+test('una invocación duplicada pide al App Host existente recuperar los servicios', () => {
+  const duplicateStartup = appSource.slice(appSource.indexOf('if (!IsInstallerHubInvocation && !TryAcquireDesktopSingleton())'));
+  assert.match(duplicateStartup, /await RequestExistingInstanceCommandAsync\(/,
+    'una instancia duplicada debe enviar un comando al host dueño del mutex');
+  assert.match(duplicateStartup, /IsTrayStartupInvocation\s*\?\s*"ensure-running-background"\s*:\s*"ensure-running"/,
+    'el acceso directo normal muestra la UI y el de bandeja conserva ejecución en segundo plano');
+  assert.match(appSource, /command is "ensure-running" or "ensure-running-background"/,
+    'el pipe del host procesa ambos modos de recuperación');
+  assert.match(appSource, /window\.StartApplicationFlowAsync\(\)/,
+    'la orden vuelve a ejecutar el arranque existente, protegido por startupSemaphore');
+  assert.match(appSource, /candidate\.SessionId == self\.SessionId &&\s*PathsEqual\(TryGetExecutablePath\(candidate\), currentPath\)/,
+    'el emisor verifica sesión y ruta del proceso antes de enviar la orden');
+  assert.match(appSource, /new CancellationTokenSource\(TimeSpan\.FromSeconds\(8\)\)/,
+    'la conexión al pipe tiene un límite de espera');
+  assert.match(appSource, /return string\.Equals\(await reader\.ReadLineAsync\(timeout\.Token\), "accepted", StringComparison\.Ordinal\)/,
+    'el cliente confirma que el host entendió la orden y no confunde una versión vieja con éxito');
+  assert.match(appSource, /GetDesktopControlPipeName\(\),\s*PipeDirection\.InOut/,
+    'el pipe permite recibir orden y devolver confirmación');
+  assert.match(appSource, /if \(!requested\)\s*\{\s*\/\/ If the host is still starting[\s\S]*?FocusExistingWindow\(\);/,
+    'si falla IPC solo se enfoca el proceso; no se termina ni reemplaza');
+  assert.match(appSource, /SetTrayStartupInvocation\(startInBackground\)/,
+    'la orden conserva el modo normal o bandeja al reintentar el inicio');
+  assert.match(appSource, /PipeOptions\.Asynchronous \| PipeOptions\.CurrentUserOnly/,
+    'el canal conserva ACL limitada al usuario actual');
+  assert.match(hostSource, /NavigationCompleted -= AppWebView_NavigationCompleted;\s*AppWebView\.NavigationCompleted \+= AppWebView_NavigationCompleted;/,
+    'cada reintento conserva una sola suscripción al evento de navegación');
+  assert.match(hostSource, /WebMessageReceived -= AppWebView_WebMessageReceived;\s*AppWebView\.CoreWebView2\.WebMessageReceived \+= AppWebView_WebMessageReceived;/,
+    'cada reintento conserva una sola suscripción a los mensajes web');
+});
+
+test('reintentar el App Host no recarga una UI que ya terminó de navegar', () => {
+  assert.match(hostSource, /private bool hasSuccessfulUiNavigation;/,
+    'el host conserva si WebView2 completó una navegación docente sana');
+  const startupFlow = hostSource.slice(
+    hostSource.indexOf('private async Task StartApplicationFlowCoreAsync'),
+    hostSource.indexOf('private static string ResolveWebView2UserDataFolder')
+  );
+  assert.match(startupFlow, /var uiAlreadyLoaded = hasSuccessfulUiNavigation;/,
+    'el reintento distingue el bootstrap inicial de una UI ya cargada');
+  assert.match(startupFlow, /if \(!uiAlreadyLoaded\)\s*\{\s*SplashOverlay\.Visibility = Visibility\.Visible;/,
+    'el reintento no tapa la pantalla docente con el splash');
+  const readyCheck = startupFlow.indexOf('var isReady = await EnsureBackendRunningAsync();');
+  const preserveUi = startupFlow.indexOf('if (hasSuccessfulUiNavigation)');
+  const navigateToHome = startupFlow.indexOf('AppWebView.Source = new Uri("http://127.0.0.1:4173/");');
+  assert.ok(readyCheck >= 0 && preserveUi > readyCheck && navigateToHome > preserveUi,
+    'la UI se conserva solo después de verificar salud, antes de cualquier navegación inicial');
+  assert.match(startupFlow, /if \(hasSuccessfulUiNavigation\)\s*\{\s*ErrorOverlay\.Visibility = Visibility\.Collapsed;\s*return;/,
+    'al recuperarse los servicios se retira el error sin reiniciar WebView2');
+  assert.match(hostSource, /hasSuccessfulUiNavigation = e\.IsSuccess && AppWebView\.Source is not null;/,
+    'una navegación fallida queda elegible para reintento');
 });
 

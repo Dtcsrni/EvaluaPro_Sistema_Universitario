@@ -8,8 +8,8 @@ param(
   [string]$GoogleOauthClientId,
   [Parameter(Mandatory = $true)]
   [string]$GoogleClassroomClientId,
-  [Parameter(Mandatory = $true)]
-  [string]$GoogleClassroomClientSecret,
+  [AllowEmptyString()]
+  [string]$GoogleClassroomClientSecret = '',
   [string]$GoogleClassroomRedirectUri = 'http://localhost:4000/api/integraciones/classroom/oauth/callback',
   [string]$EnvPath = '',
   [switch]$DisableRequireGoogleOAuth,
@@ -45,7 +45,7 @@ function Test-ClassroomCipherKeyBase64 {
 function Upsert-EnvLine {
   param(
     [Parameter(Mandatory = $true)][string]$Key,
-    [Parameter(Mandatory = $true)][string]$Value
+    [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Value
   )
 
   $indices = @()
@@ -102,7 +102,9 @@ if ($mustGenerate) {
 
 Upsert-EnvLine -Key 'GOOGLE_OAUTH_CLIENT_ID' -Value $GoogleOauthClientId
 Upsert-EnvLine -Key 'GOOGLE_CLASSROOM_CLIENT_ID' -Value $GoogleClassroomClientId
-Upsert-EnvLine -Key 'GOOGLE_CLASSROOM_CLIENT_SECRET' -Value $GoogleClassroomClientSecret
+if ($PSBoundParameters.ContainsKey('GoogleClassroomClientSecret')) {
+  Upsert-EnvLine -Key 'GOOGLE_CLASSROOM_CLIENT_SECRET' -Value $GoogleClassroomClientSecret
+}
 Upsert-EnvLine -Key 'GOOGLE_CLASSROOM_REDIRECT_URI' -Value $GoogleClassroomRedirectUri
 Upsert-EnvLine -Key 'CLASSROOM_TOKEN_CIPHER_KEY' -Value $classroomTokenKey
 Upsert-EnvLine -Key 'CLASSROOM_ENABLED' -Value '1'

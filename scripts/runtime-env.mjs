@@ -9,7 +9,10 @@ import process from 'node:process';
 
 const CLAVES_CLASSROOM_RUNTIME = [
   'CLASSROOM_ENABLED',
-  'CLASSROOM_TOKEN_CIPHER_KEY'
+  'CLASSROOM_TOKEN_CIPHER_KEY',
+  // La instalación es fuente de verdad para que un supervisor viejo no
+  // reintroduzca un client secret de Classroom distinto tras una actualización.
+  'GOOGLE_CLASSROOM_CLIENT_SECRET'
 ];
 
 const CLAVES_OMR_RUNTIME = [
@@ -43,7 +46,9 @@ export function obtenerClavesEnvLimpiarSiAusentes({ nodeEnv, flavor } = {}) {
   if (String(nodeEnv || '').trim() !== 'production' || String(flavor || '').trim().toLowerCase() !== 'docente-local') {
     return [];
   }
-  return [...CLAVES_SEGURIDAD_RUNTIME];
+  // OAuth Desktop admite no configurar este valor. Si se omite en el archivo
+  // instalado, no se debe recuperar accidentalmente desde el supervisor padre.
+  return [...CLAVES_SEGURIDAD_RUNTIME, 'GOOGLE_CLASSROOM_CLIENT_SECRET'];
 }
 
 export function obtenerClavesEnvIgnorar({ nodeEnv, flavor } = {}) {

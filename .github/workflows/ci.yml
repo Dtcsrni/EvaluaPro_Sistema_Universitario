@@ -78,6 +78,12 @@ jobs:
           set -o pipefail
           node scripts/testing/resolve-affected-ci.mjs --github-output="$GITHUB_OUTPUT" | tee reports.affected-ci.json
 
+      - name: Auditoría SDD estricta
+        run: npm run sdd:audit
+
+      - name: Gate de deuda TDD y exclusiones de cobertura
+        run: npm run test:tdd:enforcement:ci
+
   core_contract_docs_gov:
     name: Core Contract/Docs/Gov
     runs-on: ubuntu-latest

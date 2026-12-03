@@ -1,8 +1,8 @@
 ---
 id: SPEC-158
 titulo: Ejecución local segura de pruebas por lotes
-version: 1.4.0
-fecha: 2026-12-02
+version: 1.5.2
+fecha: 2026-12-03
 autor: Codex
 modulo: testing
 estado: approved
@@ -25,7 +25,10 @@ Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin s
 - REQ-009: El runner de cobertura conserva stdout/stderr completos en su log, pero retransmite a consola únicamente un contador genérico por cada resultado individual de Vitest verbose (aprobado o fallido) y su duración. Nunca retransmite títulos de pruebas ni texto arbitrario del proceso.
 - REQ-010: El servicio `servicioPlantillaCalificaciones.ts` tiene un perfil backend focal que selecciona su prueba XLSX directa en los runners de pruebas y cobertura. La cobertura diferencial combina cambios confirmados, staged, worktree y archivos nuevos sin seguimiento. Un cambio en ese servicio no debe lanzar los 77 lotes completos si el perfil cubre todos sus consumidores directos; fuentes sin perfil o errores de Git fuerzan la suite completa.
 - REQ-011: Cada ejecución completa de cobertura guarda sus reporter blobs en un directorio exclusivo del run y fusiona únicamente esos blobs. Los artefactos anteriores se conservan, pero no pueden contaminar la fusión aunque provengan de otra versión de Vitest.
-- REQ-012: Cada proceso Vitest del runner backend recibe un `fsModuleCachePath` exclusivo por ejecución, lote y namespace de runner. Ejecuciones simultáneas del mismo tipo de runner tampoco comparten archivos de caché.
+- REQ-012: Cada proceso Vitest del runner backend recibe un `fsModuleCachePath` exclusivo por ejecución, lote y namespace de runner bajo `apps/backend/.vitest-cache/`, fuera del junction compartido `node_modules`. Ejecuciones simultáneas del mismo tipo de runner tampoco comparten archivos de caché.
+- REQ-013: Las configuraciones Vitest de frontend, backend y portal asignan `fsModuleCachePath` en una carpeta local, exclusiva e ignorada por workspace, fuera de `node_modules`; workspaces y worktrees simultáneos no escriben en el junction compartido ni en una caché común de la raíz.
+- REQ-014: Cada resumen del runner backend registra el SHA `HEAD` y una huella SHA-256 del árbol de trabajo al inicio de la corrida, incluyendo cambios staged, unstaged y archivos nuevos no ignorados. Guarda solo identidad, estado limpio/sucio, cantidad de rutas y hashes; nunca contenido. Si no puede obtener la identidad, declara `unavailable` explícitamente y el resultado no puede presentarse como evidencia ligada a una candidata.
+- REQ-015: Los cambios al runner o a su helper de identidad seleccionan las pruebas focales de infraestructura, sin activar por sí solos toda la suite backend ni el gate OMR extendido.
 
 ## Criterios de Aceptación
 
@@ -40,7 +43,11 @@ Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin s
 9. El parser de progreso funciona con líneas fragmentadas entre chunks, reconoce resultados con códigos ANSI y no expone contenido de líneas; la salida íntegra continúa disponible en el log para el diagnóstico de fallos.
 10. Al cambiar el lector de plantillas XLSX, el gate backend normal ejecuta la suite focal de plantilla y cobertura incluye el servicio modificado; el plan no cae a toda la suite. La cobertura recoge cambios staged, sin stage y nuevos; otros archivos del cambio se agregan a la selección. Una fuente sin perfil o un error al consultar Git fuerza la cobertura completa, nunca un falso `skip` ni el modo de dependencias amplio.
 11. Un test del plan comprueba que todos los `--outputFile.blob` y `--merge-reports` apuntan al directorio único de la ejecución, distinto de la carpeta compartida histórica; el merge excluye archivos preexistentes sin borrarlos.
-12. Un test del plan comprueba que cada lote recibe un `--fsModuleCachePath` distinto bajo su namespace e ID de ejecución; ejecuciones simultáneas del mismo runner generan rutas diferentes y el runner normal conserva el argumento al iniciar Vitest.
+12. Un test del plan comprueba que cada lote recibe un `--fsModuleCachePath` distinto bajo `apps/backend/.vitest-cache/evaluapro/<namespace>/<run-id>/<lote>`; ejecuciones simultáneas del mismo runner generan rutas diferentes, el runner normal conserva el argumento y ningún runner escribe en `node_modules`.
+13. Una prueba de contrato confirma que las tres configuraciones de workspace derivan la caché filesystem del directorio de su propio `vitest.config.ts` y que frontend, backend y portal tienen rutas distintas.
+14. Pruebas con un repositorio Git temporal verifican que el resumen identifica `HEAD`, que cambios tracked/untracked cambian la huella, que la huella se repite para el mismo árbol y que no contiene rutas ni contenido del diff.
+15. El resolver de pruebas afectadas selecciona el grupo focal de runner/cobertura y sus contratos cuando cambian esos archivos; el grupo no incluye `test:backend:ci` ni el gate OMR extendido.
+16. El `fsModuleCachePath` de cada workspace está fuera de `node_modules`, sus rutas son distintas y `.gitignore` excluye las carpetas locales; los runners pueden crear la caché sin atravesar un junction compartido.
 
 ## Matriz de Trazabilidad
 
@@ -55,7 +62,10 @@ Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin s
 | REQ-009 | Progreso por caso filtrado; el log íntegro no aparece en consola | `scripts/tests/backend-coverage-batches.test.mjs` | TDD rojo por export ausente; verde 6/6. Prueba fragmentación, ANSI, sanitización, duración y flush; solo expone número/estado/tiempo |
 | REQ-010 | Perfil XLSX y selección de cambios locales segura para test y cobertura | `scripts/tests/backend-test-batches.test.mjs`; `scripts/tests/backend-coverage-batches.test.mjs` | TDD: Git no resuelto e inválido fallaron primero con excepción/falso `skip`; después runner contratos 26/26, backend focal 10/10 y cobertura focal exit 0 |
 | REQ-011 | Aislamiento de reporter blobs y merge de cobertura entre ejecuciones/versiones de Vitest | `scripts/tests/backend-coverage-batches.test.mjs` | TDD rojo: el plan usaba la carpeta compartida y la regresión falló. Verde: runner focal 10/10; 77/77 lotes escribieron blobs en directorio único del run y el merge oficial pasó (backend: 74.20% statements, 65.15% branches, 80.23% functions, 76.84% líneas). El blob histórico Vitest 5.1.2 quedó intacto y excluido. CI Checks, CodeQL e Installer Windows pasaron para `467bcbba`. |
-| REQ-012 | Caché filesystem aislada por ejecución, lote y namespace en los runners backend | `scripts/tests/backend-coverage-batches.test.mjs`; `scripts/tests/backend-test-batches.test.mjs` | TDD rojo: fallaron las pruebas al exigir rutas únicas entre ejecuciones; verde: pruebas focales 29/29. Smoke concurrente con tres rutas generadas automáticamente: 16/16 casos por proceso, todos con exit 0. `npm run test:coverage:ci` completó backend, portal y frontend antes de añadir el ID por ejecución; falta CI para el SHA actualizado. |
+| REQ-012 | Caché backend aislada por ejecución, lote y namespace fuera de `node_modules` | `scripts/tests/backend-coverage-batches.test.mjs`; `scripts/tests/backend-test-batches.test.mjs` | TDD rojo: 2 contratos fallaron al exigir que el runner saliera de `node_modules`; verde focal 48/48. Después del cambio, cobertura CI local: 77/77 lotes, merge exit 0 y cero fallos sobre snapshot `sha256:0fa4552dfddff670a81d4028bac6343dd0602aef6ce36092d85d05a9e2e1af65`; backend CI: 77 lotes exit 0. |
+| REQ-013 | Caché filesystem aislada por workspace fuera de `node_modules` | `scripts/tests/vitest-cache-isolation.test.mjs` | TDD rojo por la ruta bajo el junction `node_modules`; verde 2/2 tras usar `.vitest-cache` local ignorada por Git. Frontend CI 112/112 archivos y 968/968; portal CI 11/11 archivos y 32/32 fuera del sandbox. |
+| REQ-014 | Procedencia reproducible de cada resumen de cobertura backend | `scripts/tests/source-tree-identity.test.mjs`; `scripts/tests/backend-test-batches.test.mjs` | TDD rojo por helper ausente; verde 2/2 con repo Git temporal. Captura SHA, staged/unstaged/untracked, huella repetible y estado no disponible sin persistir rutas ni contenido. El runner enlaza la huella en sus cuatro rutas de resumen y falla cerrado si no puede capturarla. |
+| REQ-015 | Selección modular del contrato del runner de cobertura | `scripts/tests/affected-ci-resolver.test.mjs` | TDD rojo por grupo ausente y escalación causada por el glob amplio de `ci_tooling`; verde 14/14 tras añadir `excludePaths` y seleccionar solo contratos focales. |
 
 ### Cierre de cobertura global (2026-12-01)
 
@@ -67,11 +77,19 @@ Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin s
 ### Verificación de cachés Vitest por lote (2026-12-02)
 
 - La causa reproducida era el uso concurrente de la caché filesystem predeterminada de Vitest: varios procesos podían borrar/reescribir la misma entrada y fallar con `EPERM`.
-- Cada lote ahora usa una ruta exclusiva bajo `node_modules/.vitest-cache/evaluapro/<namespace>/<run-id>/<lote>`. El ID se genera por ejecución; así se aíslan lotes, runners y corridas simultáneas del mismo runner.
+- Cada lote usa una ruta exclusiva bajo `apps/backend/.vitest-cache/evaluapro/<namespace>/<run-id>/<lote>`. El ID se genera por ejecución; así se aíslan lotes, runners y corridas simultáneas del mismo runner sin escribir dentro del junction compartido `node_modules`.
 - TDD: la nueva regresión falló antes del cambio y las pruebas de contrato quedaron verdes: `node --test scripts/tests/backend-coverage-batches.test.mjs scripts/tests/backend-test-batches.test.mjs` — 29/29.
 - Smoke concurrente local posterior al cambio, con tres IDs y rutas generados por el plan: 16/16 casos aprobados en cada proceso, todos con exit 0. La primera ejecución sin permisos de escritura en `node_modules` falló con `EPERM mkdir`; repetida con permisos locales, pasó. No se alteró ningún límite ni se retiraron pruebas.
 - `npm run test:coverage:ci`: exit 0; concluyeron cobertura backend, portal y frontend. Cobertura reportada por paquete: backend 74.18% statements / 65.11% branches / 80.28% functions / 76.80% lines; portal 67.43% / 56.37% / 79.04% / 69.98%; frontend 75.54% / 71.14% / 76.59% / 79.15%.
 - `omrJobsWorkflow.test.ts` pasó en 1,812 s (17 casos); las suites exclusivas PDF visual y preview también pasaron. Esta cobertura completa se ejecutó antes de incorporar el ID automático por ejecución; el último cambio de rutas necesita smoke local focal y validación CI en el SHA que lo incluya.
+
+### Revalidación integral posterior al aislamiento de caché (2026-12-03)
+
+- `npm run test:coverage:ci`: exit 0; 77/77 lotes backend, merge exit 0, cero fallos, 70.5 min. `run-summary.json` enlaza HEAD base `2090504a34b8d612f617ce46b21cf8b233758964` y snapshot local `sha256:0fa4552dfddff670a81d4028bac6343dd0602aef6ce36092d85d05a9e2e1af65` con 61 rutas cambiadas.
+- `omrJobsWorkflow.test.ts`: 17/17, exit 0 en 1776 s con cobertura; el reporter por caso confirmó avance y la suite no se detuvo. `pdf.layout.visual.guard.test.ts`: 42/42, exit 0 en 622 s con cobertura. No se aumentaron límites ni se omitieron pruebas.
+- `npm run test:backend:ci`: exit 0, 77 lotes; el mismo flujo OMR pasó 17/17 en 392.87 s sin cobertura. `plantillasCrudYPreview.test.ts` pasó 9/9.
+- Frontend CI: 112/112 archivos y 968/968 pruebas. Portal CI: 11/11 archivos y 32/32 pruebas. WCAG 103/103, lint, typecheck, TDD enforcement, SDD, docs, contrato de pipeline (92/92), versión y performance (4 presupuestos) también pasaron.
+- Esta evidencia es local y corresponde al snapshot indicado; no sustituye CI/CodeQL/Installer E2E sobre un SHA candidato limpio y publicado.
 
 ## Uso local
 

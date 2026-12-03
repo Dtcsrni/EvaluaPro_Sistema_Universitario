@@ -1,6 +1,6 @@
 /** Cliente HTTP sin dependencias para automatizar flujos docentes de EvaluaPro. */
 import { Buffer } from 'node:buffer';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { WindowsCredentialStore } from './credential-store.windows.mjs';
 
 export class EvaluaproApiError extends Error {
@@ -21,7 +21,9 @@ function normalizarBaseUrl(value) {
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
   if (url.username || url.password || url.search || url.hash) throw new TypeError('baseUrl no debe incluir credenciales, query ni fragmento');
   if (url.protocol === 'http:' && !loopback) throw new TypeError('HTTP sin TLS solo se permite en loopback');
-  url.pathname = `${url.pathname.replace(/\/+$/, '')}/api/`;
+  const basePath = url.pathname.replace(/\/+$/, '');
+  const apiPath = basePath === '/api' || basePath.endsWith('/api') ? basePath : `${basePath}/api`;
+  url.pathname = `${apiPath}/`;
   return url;
 }
 
@@ -113,6 +115,97 @@ function aplicarEstadoPreflight(resultado, preflight) {
     : { state: 'not_checked' };
 }
 
+function esClientRequestIdUuid(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value ?? ''));
+}
+
+async function reintentarSolicitud401(client, path, options, ruta, status) {
+  if (status !== 401 || options._authRetry || ruta.startsWith('autenticacion/')) return null;
+  const retryOptions = { ...options, _authRetry: true };
+  if (client.apiRefreshCredential) {
+    await client.renovarSesionApi();
+    return client.request(path, retryOptions);
+  }
+  if (client.autoRecoverApiSession && await client.recuperarSesionApi()) {
+    return client.request(path, retryOptions);
+  }
+  return null;
+}
+
+async function intercambiarSolicitudApi(client, solicitud, codeVerifier, intervaloMs, signal) {
+  try {
+    const { data } = await client.request('/autenticacion/api-clientes/solicitudes/intercambiar', {
+      method: 'POST', body: { solicitudId: solicitud.solicitudId, codeVerifier }, signal
+    });
+    return { data };
+  } catch (error) {
+    if (error?.name !== 'EvaluaproNetworkError' && error?.status !== 429) throw error;
+    const retryAfterMs = error?.status === 429 ? esperaRetryAfterMs(error.retryAfter) : null;
+    await esperar(retryAfterMs === null ? Math.max(intervaloMs, 5000) : Math.max(intervaloMs, retryAfterMs), signal);
+    return { retry: true };
+  }
+}
+
+async function guardarCredencialApiAprobada(client, data) {
+  if (typeof data.refreshToken !== 'string' || !data.refreshToken.startsWith('epr_') || typeof data.credencialId !== 'string') {
+    throw new Error('La API devolvió una credencial inválida.');
+  }
+  client.apiRefreshCredential = { refreshToken: data.refreshToken, credencialId: data.credencialId };
+  await client.credentialStore.set(client.apiRefreshCredential);
+  await client.renovarSesionApi();
+  return { credencialId: data.credencialId };
+}
+
+function validarResultadoExtraExterno(payload) {
+  if (payload?.solicitaExtra !== true) throw new TypeError('La solicitud Extra debe estar confirmada por el docente');
+  if (!esClientRequestIdUuid(payload?.clientRequestId)) {
+    throw new TypeError('clientRequestId UUID estable es obligatorio para registrar o recuperar un resultado externo');
+  }
+  if (!Number.isInteger(payload?.aciertos) || !Number.isInteger(payload?.totalReactivos)
+    || payload.aciertos < 0 || payload.totalReactivos < 1 || payload.aciertos > payload.totalReactivos) {
+    throw new RangeError('El resultado externo requiere aciertos entre cero y los reactivos evaluables');
+  }
+  if (!/^[a-f0-9]{64}$/i.test(String(payload?.documentoSha256 ?? ''))) {
+    throw new TypeError('documentoSha256 debe ser una huella SHA-256 hexadecimal');
+  }
+}
+
+const MAXIMOS_CALIFICACION_LISTA = new Map([
+  ['Practica 2do Parcial', 10],
+  ['Exámen 1er Parcial', 5],
+  ['Exámen 2do Parcial', 5.25],
+  ['Exámen Global', 5],
+  ['Bono extracurricular', 1],
+  ['Solicitud Extra', 1]
+]);
+
+function validarVersionCalificacionLista(version) {
+  if (version !== undefined && (!Number.isInteger(version) || version < 1)) {
+    throw new RangeError('version debe ser un entero positivo cuando se proporciona');
+  }
+}
+
+function validarValorCalificacionLista(payload, maximo) {
+  if (typeof payload?.calificacion !== 'number' || !Number.isFinite(payload.calificacion)
+    || payload.calificacion < 0 || payload.calificacion > maximo) {
+    throw new RangeError(`La calificación de ${payload.componente} debe estar entre 0 y ${maximo}`);
+  }
+}
+
+function validarDatosCalificacionLista(payload) {
+  if (!esClientRequestIdUuid(payload?.clientRequestId)) {
+    throw new TypeError('clientRequestId UUID es obligatorio para recuperar reintentos de calificación manual');
+  }
+  if (typeof payload?.periodoId !== 'string' || !payload.periodoId.trim()
+    || typeof payload?.alumnoId !== 'string' || !payload.alumnoId.trim()) {
+    throw new TypeError('periodoId y alumnoId son obligatorios para guardar una calificación de lista');
+  }
+  validarVersionCalificacionLista(payload.version);
+  const maximo = MAXIMOS_CALIFICACION_LISTA.get(payload?.componente);
+  if (maximo === undefined) throw new TypeError('componente debe coincidir con una etiqueta académica admitida');
+  validarValorCalificacionLista(payload, maximo);
+}
+
 export class EvaluaproClient {
   constructor({ baseUrl, token, equipoId, timeoutMs = 30_000, fetchImpl = globalThis.fetch, credentialStore, autoRecoverApiSession }) {
     if (typeof fetchImpl !== 'function') throw new TypeError('Se requiere una implementación fetch');
@@ -148,16 +241,10 @@ export class EvaluaproClient {
       throw crearErrorRed(cause, method, url);
     }
     const data = await leerRespuesta(response, responseType);
-    const rutaAutenticacionPublica = ruta.startsWith('autenticacion/');
-    if (response.status === 401 && !_authRetry && !rutaAutenticacionPublica) {
-      if (this.apiRefreshCredential) {
-        await this.renovarSesionApi();
-        return this.request(path, { method, body, headers, signal, responseType, confirmarEscritura, _authRetry: true });
-      }
-      if (this.autoRecoverApiSession && await this.recuperarSesionApi()) {
-        return this.request(path, { method, body, headers, signal, responseType, confirmarEscritura, _authRetry: true });
-      }
-    }
+    const retryResult = await reintentarSolicitud401(this, path, {
+      method, body, headers, signal, responseType, confirmarEscritura, _authRetry
+    }, ruta, response.status);
+    if (retryResult) return retryResult;
     if (!response.ok) throw crearErrorApi(response, data);
     return { data, status: response.status, headers: response.headers };
   }
@@ -175,27 +262,10 @@ export class EvaluaproClient {
       const expira = Date.parse(solicitud.expiraEn);
       while (Date.now() < expira) {
         if (signal?.aborted) throw signal.reason ?? new Error('Autorización cancelada.');
-        let data;
-        try {
-          ({ data } = await this.request('/autenticacion/api-clientes/solicitudes/intercambiar', {
-            method: 'POST', body: { solicitudId: solicitud.solicitudId, codeVerifier }, signal
-          }));
-        } catch (error) {
-          if (error?.name !== 'EvaluaproNetworkError' && error?.status !== 429) throw error;
-          // Respeta el rate limit del endpoint de intercambio sin perder el verifier PKCE.
-          const retryAfterMs = error?.status === 429 ? esperaRetryAfterMs(error.retryAfter) : null;
-          await esperar(retryAfterMs === null ? Math.max(intervaloMs, 5000) : Math.max(intervaloMs, retryAfterMs), signal);
-          continue;
-        }
-        if (data?.estado === 'aprobada') {
-          if (typeof data.refreshToken !== 'string' || !data.refreshToken.startsWith('epr_') || typeof data.credencialId !== 'string') {
-            throw new Error('La API devolvió una credencial inválida.');
-          }
-          this.apiRefreshCredential = { refreshToken: data.refreshToken, credencialId: data.credencialId };
-          await this.credentialStore.set(this.apiRefreshCredential);
-          await this.renovarSesionApi();
-          return { credencialId: data.credencialId };
-        }
+        const resultado = await intercambiarSolicitudApi(this, solicitud, codeVerifier, intervaloMs, signal);
+        if (resultado.retry) continue;
+        const { data } = resultado;
+        if (data?.estado === 'aprobada') return guardarCredencialApiAprobada(this, data);
         if (data?.estado !== 'pendiente') throw new Error('La solicitud fue denegada, venció o ya fue utilizada.');
         await esperar(intervaloMs, signal);
       }
@@ -1250,17 +1320,7 @@ export class EvaluaproClient {
 
   async registrarResultadoExtraExterno(payload, { confirmarEscritura = false } = {}) {
     if (!confirmarEscritura) throw new Error('Registrar una calificación Extra externa requiere confirmarEscritura: true y autorización docente');
-    if (payload?.solicitaExtra !== true) throw new TypeError('La solicitud Extra debe estar confirmada por el docente');
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(payload?.clientRequestId ?? ''))) {
-      throw new TypeError('clientRequestId UUID estable es obligatorio para registrar o recuperar un resultado externo');
-    }
-    if (!Number.isInteger(payload?.aciertos) || !Number.isInteger(payload?.totalReactivos)
-      || payload.aciertos < 0 || payload.totalReactivos < 1 || payload.aciertos > payload.totalReactivos) {
-      throw new RangeError('El resultado externo requiere aciertos entre cero y los reactivos evaluables');
-    }
-    if (!/^[a-f0-9]{64}$/i.test(String(payload?.documentoSha256 ?? ''))) {
-      throw new TypeError('documentoSha256 debe ser una huella SHA-256 hexadecimal');
-    }
+    validarResultadoExtraExterno(payload);
     return (await this.request('/analiticas/lista-academica/resultados-extra-externos', {
       method: 'POST', body: payload
     })).data;
@@ -1268,32 +1328,7 @@ export class EvaluaproClient {
 
   async guardarCalificacionLista(payload, { confirmarEscritura = false } = {}) {
     if (!confirmarEscritura) throw new Error('Guardar una calificación manual requiere confirmarEscritura: true y autorización docente');
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(payload?.clientRequestId ?? ''))) {
-      throw new TypeError('clientRequestId UUID es obligatorio para recuperar reintentos de calificación manual');
-    }
-    if (typeof payload?.periodoId !== 'string' || !payload.periodoId.trim()
-      || typeof payload?.alumnoId !== 'string' || !payload.alumnoId.trim()) {
-      throw new TypeError('periodoId y alumnoId son obligatorios para guardar una calificación de lista');
-    }
-    if (payload.version !== undefined && (!Number.isInteger(payload.version) || payload.version < 1)) {
-      throw new RangeError('version debe ser un entero positivo cuando se proporciona');
-    }
-    const maximosPorComponente = new Map([
-      ['Practica 2do Parcial', 10],
-      ['Exámen 1er Parcial', 5],
-      ['Exámen 2do Parcial', 5.25],
-      ['Exámen Global', 5],
-      ['Bono extracurricular', 1],
-      ['Solicitud Extra', 1]
-    ]);
-    const maximo = maximosPorComponente.get(payload?.componente);
-    if (maximo === undefined) {
-      throw new TypeError('componente debe coincidir con una etiqueta académica admitida');
-    }
-    if (typeof payload?.calificacion !== 'number' || !Number.isFinite(payload.calificacion)
-      || payload.calificacion < 0 || payload.calificacion > maximo) {
-      throw new RangeError(`La calificación de ${payload.componente} debe estar entre 0 y ${maximo}`);
-    }
+    validarDatosCalificacionLista(payload);
     return (await this.request('/analiticas/lista-academica/calificaciones', {
       method: 'POST', body: { ...payload, canalCaptura: payload.canalCaptura ?? 'api' }
     })).data;

@@ -95,7 +95,8 @@ Las exploraciones técnicas se mantienen aisladas y no habilitan publicación de
 - La cobertura orienta huecos; por sí sola no demuestra que las aserciones sean correctas ni que el comportamiento esté validado.
 - `npm run test:coverage:diff` mide cobertura del diff cuando hay reporte de cobertura disponible.
 - `npm run test:coverage:exclusions:debt` valida el registro de exclusiones temporales.
-- El alias `npm run test:tdd:enforcement:ci` ejecuta actualmente esa validación de deuda. **No verifica el orden rojo-verde ni la calidad semántica de las pruebas**; no debe describirse como enforcement automático del ciclo TDD.
+- `npm run test:tdd:enforcement:ci` ejecuta pruebas del propio verificador y después valida el registro de deuda y las exclusiones activas declaradas en las configuraciones Vitest. Estados fuera de `temporary|resolved`, fechas temporales vencidas, rutas externas y exclusiones sin justificación/test bloquean el gate. Las exclusiones comunes `dist`, `node_modules`, archivos de prueba y `.d.ts` son base del runner.
+- Este gate mejora la trazabilidad de excepciones, pero **no verifica el orden rojo-verde ni la calidad semántica de todas las pruebas del proyecto**; la evidencia del ciclo sigue ligada al cambio y la revisión SDD/TDD.
 - Los gates de módulo se eligen según archivos/riesgo afectados. Consultar `docs/PRUEBAS.md`, workflow CI y `AGENTS.md`; ejecutar y reportar resultados reales, fallos preexistentes y validaciones no ejecutadas.
 
 ## Evidencia de cierre

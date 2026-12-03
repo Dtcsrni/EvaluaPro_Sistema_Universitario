@@ -37,6 +37,16 @@ test('modo estricto identifica pruebas en matrices históricas de dos columnas',
   assert.equal(validateSpecContent('test.spec.md', content, { strict: true }).ok, true);
 });
 
+test('el modo estricto es el predeterminado y el permisivo requiere opt-in', () => {
+  const content = `---\nid: SPEC-170\ntitulo: Prueba\nversion: 1.0.0\nfecha: 2026-12-02\nautor: Test\nmodulo: test\nestado: approved\n---\n## Contexto\n\n## Requisitos Funcionales\n\n## Criterios de Aceptación\n\n## Matriz de Trazabilidad\n| REQ-001 | Caso | Pendiente | Pendiente |`;
+  const strictByDefault = validateSpecContent('test.spec.md', content);
+  const legacyExplicit = validateSpecContent('test.spec.md', content, { strict: false });
+
+  assert.equal(strictByDefault.ok, false);
+  assert.ok(strictByDefault.errors.some((error) => error.includes('al menos un archivo de prueba')));
+  assert.equal(legacyExplicit.ok, true);
+});
+
 test('validateSpecContent - spec válida con frontmatter y secciones correctas', () => {
   const content = `---
 id: SPEC-101

@@ -5,10 +5,16 @@ Este archivo sigue el formato "Keep a Changelog" (alto nivel) y SemVer.
 ## [Unreleased]
 
 ### Fixed
+- El runtime local prioriza `GOOGLE_CLASSROOM_CLIENT_SECRET` del `.env` instalado ante valores heredados por un supervisor anterior; mantiene separado el secreto del login Desktop.
+- Los launchers local y de worktree eliminan un client secret Classroom Desktop heredado cuando el `.env` instalado lo omite, y resuelven el flavor desde la configuración instalada.
 - El doctor Classroom ya trata `client_secret` como opcional en el cliente Desktop y mantiene DPAPI como requisito real; ya no reporta falsamente que falta configuración para vincular.
+- El configurador local permite omitir el secreto opcional de OAuth Desktop y preserva el valor existente si se omite, evitando exigir rotaciones innecesarias.
+- El cliente API normaliza URLs que ya terminan en `/api`, evitando rutas `/api/api` y destinos duplicados de credenciales persistentes al reutilizar una sesión.
+- El SDK API importa el generador UUID usado para crear claves idempotentes de Classroom, evitando fallos al iniciar ese flujo.
 - El agregado CI valida el gate `classroom_audit_check` contra `core_backend_portal`, que es el job que realmente ejecuta la auditoría Classroom.
 - Classroom Desktop ya no envía `include_granted_scopes`; conserva el consentimiento condicional necesario cuando no existe un refresh token activo reutilizable del mismo sujeto.
 - La API y la interfaz docente empaquetada verifican un ID de build común; el empaquetado rechaza payloads frontend/backend desalineados antes de completarlos.
+- Si el App Host ya está activo pero sus servicios fallaron al iniciar, una nueva invocación solicita recuperación por pipe local autenticado, comprueba el acuse y evita duplicar la ventana o el proceso.
 - El versionado del producto tiene una fuente canónica y comandos comprobables para detectar deriva, sincronizar y elevar SemVer en paquetes, lockfiles, metadatos, contratos y OpenAPI.
 - Los incrementos SemVer exigen impacto declarado, spec aprobada e incremento coherente; el historial conserva cada decisión, los cambios ordinarios se agrupan por hito y la promoción estable exige todos los gates verdes para el SHA candidato.
 - La API mantiene la versión observada al iniciar aunque se sustituyan después los metadatos en disco.
