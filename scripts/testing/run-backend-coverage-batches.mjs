@@ -24,6 +24,7 @@
  * Limites: No altera la seleccion de tests ni los thresholds definidos por Vitest.
  */
 import { randomUUID } from 'node:crypto';
+import { Buffer } from 'node:buffer';
 import { execFile as execFileCallback, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { closeSync, openSync, readdirSync, statSync, writeSync } from 'node:fs';
@@ -33,6 +34,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { StringDecoder } from 'node:string_decoder';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { captureSourceTreeIdentity } from './source-tree-identity.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,7 +42,7 @@ const rootDir = path.resolve(__dirname, '..', '..');
 const execFile = promisify(execFileCallback);
 const backendDir = path.join(rootDir, 'apps', 'backend');
 const reportsRootDir = path.join(backendDir, '.vitest-reports');
-const vitestModuleCacheRootDir = path.join(rootDir, 'node_modules', '.vitest-cache', 'evaluapro');
+const vitestModuleCacheRootDir = path.join(backendDir, '.vitest-cache', 'evaluapro');
 const reportsDir = path.join(
   reportsRootDir,
   process.env.BACKEND_COVERAGE_REPORTS_DIR || `backend-coverage-batches-run-${process.pid}-${Date.now()}`
@@ -868,9 +870,29 @@ async function runBatches(batches, concurrency, executeBatch = runBatch) {
   return { exitCode: failureCode || (recoveredAttempt ? 1 : 0), recoveredAttempt, results };
 }
 
+async function requireSourceIdentity(startedAt, startedAtMs) {
+  const sourceIdentity = await captureSourceTreeIdentity(rootDir);
+  if (sourceIdentity.available) return sourceIdentity;
+
+  await fs.mkdir(reportsDir, { recursive: true });
+  await fs.writeFile(path.join(reportsDir, 'run-summary.json'), JSON.stringify({
+    startedAt,
+    finishedAt: new Date().toISOString(),
+    durationMs: Date.now() - startedAtMs,
+    sourceIdentity,
+    results: [],
+    failed: true,
+    failureStage: 'source-identity'
+  }, null, 2));
+  process.stderr.write(`[backend-coverage] ERROR: identidad del árbol no disponible (${sourceIdentity.reasonCode})\n`);
+  process.exit(2);
+}
+
 async function main() {
   const startedAt = new Date().toISOString();
   const startedAtMs = Date.now();
+  const sourceIdentity = await requireSourceIdentity(startedAt, startedAtMs);
+  process.stdout.write(`[backend-coverage] source=${sourceIdentity.headRevision.slice(0, 12)} tree=${sourceIdentity.worktreeState} paths=${sourceIdentity.changedPathCount} ${sourceIdentity.snapshotSha256.slice(0, 20)}\n`);
   await prepareRun();
   const changedFrom = process.env.BACKEND_COVERAGE_CHANGED_FROM?.trim();
   if (changedFrom) {
@@ -881,6 +903,7 @@ async function main() {
     if (skipReason) {
       await fs.writeFile(path.join(reportsDir, 'run-summary.json'), JSON.stringify({
         startedAt,
+        sourceIdentity,
         finishedAt: new Date().toISOString(),
         durationMs: Date.now() - startedAtMs,
         changedFrom,
@@ -899,6 +922,7 @@ async function main() {
       if (code !== 0) await emitFailureExcerpt('backend-changed', 1, 'backend-changed.log');
       await fs.writeFile(path.join(reportsDir, 'run-summary.json'), JSON.stringify({
         startedAt,
+        sourceIdentity,
         finishedAt: new Date().toISOString(),
         durationMs: Date.now() - startedAtMs,
         changedFrom,
@@ -932,6 +956,7 @@ async function main() {
     const failureCode = batches.exitCode || diagnosticFailure?.exitCode || 1;
     await fs.writeFile(path.join(reportsDir, 'run-summary.json'), JSON.stringify({
       startedAt,
+      sourceIdentity,
       finishedAt: new Date().toISOString(),
       durationMs: Date.now() - startedAtMs,
       concurrency: batchConcurrency,
@@ -953,6 +978,7 @@ async function main() {
   const mergeCode = await runVitest(plan.merge.args, plan.merge.name);
   await fs.writeFile(path.join(reportsDir, 'run-summary.json'), JSON.stringify({
     startedAt,
+    sourceIdentity,
     finishedAt: new Date().toISOString(),
     durationMs: Date.now() - startedAtMs,
     concurrency: batchConcurrency,

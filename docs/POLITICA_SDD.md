@@ -92,14 +92,13 @@ Para asegurar que las especificaciones no queden obsoletas, la matriz de trazabi
 ## 5. Auditoría Automatizada (DevOps)
 
 El cumplimiento de esta política se audita automáticamente a través de dos mecanismos:
-1. **Auditor de Specs (`npm run sdd:audit`):** Analiza todas las especificaciones bajo `docs/specs/*.spec.md` para garantizar que cumplan con el frontmatter requerido, las secciones obligatorias y que los tests declarados en la matriz existan realmente.
-2. **Gate de Integración en CI (`npm run ci:policy:audit`):** Corre el auditor de specs de forma obligatoria y bloqueante. Si alguna spec viola la política o tiene tests rotos/inexistentes, el build fallará automáticamente.
+1. **Auditor de Specs (`npm run sdd:audit`):** Analiza todas las especificaciones bajo `docs/specs/*.spec.md` en modo estricto por defecto. Exige frontmatter, encabezados reales y al menos una prueba existente por matriz. `--strict` conserva el mismo comportamiento; `--lenient` queda solo para diagnóstico histórico local y no es un gate válido.
+2. **Gate de Integración en CI:** `CI Checks` ejecuta `npm run sdd:audit` en el job siempre activo de detección, antes de los gates afectados. `npm run ci:policy:audit` también corre el auditor como parte de la revisión de políticas.
 
-El diagnóstico `node scripts/sdd-audit.mjs --strict` comprueba encabezados reales,
-referencias de pruebas dentro del repositorio y presencia de pruebas en matrices.
-Sus hallazgos históricos deben corregirse antes de hacerlo bloqueante globalmente.
-La existencia de un archivo no demuestra que su prueba cubra el requisito ni que
-se haya seguido TDD. Para cada cambio de comportamiento, registrar una prueba que
-falle por el comportamiento faltante, implementar el cambio y volver a ejecutarla;
-la revisión debe comprobar la relación entre requisito, prueba y resultado. CI y
-cobertura son evidencia complementaria, no prueba retrospectiva de ese orden.
+El modo estricto comprueba encabezados reales, referencias de pruebas dentro del
+repositorio y presencia de pruebas en matrices. La existencia de un archivo no
+demuestra que su prueba cubra el requisito ni que se haya seguido TDD. Para cada
+cambio de comportamiento, registrar una prueba que falle por el comportamiento
+faltante, implementar el cambio y volver a ejecutarla; la revisión debe comprobar
+la relación entre requisito, prueba y resultado. CI y cobertura son evidencia
+complementaria, no prueba retrospectiva de ese orden.

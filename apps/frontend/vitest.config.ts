@@ -8,11 +8,13 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { baseVitestConfig } from '../../vitest.base';
+import { getVitestFsModuleCachePath } from '../../scripts/testing/vitest-cache-path.mjs';
 
 export default defineConfig({
   plugins: [react()],
   test: {
     ...baseVitestConfig,
+    fsModuleCachePath: getVitestFsModuleCachePath(import.meta.url),
     environment: 'jsdom',
     // En Windows, `threads` puede fallar en algunos entornos ("runner not found").
     // Se mantiene forzable via CLI: `vitest run --pool=threads`.
@@ -23,8 +25,7 @@ export default defineConfig({
       ...baseVitestConfig.coverage,
       exclude: [
         ...(baseVitestConfig.coverage?.exclude ?? []),
-        'src/main.tsx',
-        'src/index.css'
+        'src/main.tsx'
       ],
       thresholds: {
         // Baseline mínimo actualizado (2026-02-15) para mantener gate

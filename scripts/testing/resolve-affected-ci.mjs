@@ -19,6 +19,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import process from 'node:process';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
@@ -76,9 +77,12 @@ function maxEscalation(left, right) {
   return leftValue >= rightValue ? left : right;
 }
 
-function matchPaths(paths, changedFiles) {
+function matchPaths(paths, changedFiles, excludePaths = []) {
   const patterns = Array.isArray(paths) ? paths.map(globToRegex) : [];
-  return changedFiles.some((file) => patterns.some((rx) => rx.test(file)));
+  const exclusions = Array.isArray(excludePaths) ? excludePaths.map(globToRegex) : [];
+  return changedFiles.some((file) =>
+    patterns.some((rx) => rx.test(file)) && !exclusions.some((rx) => rx.test(file))
+  );
 }
 
 export function evaluateAffectedChangeSet(config, changedFiles) {
@@ -88,7 +92,7 @@ export function evaluateAffectedChangeSet(config, changedFiles) {
   const commands = new Set();
 
   for (const [groupName, group] of Object.entries(config.groups || {})) {
-    const matched = matchPaths(group.paths, changedFiles);
+    const matched = matchPaths(group.paths, changedFiles, group.excludePaths);
     matchedGroups[groupName] = matched;
     if (!matched) continue;
     selectedGroups.push(groupName);

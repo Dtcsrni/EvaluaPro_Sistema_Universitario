@@ -50,6 +50,8 @@ The module workflows remain available through `workflow_dispatch` for focused di
 - `CI Portal Module` -> portal typecheck
 - `CI Docs Module` -> SDD audit
 
+The affected-test map may use `excludePaths` to subtract a narrow set from a broad path group when a more specific group owns those files. Coverage runner changes select their focused contract tests through `coverage_runner`; they do not by themselves escalate to the full backend or OMR gates.
+
 Policy:
 - Automatic module validation runs only through `CI Checks`; the manual workflows must not duplicate automatic PR/main gates.
 - Full coverage runs only on an explicit `workflow_dispatch` with `force_full_ci=true`; it is excluded from PR and scheduled runs due to its runtime.

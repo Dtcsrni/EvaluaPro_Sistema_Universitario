@@ -4,8 +4,6 @@
     "backend": {
       "paths": [
         "apps/backend/**",
-        "scripts/testing/run-backend-coverage-batches.mjs",
-        "scripts/tests/backend-coverage-batches.test.mjs",
         "omr_samples_tv*/**"
       ],
       "commands": [
@@ -13,6 +11,20 @@
         "npm -C apps/backend run typecheck",
         "npm run test:backend:ci",
         "npm -C apps/backend run build"
+      ]
+    },
+    "coverage_runner": {
+      "paths": [
+        "scripts/testing/run-backend-test-batches.mjs",
+        "scripts/testing/run-backend-coverage-batches.mjs",
+        "scripts/testing/source-tree-identity.mjs",
+        "scripts/tests/affected-ci-resolver.test.mjs",
+        "scripts/tests/backend-test-batches.test.mjs",
+        "scripts/tests/backend-coverage-batches.test.mjs",
+        "scripts/tests/source-tree-identity.test.mjs"
+      ],
+      "commands": [
+        "node --test scripts/tests/affected-ci-resolver.test.mjs scripts/tests/backend-test-batches.test.mjs scripts/tests/backend-coverage-batches.test.mjs scripts/tests/source-tree-identity.test.mjs"
       ]
     },
     "backend_omr": {
@@ -191,15 +203,28 @@
     "ci_tooling": {
       "paths": [
         "package.json",
+        "vitest.base.ts",
+        "apps/**/vitest.config.ts",
         "scripts/testing/**",
         "scripts/tests/ci-workflow-contract.test.mjs",
         "scripts/tests/candidate-clean-guard.test.mjs",
-        "scripts/tests/affected-ci-resolver.test.mjs",
+        "scripts/tests/vitest-cache-isolation.test.mjs",
         ".github/workflows/ci*.yml",
         "ci/**"
       ],
+      "excludePaths": [
+        "scripts/testing/run-backend-test-batches.mjs",
+        "scripts/testing/run-backend-coverage-batches.mjs",
+        "scripts/testing/source-tree-identity.mjs",
+        "scripts/tests/affected-ci-resolver.test.mjs",
+        "scripts/tests/backend-test-batches.test.mjs",
+        "scripts/tests/backend-coverage-batches.test.mjs",
+        "scripts/tests/source-tree-identity.test.mjs"
+      ],
       "commands": [
         "npm run pipeline:contract:check",
+        "npm run test:tdd:enforcement:ci",
+        "npm run test:vitest:cache-isolation",
         "npm run test:security:policy"
       ],
       "escalate": "full-extended"
@@ -252,9 +277,13 @@
     },
     "docs": {
       "paths": [
-        "docs/**"
+        "docs/**",
+        "scripts/sdd-audit.mjs",
+        "scripts/tests/sdd-audit.test.mjs"
       ],
       "commands": [
+        "npm run sdd:audit",
+        "npm run test:sdd:policy",
         "npm run docs:generate",
         "npm run docs:check",
         "npm run diagramas:check",
@@ -372,6 +401,7 @@
         "release",
         "shared",
         "ci_tooling",
+        "coverage_runner",
         "updater"
       ]
     },

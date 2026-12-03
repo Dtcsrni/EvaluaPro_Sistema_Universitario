@@ -7,10 +7,12 @@
 // Configuracion Vitest del portal alumno.
 import { defineConfig } from 'vitest/config';
 import { baseVitestConfig } from '../../vitest.base';
+import { getVitestFsModuleCachePath } from '../../scripts/testing/vitest-cache-path.mjs';
 
 export default defineConfig({
   test: {
     ...baseVitestConfig,
+    fsModuleCachePath: getVitestFsModuleCachePath(import.meta.url),
     environment: 'node',
     include: ['tests/**/*.test.ts'],
     setupFiles: ['tests/setup.ts'],

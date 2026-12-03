@@ -178,8 +178,11 @@ test('cada lote de Vitest aísla su caché filesystem por ejecución y namespace
     assert.ok(value, `falta caché de módulos aislada para ${name}`);
     const cachePath = path.resolve(value.slice('--fsModuleCachePath='.length));
     assert.equal(path.basename(cachePath), name, `${name} debe tener su propio subdirectorio`);
-    const relative = path.relative(path.resolve('node_modules/.vitest-cache/evaluapro'), cachePath);
+    const cacheRoot = path.resolve('apps/backend/.vitest-cache/evaluapro');
+    const relative = path.relative(cacheRoot, cachePath);
     assert.ok(!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`));
+    assert.equal(cachePath.includes(`${path.sep}node_modules${path.sep}`), false,
+      'la caché backend no debe atravesar el junction node_modules');
     assert.deepEqual(relative.split(path.sep).slice(0, 2), ['backend-coverage', 'coverage-run-one']);
     return cachePath;
   });

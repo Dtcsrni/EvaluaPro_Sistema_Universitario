@@ -3,7 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { cargarVariablesEnvDesdeArchivo, obtenerClavesEnvAutoritativas } from './runtime-env.mjs';
+import {
+  cargarVariablesEnvDesdeArchivo,
+  leerVariablesEnvDesdeArchivo,
+  obtenerClavesEnvAutoritativas,
+  obtenerClavesEnvIgnorar,
+  obtenerClavesEnvLimpiarSiAusentes,
+  resolverContextoEnvRuntime
+} from './runtime-env.mjs';
 
 if (!process.argv.includes('--use-installed-database')) {
   throw new Error('Este arranque usa la base configurada en la instalación; confirma con --use-installed-database.');
@@ -18,10 +25,14 @@ if (!fs.existsSync(envPath)) {
   throw new Error('No se encontró la configuración local de EvaluaPro para iniciar la API.');
 }
 
-process.env.NODE_ENV ||= 'production';
-process.env.EVALUAPRO_FLAVOR ||= 'docente-local';
+const valoresInstalados = leerVariablesEnvDesdeArchivo(envPath);
+const runtime = resolverContextoEnvRuntime(valoresInstalados, process.env, { installedEnvPresent: true });
+process.env.NODE_ENV = runtime.nodeEnv;
+process.env.EVALUAPRO_FLAVOR = runtime.flavor;
 cargarVariablesEnvDesdeArchivo(envPath, process.env, {
-  overrideKeys: obtenerClavesEnvAutoritativas({ nodeEnv: process.env.NODE_ENV, flavor: process.env.EVALUAPRO_FLAVOR })
+  overrideKeys: obtenerClavesEnvAutoritativas(runtime),
+  clearMissingKeys: obtenerClavesEnvLimpiarSiAusentes(runtime),
+  ignoreKeys: obtenerClavesEnvIgnorar(runtime)
 });
 process.chdir(sourceRoot);
 

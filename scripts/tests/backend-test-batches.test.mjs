@@ -6,6 +6,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -19,6 +20,17 @@ import {
   resolveBatchConcurrency as resolveCoverageConcurrency,
   runBatches as runCoverageBatches
 } from '../testing/run-backend-coverage-batches.mjs';
+
+test('todos los resúmenes del runner conservan la identidad capturada antes de ejecutar pruebas', () => {
+  const source = readFileSync(new URL('../testing/run-backend-coverage-batches.mjs', import.meta.url), 'utf8');
+  const summaryWrites = source.match(/JSON\.stringify\(\{\s*startedAt,\s*sourceIdentity,/gu) ?? [];
+
+  assert.match(source, /async function requireSourceIdentity\(startedAt, startedAtMs\)/);
+  assert.match(source, /const sourceIdentity = await requireSourceIdentity\(startedAt, startedAtMs\)/);
+  assert.match(source, /const sourceIdentity = await captureSourceTreeIdentity\(rootDir\)/);
+  assert.match(source, /if \(sourceIdentity\.available\) return sourceIdentity/);
+  assert.equal(summaryWrites.length, 4, 'las rutas full, differential, skip y failure deben persistir la identidad');
+});
 
 test('backend test batches valida concurrencia acotada para runners reproducibles', () => {
   assert.equal(resolveBatchConcurrency(undefined), 2);
@@ -189,7 +201,9 @@ test('backend test batches aisla la caché filesystem por ejecución, lote y nam
     assert.ok(value, `falta caché filesystem para ${name}`);
     const cachePath = path.resolve(value.slice('--fsModuleCachePath='.length));
     assert.equal(path.basename(cachePath), name);
-    const relative = path.relative(path.resolve('node_modules/.vitest-cache/evaluapro'), cachePath);
+    const cacheRoot = path.resolve('apps/backend/.vitest-cache/evaluapro');
+    const relative = path.relative(cacheRoot, cachePath);
+    assert.ok(!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`));
     assert.deepEqual(relative.split(path.sep).slice(0, 2), ['backend-tests', 'backend-run-one']);
     return cachePath;
   });
@@ -198,6 +212,7 @@ test('backend test batches aisla la caché filesystem por ejecución, lote y nam
   const anotherBackendCachePath = path.resolve(anotherBackendRun.batches[0].args.find((arg) => arg.startsWith('--fsModuleCachePath=')).slice('--fsModuleCachePath='.length));
 
   assert.equal(new Set(backendCachePaths).size, backendPlan.batches.length);
+  assert.ok(backendCachePaths.every((cachePath) => !cachePath.includes(`${path.sep}node_modules${path.sep}`)));
   assert.notEqual(backendCachePaths[0], coverageCachePath, 'los dos runners nunca deben compartir caché');
   assert.notEqual(backendCachePaths[0], anotherBackendCachePath, 'dos ejecuciones normales concurrentes nunca deben compartir caché');
   assert.ok(toTestArgs(backendPlan.batches[0]).some((arg) => arg.startsWith('--fsModuleCachePath=')));

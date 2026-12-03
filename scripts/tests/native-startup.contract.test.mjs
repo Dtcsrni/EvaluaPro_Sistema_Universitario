@@ -24,9 +24,12 @@ test('el arranque nativo evita duplicar API o web cuando el puerto ya está ocup
 });
 
 test('el launcher nativo recarga configuración Classroom del .env frente a un supervisor obsoleto', () => {
+  const worktreeLauncher = fs.readFileSync(path.join(root, 'scripts', 'start-api-local-worktree.mjs'), 'utf8');
   assert.match(nativeLauncher, /overrideKeys:\s*obtenerClavesEnvAutoritativas\(/);
   assert.match(nativeLauncher, /clearMissingKeys:\s*obtenerClavesEnvLimpiarSiAusentes\(/);
   assert.match(nativeLauncher, /ignoreKeys:\s*obtenerClavesEnvIgnorar\(/);
+  assert.match(worktreeLauncher, /clearMissingKeys:\s*obtenerClavesEnvLimpiarSiAusentes\(/,
+    'el launcher worktree sobre la base instalada debe limpiar secretos heredados ausentes');
   assert.match(nativeLauncher, /leerVariablesEnvDesdeArchivo\(envPath\)/);
   assert.match(nativeLauncher, /resolverContextoEnvRuntime\(valoresInstalados, process\.env,\s*\{\s*installedEnvPresent: fs\.existsSync\(envPath\)/);
   assert.match(nativeLauncher, /process\.env\.NODE_ENV = runtime\.nodeEnv/);
@@ -38,7 +41,7 @@ test('el launcher nativo recarga configuración Classroom del .env frente a un s
   assert.match(runtimeEnv, /export function obtenerClavesEnvIgnorar/);
   assert.match(runtimeEnv, /'EVALUAPRO_FLAVOR'/);
   assert.match(runtimeEnv, /processEnv\.EVALUAPRO_E2E_BUILD === '1'[\s\S]*processEnv\.NODE_ENV[\s\S]*'test'/);
-  assert.doesNotMatch(runtimeEnv, /'GOOGLE_CLASSROOM_CLIENT_SECRET'/);
+  assert.match(runtimeEnv, /CLAVES_CLASSROOM_RUNTIME[\s\S]*'GOOGLE_CLASSROOM_CLIENT_SECRET'/);
   assert.doesNotMatch(runtimeEnv, /'GOOGLE_CLASSROOM_REDIRECT_URI'/);
   assert.match(runtimeEnv, /nodeEnv[\s\S]*production[\s\S]*flavor[\s\S]*docente-local/);
   assert.match(msiBuilder, /@primno\/dpapi\/prebuilds\/win32-x64/);

@@ -1,8 +1,8 @@
 ---
 id: SPEC-053
 titulo: Guardrails de configuracion y runtime para Google OAuth y Classroom
-version: 1.2.0
-fecha: 2026-12-01
+version: 1.5.0
+fecha: 2026-12-02
 autor: EvaluaPro Team
 modulo: autenticacion, integraciones_classroom, instalador_burn
 estado: approved
@@ -30,6 +30,9 @@ Impedir que una instalacion o reparacion degrade silenciosamente Google OAuth o 
 - **REQ-010:** El launcher instalado debe cargar los valores no vacios del `.env` aunque el proceso padre herede variables vacias.
 - **REQ-011:** En producción `docente-local`, el `.env` instalado prevalece para los parámetros operativos Classroom (`CLASSROOM_ENABLED` y la llave heredada usada solo para migración) incluso si el supervisor de escritorio persistente hereda valores no vacíos obsoletos. El Client ID Desktop es configuración pública versionada del producto; la carga no debe borrar ni reautorizar la sesión OAuth persistida.
 - **REQ-012:** La vinculación Classroom solicita consentimiento OAuth explícito solo cuando no existe un refresh token persistido y activo para la misma identidad Google; conserva `access_type=offline`, los scopes de solo lectura y el fallback seguro al token persistido. Sin refresh token nuevo ni uno persistido reutilizable, no se activa ni guarda el vínculo.
+- **REQ-013:** El configurador local de Classroom trata `GOOGLE_CLASSROOM_CLIENT_SECRET` como opcional para OAuth Desktop. Si el argumento se omite, preserva un valor existente y no agrega la variable a una configuración nueva; solo una solicitud explícita con valor vacío puede borrarlo. Nunca imprime el valor.
+- **REQ-014:** En producción `docente-local`, si `GOOGLE_CLASSROOM_CLIENT_SECRET` está configurado en el `.env` instalado, ese valor prevalece sobre cualquier valor heredado por el supervisor para el proceso API. El valor sigue siendo opcional, se mantiene separado de `GOOGLE_DESKTOP_CLIENT_SECRET` y nunca se imprime ni se registra.
+- **REQ-015:** En producción `docente-local`, si `GOOGLE_CLASSROOM_CLIENT_SECRET` no está definido o está vacío en el `.env` instalado, los launchers nativo y de worktree que usan la base instalada eliminan cualquier valor heredado antes de iniciar la API. Otros flavors conservan su precedencia propia.
 
 > Actualización de arquitectura: para el login docente de `docente-local`, el requisito histórico de configurar `GOOGLE_OAUTH_CLIENT_ID` / `VITE_GOOGLE_CLIENT_ID` queda supersedido por [SPEC-126](SPEC-126_google_desktop_login_docente_local.spec.md), que usa OAuth Desktop + PKCE y conserva GIS web solo como compatibilidad.
 
@@ -46,6 +49,9 @@ Impedir que una instalacion o reparacion degrade silenciosamente Google OAuth o 
 9. Tras editar el `.env` mientras el supervisor sigue abierto, un nuevo runtime API toma el último bloque de configuración Classroom instalado y conserva la sesión OAuth persistida sin solicitar consentimiento de nuevo.
 10. Al conectar por primera vez o recuperar una integración sin refresh token reutilizable, el URL OAuth incluye `prompt=consent`; al reconectar una integración activa con token de la misma identidad no fuerza consentimiento ni agrega scopes.
 11. El callback solo persiste la integración después de validar el `googleSub` y obtener un refresh token nuevo o recuperar el ya persistido para esa misma identidad.
+12. Configurar Classroom Desktop sin proporcionar client secret finaliza correctamente, no exige ni agrega esa variable cuando no existía, conserva un valor previo cuando se omite y permite limpiar solo cuando se entrega explícitamente vacío.
+13. En producción local, un valor OAuth Classroom heredado distinto queda sustituido por el valor instalado; sin valor instalado, el secreto continúa siendo opcional. Ninguna salida de diagnóstico contiene el valor.
+14. Si el secreto está ausente o vacío en el `.env` instalado, ambos launchers inician sin `GOOGLE_CLASSROOM_CLIENT_SECRET` heredado; si está presente, cargan el valor instalado. El comportamiento no afecta otros flavors.
 
 ## Matriz de Trazabilidad
 
@@ -60,6 +66,9 @@ Impedir que una instalacion o reparacion degrade silenciosamente Google OAuth o 
 | REQ-010 | El runtime instalado carga variables operativas no vacías | `scripts/tests/runtime-env.test.mjs` | Completado |
 | REQ-011 | La configuración instalada prevalece sin borrar el vínculo OAuth | `scripts/tests/runtime-env.test.mjs` | Completado |
 | REQ-012 | Consentimiento condicional, identidad y fallback al refresh token persistido | `apps/backend/tests/servicioClassroomGoogle.test.ts` | Verificado localmente |
+| REQ-013 | El configurador no exige ni sobrescribe un client secret opcional | `scripts/tests/classroom-doctor.test.mjs` | Verificado localmente |
+| REQ-014 | El secreto opcional Classroom del `.env` instalado prevalece sobre el heredado | `scripts/tests/runtime-env.test.mjs` | Verificado localmente |
+| REQ-015 | Se limpia el secreto opcional heredado cuando falta en instalación local y se preserva en otros flavors | `scripts/tests/runtime-env.test.mjs`, `scripts/tests/native-startup.contract.test.mjs` | Verde local 19/19; CI del SHA candidato pendiente |
 
 ## Riesgos y limites
 
