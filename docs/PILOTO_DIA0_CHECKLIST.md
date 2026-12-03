@@ -70,7 +70,7 @@ Objetivo: dejar operativo el piloto (1 institucion, 1-3 docentes) con backend lo
   - [ ] Si OAuth/Google habilitado: `GOOGLE_OAUTH_CLIENT_ID`
   - [ ] Si OAuth requerido en sitio: `REQUIRE_GOOGLE_OAUTH=1`
   - [ ] Si se usará Google para snapshots locales: `EVALUAPRO_BACKUP_CIFRADO_SECRETO` igual en todos los equipos del docente
-  - [ ] Si Classroom habilitado: `GOOGLE_CLASSROOM_CLIENT_ID`, `GOOGLE_CLASSROOM_CLIENT_SECRET`, `GOOGLE_CLASSROOM_REDIRECT_URI`
+  - [ ] Si Classroom habilitado: `GOOGLE_CLASSROOM_CLIENT_ID` del tipo Desktop; PKCE usa callback loopback dinámico y no requiere `GOOGLE_CLASSROOM_CLIENT_SECRET` ni redirect URI fija
   - [ ] `CORREO_MODULO_ACTIVO` (`0`/`1`)
   - [ ] Si correo activo: `NOTIFICACIONES_WEBHOOK_URL` y `NOTIFICACIONES_WEBHOOK_TOKEN`
   - [ ] Si licencia requerida: `TenantId` + `CodigoActivacion` en Installer Hub

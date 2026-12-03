@@ -27,7 +27,7 @@ const CLASSROOM_SCOPES = [
   'https://www.googleapis.com/auth/documents.readonly'
 ];
 
-const MENSAJE_CLIENT_SECRET_FALTANTE = 'Google rechazó el intercambio por client_secret_missing. Aunque Google documenta client_secret como opcional para clientes Desktop, este intercambio lo solicitó. Verifica que GOOGLE_CLASSROOM_CLIENT_ID corresponda al cliente Desktop de Classroom; si el .env local omite GOOGLE_CLASSROOM_CLIENT_SECRET, configúralo en esa instalación y reinicia su API antes de reintentar. No incluyas su valor en logs o mensajes. El vínculo existente se conserva.';
+const MENSAJE_CLIENT_SECRET_FALTANTE = 'Google respondió client_secret_missing durante el intercambio OAuth. EvaluaPro usa un cliente de Escritorio con PKCE y no necesita un secreto por instalación. No agregues ni compartas GOOGLE_CLASSROOM_CLIENT_SECRET. Verifica que la instalación esté actualizada y que la credencial del proyecto siga siendo de tipo Escritorio. El vínculo existente se conserva; si el error persiste, informa el código client_secret_missing sin incluir tokens ni secretos.';
 
 const STATE_EXPIRA_SEGUNDOS = 10 * 60;
 const CLASSROOM_REQUEST_TIMEOUT_MS = configuracion.classroomRequestTimeoutMs ?? 15_000;
@@ -163,14 +163,12 @@ function obtenerConfigClassroom() {
 }
 
 function crearClienteOauth(clientId: string, redirectUri?: string) {
-  const clientSecret = String(configuracion.googleClassroomClientSecret || '').trim();
+  // El cliente Desktop es público. Ignorar cualquier secreto heredado evita
+  // convertir accidentalmente el flujo PKCE en autenticación de cliente web.
   return new OAuth2Client({
     clientId,
-    ...(clientSecret ? { clientSecret } : {}),
     redirectUri,
-    clientAuthentication: clientSecret
-      ? ClientAuthentication.ClientSecretPost
-      : ClientAuthentication.None
+    clientAuthentication: ClientAuthentication.None
   });
 }
 

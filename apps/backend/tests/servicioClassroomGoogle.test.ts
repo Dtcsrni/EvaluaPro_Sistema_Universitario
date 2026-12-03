@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 type ConfigParcial = Partial<{
   googleClassroomClientId: string;
+  googleClassroomClientSecret: string;
   googleOauthClientId: string;
   googleClassroomRedirectUri: string;
   classroomTokenCipherKey: string;
@@ -108,7 +109,7 @@ async function cargarModulo(opciones?: {
   vi.doMock('google-auth-library', () => ({
     OAuth2Client,
     CodeChallengeMethod: { S256: 'S256' },
-    ClientAuthentication: { None: 'None' }
+    ClientAuthentication: { None: 'None', ClientSecretPost: 'ClientSecretPost' }
   }));
   vi.doMock('jsonwebtoken', () => ({ default: { sign: jwtSign, verify: jwtVerify } }));
   vi.doMock('../src/modulos/modulo_integraciones_classroom/modeloIntegracionClassroom', () => ({
@@ -165,6 +166,36 @@ describe('servicioClassroomGoogle', () => {
     callback.searchParams.set('error', 'access_denied');
     callback.searchParams.set('iss', 'https://accounts.google.com');
     expect((await fetch(callback)).status).toBe(400);
+  });
+
+  it('ignora secretos heredados y nunca los envía al cliente OAuth Desktop', async () => {
+    const { mod, OAuth2Client } = await cargarModulo({
+      config: { googleClassroomClientSecret: 'legacy-client-secret' },
+      integracion: {
+        findOne: vi.fn((query: { activo?: boolean }) => query.activo === true
+          ? Promise.resolve({
+            _id: 'int-desktop-secret', googleSub: 'google-user-77',
+            refreshTokenCifrado: 'dpapi:test:refresh', activo: true
+          })
+          : { lean: vi.fn().mockResolvedValue(null) })
+      }
+    });
+    const resultado = await mod.construirUrlOauthClassroom('docente-42', {
+      loginHint: 'docente@cuh.mx', expectedGoogleSub: 'google-user-77'
+    });
+
+    expect(OAuth2Client).toHaveBeenCalledWith({
+      clientId: configBase.googleClassroomClientId,
+      redirectUri: resultado.redirectUri,
+      clientAuthentication: 'None'
+    });
+    await expect(mod.obtenerTokenAccesoClassroom('docente-42')).resolves.toBe('access-token-123');
+    expect(OAuth2Client).toHaveBeenNthCalledWith(2, {
+      clientId: configBase.googleClassroomClientId,
+      redirectUri: undefined,
+      clientAuthentication: 'None'
+    });
+    expect(JSON.stringify(OAuth2Client.mock.calls)).not.toContain('legacy-client-secret');
   });
 
   it('no fuerza consentimiento si ya hay refresh token activo de la misma identidad', async () => {
@@ -287,7 +318,7 @@ describe('servicioClassroomGoogle', () => {
     expect(integracion.updateOne).not.toHaveBeenCalled();
   });
 
-  it('explica sin revelar el detalle del proveedor cuando el cliente OAuth exige secret', async () => {
+  it('indica que el cliente Desktop no requiere secret cuando Google devuelve client_secret_missing', async () => {
     const { mod, oauth, integracion } = await cargarModulo({
       oauth: { getToken: vi.fn().mockRejectedValue({
         response: { status: 400, data: { error: 'invalid_request', error_description: 'client_secret missing; private provider text' } }
@@ -304,10 +335,11 @@ describe('servicioClassroomGoogle', () => {
     const respuesta = await fetch(callback);
     const html = await respuesta.text();
     expect(respuesta.status).toBe(400);
-    expect(html).toContain('Google rechazó el intercambio por client_secret_missing');
-    expect(html).toContain('GOOGLE_CLASSROOM_CLIENT_SECRET');
-    expect(html).toContain('reinicia su API');
-    expect(html).toContain('Desktop');
+    expect(html).toContain('client_secret_missing');
+    expect(html).toContain('cliente de Escritorio con PKCE');
+    expect(html).toContain('no necesita un secreto por instalación');
+    expect(html).toContain('No agregues ni compartas GOOGLE_CLASSROOM_CLIENT_SECRET');
+    expect(html).toContain('El vínculo existente se conserva');
     expect(html).not.toContain('private provider text');
     expect(integracion.updateOne).not.toHaveBeenCalled();
     expect(oauth.getToken).toHaveBeenCalledOnce();
@@ -421,7 +453,7 @@ describe('servicioClassroomGoogle', () => {
     );
   });
 
-  it('orienta corregir la configuración local si Google devuelve client_secret_missing al renovar', async () => {
+  it('no recomienda agregar secretos si Google devuelve client_secret_missing al renovar', async () => {
     const { mod, logMock, integracion } = await cargarModulo({
       oauth: { getAccessToken: vi.fn().mockRejectedValue({
         response: { status: 400, data: { error: 'invalid_request', error_description: 'client_secret missing; private provider detail' } }
@@ -434,10 +466,10 @@ describe('servicioClassroomGoogle', () => {
     const error = await mod.obtenerTokenAccesoClassroom('docente-oauth-config').catch((value: unknown) => value as Error & { codigo?: string });
     expect(error).toMatchObject({
       codigo: 'CLASSROOM_CLIENTE_OAUTH_INVALIDO',
-      message: expect.stringContaining('Google rechazó el intercambio por client_secret_missing')
+      message: expect.stringContaining('Google respondió client_secret_missing')
     });
-    expect(error.message).toContain('GOOGLE_CLASSROOM_CLIENT_SECRET');
-    expect(error.message).toContain('reinicia su API');
+    expect(error.message).toContain('no necesita un secreto por instalación');
+    expect(error.message).toContain('No agregues ni compartas GOOGLE_CLASSROOM_CLIENT_SECRET');
     expect(logMock).toHaveBeenCalledWith('error', 'Falló la renovación OAuth de Google Classroom', expect.objectContaining({
       providerHint: 'client_secret_missing'
     }));
