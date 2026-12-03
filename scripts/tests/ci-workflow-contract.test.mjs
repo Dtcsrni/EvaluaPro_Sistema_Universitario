@@ -295,6 +295,25 @@ test('gate estable valida CI Checks y el instalador sobre el SHA candidato, sin 
   assert.doesNotMatch(workflow, /needs\.stable_gate\.outputs\.installer_run_id/);
 });
 
+test('gate estable cubre el SHA candidato y usa evidencia Classroom versionada', () => {
+  const workflow = fs.readFileSync(path.join(workflowDir, 'release-stable-gate.yml'), 'utf8');
+  const coverageStepStart = workflow.indexOf('name: Ejecutar cobertura completa del SHA candidato');
+  const qaStepStart = workflow.indexOf('name: Generar evidencia QA completa del SHA candidato');
+  const validateStepStart = workflow.indexOf('name: Ejecutar gate estable');
+  const coverageStep = workflow.slice(coverageStepStart, workflow.indexOf('\n      - name:', coverageStepStart + 1));
+  const validateStep = workflow.slice(validateStepStart, workflow.indexOf('\n      - name:', validateStepStart + 1));
+
+  assert.ok(coverageStepStart >= 0, 'la release estable debe ejecutar cobertura completa');
+  assert.ok(qaStepStart > coverageStepStart, 'la cobertura debe terminar antes de generar el manifiesto QA');
+  assert.ok(validateStepStart > qaStepStart, 'la decisión estable debe ejecutarse después de cobertura y QA');
+  assert.match(coverageStep, /working-directory:\s*candidate/);
+  assert.match(coverageStep, /npm run test:coverage:ci/);
+  assert.match(coverageStep, /assert-candidate-clean\.mjs/);
+  assert.match(validateStep, /EVIDENCE_DIR="\$\{EVIDENCE_DIR:-docs\/release\/evidencias\/\$TARGET_VERSION\}"/);
+  assert.match(validateStep, /--classroom-e2e-manual=\$EVIDENCE_DIR\/classroom-e2e-real\.json/);
+  assert.match(validateStep, /--evidence-dir=\$EVIDENCE_DIR/);
+});
+
 test('escalacion full-extended ejecuta sus gates en PR antes del merge', () => {
   const workflow = fs.readFileSync(workflowPath, 'utf8');
   const jobs = [
