@@ -17,12 +17,13 @@ describe('GestionApiLocal', () => {
   it('muestra permisos solicitados y permite conceder un subconjunto explícito', async () => {
     vi.mocked(clienteApi.enviar).mockResolvedValueOnce({
       solicitudId: 'sol-1', nombreCliente: 'EvaluaPro CLI', permisosSolicitados: ['banco:leer', 'banco:gestionar'],
-      permisosDisponibles: ['banco:leer', 'banco:gestionar'], expiraEn: new Date(Date.now() + 60_000).toISOString()
+      permisosDisponibles: ['banco:leer', 'banco:gestionar'], expiraEn: new Date(Date.now() + 60_000).toISOString(), credencialesActivas: 2
     });
     render(<GestionApiLocal />);
     fireEvent.change(screen.getByLabelText('Código de autorización'), { target: { value: 'ABCDEFG2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Revisar solicitud' }));
     expect(await screen.findByText('EvaluaPro CLI')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('la más reciente se actualizará y las demás se revocarán');
     fireEvent.click(screen.getByLabelText('banco:gestionar'));
     fireEvent.click(screen.getByRole('button', { name: 'Autorizar permisos seleccionados' }));
     await waitFor(() => expect(clienteApi.enviar).toHaveBeenCalledWith('/autenticacion/api-clientes/solicitudes/resolver', {

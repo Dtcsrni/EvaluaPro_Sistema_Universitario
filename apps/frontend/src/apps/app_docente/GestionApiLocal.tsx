@@ -3,7 +3,7 @@ import { clienteApi } from './clienteApiDocente';
 import { Boton } from '../../ui/ux/componentes/Boton';
 import { InlineMensaje } from '../../ui/ux/componentes/InlineMensaje';
 
-type Inspeccion = { solicitudId: string; nombreCliente: string; permisosSolicitados: string[]; permisosDisponibles: string[]; expiraEn: string };
+type Inspeccion = { solicitudId: string; nombreCliente: string; permisosSolicitados: string[]; permisosDisponibles: string[]; expiraEn: string; credencialesActivas: number };
 type Credencial = { id: string; nombre: string; permisos: string[]; createdAt: string; lastUsedAt: string | null; expiresAt: string; revokedAt: string | null };
 
 export function GestionApiLocal() {
@@ -74,6 +74,9 @@ export function GestionApiLocal() {
       </div>
       {inspeccion && <div role="group" aria-label="Consentimiento de API local">
         <p><strong>{inspeccion.nombreCliente}</strong> solicita acceso hasta {new Date(inspeccion.expiraEn).toLocaleTimeString()}.</p>
+        {inspeccion.credencialesActivas > 0 && <p className="nota" role="status">
+          {inspeccion.credencialesActivas === 1 ? 'Ya hay una credencial activa' : `Ya hay ${inspeccion.credencialesActivas} credenciales activas`} con este nombre. Al autorizar, la más reciente se actualizará y las demás se revocarán; el cliente tendrá que guardar la nueva credencial.
+        </p>}
         <fieldset><legend>Permisos que concederás</legend>
           {inspeccion.permisosDisponibles.map((permiso) => <label key={permiso} className="cuenta-foto-perfil__acciones">
             <input type="checkbox" checked={seleccionados.includes(permiso)} onChange={(event) => setSeleccionados((actuales) => event.target.checked ? [...actuales, permiso] : actuales.filter((item) => item !== permiso))} />{permiso}

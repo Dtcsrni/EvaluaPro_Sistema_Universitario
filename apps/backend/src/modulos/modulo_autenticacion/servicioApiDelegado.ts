@@ -22,6 +22,7 @@ export const PERMISOS_API_DELEGABLES = [
   'omr:analizar',
   'calificaciones:calificar',
   'evaluaciones:leer',
+  'classroom:conectar',
   'classroom:pull',
   'analiticas:leer'
 ] as const;
@@ -173,6 +174,14 @@ export function resolverSolicitudApiLocal(input: {
   solicitud.credencialId = input.credencialId;
   solicitud.refreshToken = input.refreshToken;
   return { estado: 'aprobada' as const, credencialId: input.credencialId, permisos };
+}
+
+export function cancelarSolicitudApiLocal(solicitudId: string) {
+  const solicitud = solicitudes.get(solicitudId);
+  if (!solicitud || solicitud.estado !== 'aprobada') return;
+  solicitud.estado = 'denegada';
+  solicitud.refreshToken = undefined;
+  solicitud.credencialId = undefined;
 }
 
 export function intercambiarSolicitudApiLocal(input: { solicitudId: string; codeVerifier: string }, now = Date.now()) {

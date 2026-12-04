@@ -1,0 +1,287 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "f76e7eed-7de0-43b9-9fd6-c313a2b86eec",
+  "status": "final",
+  "generatedAt": "2026-12-04T15:53:41.838Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "OpenAI",
+    "kind": "assistant",
+    "channel": "desktop"
+  },
+  "request": {
+    "summary": "Simplificar autorización API local y firma del instalador, conservando mínimo privilegio, TDD/SDD y validación local."
+  },
+  "objective": "Consolidar scopes y credenciales API por cliente sin autoaprobación y permitir preparar el instalador docente-local con una sola orden de firma segura.",
+  "scope": [
+    "Catálogo delegable API, autorización completa por defecto y perfiles reducidos explícitos.",
+    "Reutilización de credencial por docente/cliente, revocación de duplicados y expiración deslizante.",
+    "Vista de consentimiento que explica reemplazo de credenciales.",
+    "Comando único local de build y firma Authenticode; el firmador regenera hashes/manifiesto una sola vez al final, sin TSA externo.",
+    "Pruebas locales focales y verificación de estado de runtime/respaldos."
+  ],
+  "constraints": [
+    "No exponer ni reutilizar el código OAuth que aparece en una pestaña.",
+    "No escribir notas ni realizar mutaciones Classroom.",
+    "No incluir scopes cuenta:* ni autoaprobación API.",
+    "No publicar release estable ni cambiar versión sin gates completos.",
+    "Conservar reportes QA, .tmp ajenos y artefactos locales preexistentes."
+  ],
+  "actions": [
+    {
+      "type": "tdd_api_auth",
+      "summary": "La prueba sin scopes falló primero; tras la implementación, SDK/CLI solicitan el catálogo, el backend consolida credenciales y renueva TTL, y UI anuncia reemplazos.",
+      "timestamp": "2026-12-04T15:01:36.917Z",
+      "status": "ok"
+    },
+    {
+      "type": "tdd_signing",
+      "summary": "La prueba del flujo único falló por archivo ausente; después se implementó build→firma local y se quitó una llamada redundante a hashes porque el firmador ya los regenera post-firma. Prueba de contrato 1/1 pasa.",
+      "timestamp": "2026-12-04T15:01:36.917Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Validación focal: backend API 5/5, UI 1/1, cliente/sesión/firma 70/70; release policy 80/80, pipeline 93/93, lint/typecheck/API contract/SDD/TDD/WCAG en verde.",
+      "timestamp": "2026-12-04T15:01:36.917Z",
+      "status": "ok"
+    },
+    {
+      "type": "installer_contract_environment",
+      "summary": "Suite completa de contrato Installer: 182 pasaron, 18 skipped y un caso ACL falló con TEMP del sandbox; el mismo caso pasó con PowerShell elevado y TEMP real de Windows.",
+      "timestamp": "2026-12-04T15:01:36.917Z",
+      "status": "omitido"
+    },
+    {
+      "type": "local_runtime",
+      "summary": "GET API y UI respondieron HTTP 200; updater idle. No se instaló un candidato ni se ejecutó E2E Classroom en este turno.",
+      "timestamp": "2026-12-04T15:01:36.917Z",
+      "status": "omitido"
+    },
+    {
+      "type": "backup_cleanup",
+      "summary": "Con autorización explícita, se eliminaron tres snapshots antiguos del 23-nov-2026 (1,499,447,296 bytes cada uno; 4,498,341,888 bytes en total). Se conservó el snapshot más reciente de 1.2.32 (820,491,958 bytes) y startup-shortcuts.",
+      "timestamp": "2026-12-04T15:20:04.757Z",
+      "status": "ok"
+    },
+    {
+      "type": "classroom_readonly_preflight",
+      "summary": "Cliente API local autenticado con 10 scopes; GET estado Classroom devolvió conectado=false e identidadCoincidente=false. Se detuvo antes de listar cursos o actividades, sin importar ni escribir.",
+      "timestamp": "2026-12-04T15:53:40.363Z",
+      "status": "ok"
+    },
+    {
+      "type": "isolated_temp_cleanup",
+      "summary": "Se retiraron únicamente el build local-e2e y outputs/config temporales responsive verificados. Se conservaron el clon de QA, los PDFs/DB y runtime-recovery.",
+      "timestamp": "2026-12-04T15:53:40.368Z",
+      "status": "ok"
+    },
+    {
+      "type": "pull_request_gates",
+      "summary": "PR #351: CI Checks, Security CodeQL e Installer Windows terminaron success; E2E completa y Edge pasaron. La firma Authenticode se omitió por evento pull_request.",
+      "timestamp": "2026-12-04T15:53:40.368Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "AGENTS.md",
+      "docs/POLITICA_SDD.md",
+      "docs/POLITICA_TDD.md",
+      "docs/IA_TRAZABILIDAD_AGENTES.md",
+      "scripts/api/openapi.json",
+      "scripts/api/CRUD_CATALOG.md"
+    ],
+    "changed": [
+      "apps/backend/src/modulos/modulo_autenticacion/controladorApiDelegado.ts",
+      "apps/backend/src/modulos/modulo_autenticacion/rutasAutenticacion.ts",
+      "apps/backend/src/modulos/modulo_autenticacion/servicioApiDelegado.ts",
+      "apps/backend/tests/integracion/autenticacionApiBootstrap.test.ts",
+      "apps/frontend/src/apps/app_docente/GestionApiLocal.tsx",
+      "apps/frontend/tests/gestionApiLocal.test.tsx",
+      "scripts/api/evaluapro-client.mjs",
+      "scripts/api/sesion-local-auth.mjs",
+      "scripts/api/sesion-local.mjs",
+      "scripts/api/README.md",
+      "scripts/tests/api-session-permissions.test.mjs",
+      "scripts/tests/evaluapro-client.test.mjs",
+      "scripts/prepare-installer-release.ps1",
+      "scripts/tests/installer-release-prepare.test.mjs",
+      "docs/specs/SPEC-175_api_local_credencial_unica_y_scopes.spec.md",
+      "docs/INSTALLER_HUB.md",
+      "package.json",
+      "docs/specs/release_stable_installer_firma.spec.md",
+      "docs/INSTALLER_HUB.md"
+    ],
+    "artifacts": [
+      "scripts/api/openapi.json",
+      "scripts/api/CRUD_CATALOG.md"
+    ]
+  },
+  "commands": [
+    {
+      "name": "api_auth_integration",
+      "command": "npx vitest run tests/integracion/autenticacionApiBootstrap.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 8080,
+      "resultSummary": "1 archivo, 5 pruebas pasaron.",
+      "timestamp": "2026-12-04T15:20:06.836Z"
+    },
+    {
+      "name": "frontend_api_consent",
+      "command": "npx vitest run tests/gestionApiLocal.test.tsx",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4130,
+      "resultSummary": "1 archivo, 1 prueba pasó.",
+      "timestamp": "2026-12-04T15:20:06.836Z"
+    },
+    {
+      "name": "client_auth_signing",
+      "command": "node --test scripts/tests/api-session-permissions.test.mjs scripts/tests/evaluapro-client.test.mjs scripts/tests/installer-release-prepare.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 411,
+      "resultSummary": "70 pruebas pasaron.",
+      "timestamp": "2026-12-04T15:20:06.836Z"
+    },
+    {
+      "name": "api_contract",
+      "command": "npm run api:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3408,
+      "resultSummary": "278 rutas, 316 operaciones; 82/82 modelos lifecycle; focal 2/2.",
+      "timestamp": "2026-12-04T15:20:06.836Z"
+    },
+    {
+      "name": "lint_typecheck_wcag",
+      "command": "npm run lint; npm run typecheck; npm run guard:wcag",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 60000,
+      "resultSummary": "workspace lint/typecheck pasaron; contraste 103/103.",
+      "timestamp": "2026-12-04T15:20:06.836Z"
+    },
+    {
+      "name": "release_policy",
+      "command": "npm run test:release:policy",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 9930,
+      "resultSummary": "80 pruebas pasaron y version check 1.2.32 alineada.",
+      "timestamp": "2026-12-04T15:20:06.836Z"
+    },
+    {
+      "name": "installer_contract",
+      "command": "node --test scripts/tests/installer-hub-contract.test.mjs scripts/tests/ci-workflow-contract.test.mjs scripts/tests/installer-release-prepare.test.mjs",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 38457,
+      "resultSummary": "182 pasaron, 18 skipped; caso ACL falló por herencia en TEMP sandbox; repetición aislada elevada pasó.",
+      "timestamp": "2026-12-04T15:20:06.836Z"
+    },
+    {
+      "name": "pipeline_contract",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 8522,
+      "resultSummary": "93 pruebas pasaron; pipeline contract OK.",
+      "timestamp": "2026-12-04T15:20:06.836Z"
+    },
+    {
+      "name": "sdd_tdd",
+      "command": "npm run sdd:audit; npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 12000,
+      "resultSummary": "SDD audit OK; enforcement TDD 8/8, repetidos tras actualizar el spec.",
+      "timestamp": "2026-12-04T15:20:06.836Z"
+    },
+    {
+      "name": "local_health",
+      "command": "Invoke-WebRequest GET /api/salud/live and UI /",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 340,
+      "resultSummary": "API/UI HTTP 200; Hub/API 1.2.31; sesión autenticada con 10 scopes; updater idle. No instalación en este turno.",
+      "timestamp": "2026-12-04T15:20:06.836Z"
+    },
+    {
+      "name": "installer_prepare_contract",
+      "command": "node --test scripts/tests/installer-release-prepare.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 100,
+      "resultSummary": "1/1: build antes de firma; hashes/manifiesto se regeneran por el firmador al final.",
+      "timestamp": "2026-12-04T15:20:06.836Z"
+    },
+    {
+      "name": "backup_cleanup",
+      "command": "PowerShell: inventario y retiro selectivo de snapshots antiguos",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4300,
+      "resultSummary": "Eliminados 3 snapshots antiguos (4,498,341,888 bytes); permanecen el último backup de 1.2.32 y startup-shortcuts.",
+      "timestamp": "2026-12-04T15:20:06.836Z"
+    },
+    {
+      "name": "classroom_readonly_preflight",
+      "command": "EvaluaproClient.preflight({ comprobarClassroom: true, requiredPermissions: [classroom:pull] })",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 5000,
+      "resultSummary": "API 1.2.31 autenticada; permiso classroom:pull satisfecho; Classroom connected=false e identityMatch=false. Sin consultas de cursos/actividades.",
+      "timestamp": "2026-12-04T15:53:41.838Z"
+    },
+    {
+      "name": "isolated_temp_cleanup",
+      "command": "Retiro selectivo de outputs temporales inspeccionados",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 5000,
+      "resultSummary": "Eliminados local-e2e-build y outputs/config responsive; preservados artefactos con datos/evidencia.",
+      "timestamp": "2026-12-04T15:53:41.838Z"
+    },
+    {
+      "name": "github_pr_gates",
+      "command": "PR #351: CI Checks, Security CodeQL, CI Installer Windows",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2100000,
+      "resultSummary": "3 workflows success; Installer E2E completa/Edge success; la firma se omitió para pull_request.",
+      "timestamp": "2026-12-04T15:53:41.838Z"
+    }
+  ],
+  "decisions": [
+    "Se conservan las aprobaciones docentes y PKCE; no se permiten scopes cuenta:* ni autoaprobación.",
+    "Una reautorización conserva la credencial activa más reciente, revoca duplicadas y reemplaza token/scopes dentro de transacción; vencidas no se cuentan como activas.",
+    "Authorize sin perfil pide catálogo delegable actual; --purpose y --permissions mantienen perfiles acotados.",
+    "La preparación local ejecuta build y firma; el firmador regenera hashes/manifiesto post-firma. No se duplica el paso de hashes y se rechaza TSA externo.",
+    "No subir versión: versión vigente 1.2.32 hasta completar todos los gates."
+  ],
+  "assumptions": [
+    "El usuario autorizó localmente la instalación y limpieza de respaldos, pero debe usarse un artefacto firmado asociado a un SHA exacto."
+  ],
+  "risks": [
+    "No se instaló artefacto de la rama: el PR omite firma Authenticode y no se creó/publicó una release estable.",
+    "La instalación local permanece en Hub/API 1.2.31; Classroom API status es connected=false e identityMatch=false, por lo que no se consultaron datos académicos.",
+    "El workflow_dispatch sin release_tag exige SHA igual al HEAD actual de main; después de integrar PR #351 se requiere despachar candidato firmado, validar hash/firma e instalar.",
+    "Suite Installer local combinada: 182 pasaron, 18 skipped y un caso ACL falló por herencia TEMP sandbox; ese caso aislado pasó con TEMP real de Windows."
+  ],
+  "nextStep": "El usuario pidió integrar los cambios: marcar PR #351 listo y fusionarlo tras los gates verdes, sin tag/release ni bump adicional. Luego ejecutar workflow_dispatch para el SHA exacto de main sin release_tag, verificar firma/hash, instalar en el runtime y comprobar que UI/API/Hub queden en la misma versión. Classroom E2E queda bloqueada hasta que GET estado reporte conectado=true e identidadCoincidente=true; no volver a pedir consentimiento ya concedido ni reutilizar el callback OAuth visible.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\classroom-e2e-92fa108c\\EvaluaPro",
+    "branch": "codex/simplify-api-auth-signing-20261204",
+    "commit": "f03b49ce",
+    "workingTreeStatus": "M docs/RELEASE_STATUS.md\n M docs/handoff/sesiones/2026-12-04/01a20b2a-f404-7f02-a6dd-9f010723a90f.json\n M docs/handoff/sesiones/2026-12-04/01a20b2a-f404-7f02-a6dd-9f010723a90f.md\n M docs/handoff/sesiones/2026-12-04/f76e7eed-7de0-43b9-9fd6-c313a2b86eec.json\n M docs/handoff/sesiones/2026-12-04/f76e7eed-7de0-43b9-9fd6-c313a2b86eec.md\n M reports/qa/latest/clean-architecture.json\n M reports/qa/latest/dataset-prodlike.json\n M reports/qa/latest/e2e-docente-alumno.json\n M reports/qa/latest/evaluaciones-e2e.json\n M reports/qa/latest/evaluaciones-policy.json\n M reports/qa/latest/global-grade.json\n M reports/qa/latest/manifest.json\n M reports/qa/latest/pdf-print.json\n M reports/qa/latest/ux-visual.json\n?? .tmp/\n?? apps/backend/spa.traineddata\n?? docs/handoff/sesiones/2026-12-03/01a20b2a-f404-7f02-a6dd-9f010723a90f.json\n?? docs/handoff/sesiones/2026-12-03/01a20b2a-f404-7f02-a6dd-9f010723a90f.md\n?? tests/gui-responsive/.tmp/"
+  }
+}

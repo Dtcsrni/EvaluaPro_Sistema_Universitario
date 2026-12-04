@@ -8,12 +8,14 @@ import type { SolicitudDocente } from './middlewareAutenticacion.js';
 import { obtenerDocenteId } from './middlewareAutenticacion.js';
 import { crearTokenApiDelegado } from './servicioTokens.js';
 import {
+  cancelarSolicitudApiLocal,
   crearRefreshApi,
   crearSolicitudApiLocal,
   hashRefreshApi,
   inspeccionarSolicitudApiLocal,
   intercambiarSolicitudApiLocal,
   normalizarPermisosApi,
+  PERMISOS_API_DELEGABLES,
   resolverSolicitudApiLocal
 } from './servicioApiDelegado.js';
 
@@ -36,11 +38,21 @@ export function crearSolicitudApiLocalControlador(req: Request, res: Response) {
   res.status(201).json(solicitud);
 }
 
-export function inspeccionarSolicitudApiLocalControlador(req: SolicitudDocente, res: Response) {
+export function listarPermisosApiDelegablesControlador(_req: Request, res: Response) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ permisos: [...PERMISOS_API_DELEGABLES] });
+}
+
+export async function inspeccionarSolicitudApiLocalControlador(req: SolicitudDocente, res: Response) {
   const body = req.body as { codigo: string };
   const solicitud = inspeccionarSolicitudApiLocal(body.codigo, permisosDisponibles(req));
   if (!solicitud) throw new ErrorAplicacion('SOLICITUD_API_NO_DISPONIBLE', 'Código inválido, usado o expirado.', 404);
-  res.json(solicitud);
+  const docenteId = obtenerDocenteId(req);
+  const credencialesActivas = await prisma.credencialApiDocente.count({
+    where: { docenteId, nombre: solicitud.nombreCliente, revokedAt: null, expiresAt: { gt: new Date() } }
+  });
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ...solicitud, credencialesActivas });
 }
 
 export async function resolverSolicitudApiLocalControlador(req: SolicitudDocente, res: Response) {
@@ -69,39 +81,73 @@ export async function resolverSolicitudApiLocalControlador(req: SolicitudDocente
     throw new ErrorAplicacion('PERMISOS_API_INVALIDOS', 'Concede solo permisos solicitados y disponibles para tu cuenta.', 403);
   }
   const refreshToken = crearRefreshApi();
-  const credencialId = crypto.randomUUID();
-  const expiresAt = new Date(Date.now() + configuracion.refreshTokenDias * 24 * 60 * 60 * 1000);
-  await prisma.credencialApiDocente.create({
-    data: {
-      id: credencialId,
-      docenteId,
-      nombre: inspeccion.nombreCliente,
-      permisos: JSON.stringify(permisos),
-      refreshTokenHash: hashRefreshApi(refreshToken),
-      expiresAt
-    }
-  });
-  const aprobada = resolverSolicitudApiLocal({
-    solicitudId: inspeccion.solicitudId,
-    codigo: body.codigo,
-    permitir: true,
-    docenteId,
-    permisosConcedidos: permisos,
-    permisosDisponibles: disponibles,
-    credencialId,
-    refreshToken
-  });
-  if (!aprobada) {
-    await prisma.credencialApiDocente.update({ where: { id: credencialId }, data: { revokedAt: new Date() } });
-    throw new ErrorAplicacion('SOLICITUD_API_NO_DISPONIBLE', 'La solicitud ya no está pendiente.', 409);
+  const ahora = new Date();
+  const expiresAt = new Date(ahora.getTime() + configuracion.refreshTokenDias * 24 * 60 * 60 * 1000);
+  let solicitudResuelta = false;
+  try {
+    const credencial = await prisma.$transaction(async (tx) => {
+      const existentes = await tx.credencialApiDocente.findMany({
+        where: { docenteId, nombre: inspeccion.nombreCliente, revokedAt: null },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        select: { id: true, expiresAt: true }
+      });
+      const credencialPrincipal = existentes.find((item) => item.expiresAt > ahora) ?? existentes[0];
+      const credencialId = credencialPrincipal?.id ?? crypto.randomUUID();
+      const duplicadas = existentes.filter((item) => item.id !== credencialId).map((item) => item.id);
+      if (duplicadas.length) {
+        await tx.credencialApiDocente.updateMany({
+          where: { docenteId, id: { in: duplicadas }, revokedAt: null },
+          data: { revokedAt: ahora }
+        });
+      }
+      if (existentes.length) {
+        await tx.credencialApiDocente.update({
+          where: { id: credencialId },
+          data: {
+            permisos: JSON.stringify(permisos),
+            refreshTokenHash: hashRefreshApi(refreshToken),
+            expiresAt,
+            lastUsedAt: null
+          }
+        });
+      } else {
+        await tx.credencialApiDocente.create({
+          data: {
+            id: credencialId,
+            docenteId,
+            nombre: inspeccion.nombreCliente,
+            permisos: JSON.stringify(permisos),
+            refreshTokenHash: hashRefreshApi(refreshToken),
+            expiresAt
+          }
+        });
+      }
+      const aprobada = resolverSolicitudApiLocal({
+        solicitudId: inspeccion.solicitudId,
+        codigo: body.codigo,
+        permitir: true,
+        docenteId,
+        permisosConcedidos: permisos,
+        permisosDisponibles: disponibles,
+        credencialId,
+        refreshToken
+      });
+      if (!aprobada) throw new ErrorAplicacion('SOLICITUD_API_NO_DISPONIBLE', 'La solicitud ya no está pendiente.', 409);
+      solicitudResuelta = true;
+      await tx.eventoUso.create({
+        data: {
+          docenteId,
+          accion: existentes.length ? 'api_local_credencial_actualizada' : 'api_local_credencial_creada',
+          meta: JSON.stringify({ credencialId, nombreCliente: inspeccion.nombreCliente, permisos, reemplazadas: duplicadas.length, expiresAt: expiresAt.toISOString() })
+        }
+      });
+      return { credencialId, permisos, expiresAt };
+    });
+    res.json({ estado: 'aprobada', ...credencial });
+  } catch (error) {
+    if (solicitudResuelta) cancelarSolicitudApiLocal(inspeccion.solicitudId);
+    throw error;
   }
-  await registrarEventoApi(docenteId, 'api_local_credencial_creada', {
-    credencialId,
-    nombreCliente: inspeccion.nombreCliente,
-    permisos,
-    expiresAt: expiresAt.toISOString()
-  });
-  res.json({ estado: 'aprobada', credencialId, permisos, expiresAt: expiresAt.toISOString() });
 }
 
 export function intercambiarSolicitudApiLocalControlador(req: Request, res: Response) {
@@ -137,7 +183,9 @@ export async function refrescarTokenApiDelegadoControlador(req: Request, res: Re
   const permisos = normalizarPermisosApi(JSON.parse(credencial.permisos));
   const permisosVigentes = permisos.filter((permiso) => disponible.has(permiso));
   if (!permisosVigentes.length) throw new ErrorAplicacion('CREDENCIAL_API_SIN_PERMISOS', 'La cuenta ya no conserva los permisos delegados.', 403);
-  await prisma.credencialApiDocente.update({ where: { id: credencial.id }, data: { lastUsedAt: new Date() } });
+  const ahora = new Date();
+  const expiresAt = new Date(ahora.getTime() + configuracion.refreshTokenDias * 24 * 60 * 60 * 1000);
+  await prisma.credencialApiDocente.update({ where: { id: credencial.id }, data: { lastUsedAt: ahora, expiresAt } });
   const token = crearTokenApiDelegado({ docenteId: docente.id, roles, apiCredentialId: credencial.id });
   res.setHeader('Cache-Control', 'no-store');
   res.json({ token, tokenType: 'Bearer', expiresIn: DURACION_TOKEN_ACCESO_SEGUNDOS, permisos: permisosVigentes });

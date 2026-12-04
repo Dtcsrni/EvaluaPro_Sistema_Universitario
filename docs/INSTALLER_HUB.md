@@ -92,10 +92,10 @@ Manifest de release generado:
 ## Build local
 
 ```powershell
-npm run installer:hub:build
-npm run installer:hashes
-npm run installer:sign
+npm run installer:release:prepare
 ```
+
+Este comando prepara el flavor `docente-local` en un solo flujo: build y firma Authenticode local. La firma regenera hashes y manifiesto al terminar. Rechaza un TSA externo y conserva la validación del certificado. Requiere el certificado de firma configurado; no crea ni instala confianza automáticamente.
 
 `npm run installer:hub:build`:
 
