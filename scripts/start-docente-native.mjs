@@ -29,6 +29,7 @@ import {
   obtenerClavesEnvLimpiarSiAusentes,
   resolverContextoEnvRuntime
 } from './runtime-env.mjs';
+import { createNativeProcessLog } from './native-process-log.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const logsDir = path.resolve(process.env.E2E_LOGS_DIR || path.join(root, 'logs'));
@@ -284,20 +285,23 @@ function launch(name, args, options = {}) {
   });
   children.set(name, proc);
   const logPath = path.join(logsDir, `docente-native-${name}.log`);
-  const log = fs.createWriteStream(logPath, { flags: 'a' });
-  log.write(`\n[${new Date().toISOString()}] start ${name}: node ${args.join(' ')}\n`);
+  const log = createNativeProcessLog(logPath, {
+    onError: ({ code }) => {
+      try { process.stderr.write(`[docente-native] persistencia de log desactivada (${code}); los servicios continuaran.\n`); } catch { /* no detener servicios por el canal de diagnóstico */ }
+    }
+  });
+  void log.write(`\n[${new Date().toISOString()}] start ${name}: node ${args.join(' ')}\n`);
   proc.stdout.on('data', (chunk) => {
     process.stdout.write(`[${name}] ${chunk}`);
-    log.write(chunk);
+    void log.write(chunk);
   });
   proc.stderr.on('data', (chunk) => {
     process.stderr.write(`[${name}] ${chunk}`);
-    log.write(chunk);
+    void log.write(chunk);
   });
   proc.on('exit', (code, signal) => {
     children.delete(name);
-    log.write(`[${new Date().toISOString()}] exit ${name}: code=${code ?? ''} signal=${signal ?? ''}\n`);
-    log.end();
+    void log.write(`[${new Date().toISOString()}] exit ${name}: code=${code ?? ''} signal=${signal ?? ''}\n`).then(() => log.close());
     if (!stopping) {
       console.error(`[docente-native] ${name} finalizo inesperadamente (code=${code ?? 'null'} signal=${signal ?? 'none'}).`);
       stopAll(code || 1);
@@ -305,8 +309,7 @@ function launch(name, args, options = {}) {
   });
   proc.on('error', (error) => {
     children.delete(name);
-    log.write(`[${new Date().toISOString()}] error ${name}: ${error.message}\n`);
-    log.end();
+    void log.write(`[${new Date().toISOString()}] error ${name}: ${error.message}\n`).then(() => log.close());
     if (!stopping) stopAll(1);
   });
 }

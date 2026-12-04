@@ -23,6 +23,11 @@ Portal:
 - Si `ready` da 503, validar la conectividad a la base configurada (`DATABASE_URL`).
 - Campo estandar: `dependencies.db` (`status`, `ready`, `state`, `description`).
 
+### Persistencia de logs en `docente-local`
+- Los logs `logs/docente-native-api.log` y `logs/docente-native-web.log` rotan al superar 10 MiB y conservan hasta dos respaldos por proceso; al arrancar, los archivos heredados mayores al límite se acotan al tramo más reciente.
+- Si el disco rechaza una escritura (por ejemplo, `ENOSPC`), el runtime deshabilita solo la persistencia del archivo, informa el código una vez por `stderr` y mantiene el flujo de salida de los procesos. La falla del log por sí sola no debe detener la API o la web.
+- Comprueba el espacio libre y los errores reales de inicio; no borres logs ni datos para recuperar el servicio sin conservar primero la evidencia necesaria.
+
 ### Arranque estable local (Windows)
 1. Ejecutar acceso directo:
 - `EvaluaPro - Prod`

@@ -1,0 +1,307 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "01a20b2a-f404-7f02-a6dd-9f010723a90f",
+  "status": "final",
+  "generatedAt": "2026-12-04T02:01:16.811Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "OpenAI",
+    "kind": "assistant",
+    "channel": "Codex Desktop"
+  },
+  "request": {
+    "summary": "Corrige el problema de runtime y continúa la estabilización local sin repetir el consentimiento de Google."
+  },
+  "objective": "Evitar que una falla ENOSPC al escribir logs derribe el runtime docente y conservar el camino seguro a la release estable.",
+  "scope": [
+    "Diagnosticar por qué los servicios locales no están activos.",
+    "Corregir el escritor de logs nativo con retención acotada y degradación segura.",
+    "Registrar estado de instalación, pruebas y bloqueos de release."
+  ],
+  "constraints": [
+    "No volver a solicitar consentimiento Google ni iniciar otro flujo OAuth.",
+    "No ampliar silenciosamente scopes, leer secretos, reiniciar ni actualizar la instalación local.",
+    "No publicar ni instalar la candidata mientras falte el gate Classroom real.",
+    "Conservar reportes QA locales, .tmp/ y spa.traineddata; no usar git add general."
+  ],
+  "actions": [
+    {
+      "type": "validation",
+      "summary": "Ejecucion de native_log_regression",
+      "timestamp": "2026-12-04T01:38:06.847Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de installer_hub_lifecycle",
+      "timestamp": "2026-12-04T01:38:06.847Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de installer_hub_contract",
+      "timestamp": "2026-12-04T01:38:06.847Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de lint",
+      "timestamp": "2026-12-04T01:38:06.847Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de eslint_scripts",
+      "timestamp": "2026-12-04T01:38:06.847Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de typecheck",
+      "timestamp": "2026-12-04T01:38:06.847Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de version_check",
+      "timestamp": "2026-12-04T01:38:06.847Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de tdd_enforcement",
+      "timestamp": "2026-12-04T01:38:06.847Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de sdd_audit",
+      "timestamp": "2026-12-04T01:38:06.847Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de policy_audit",
+      "timestamp": "2026-12-04T01:38:06.847Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de pipeline_contract",
+      "timestamp": "2026-12-04T01:38:06.847Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de docs_check",
+      "timestamp": "2026-12-04T01:38:06.847Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de runtime_health",
+      "timestamp": "2026-12-04T01:38:06.847Z",
+      "status": "falla"
+    }
+  ],
+  "files": {
+    "read": [
+      "AGENTS.md",
+      "docs/RUNBOOK_OPERACION.md",
+      "docs/RELEASE_GATE_STABLE.md",
+      "scripts/start-docente-native.mjs",
+      "scripts/launcher-dashboard.mjs",
+      "docs/specs/SPEC-050_host_nativo_escritorio.spec.md",
+      "scripts/api/README.md",
+      "scripts/api/evaluapro-client.mjs"
+    ],
+    "changed": [
+      "CHANGELOG.md",
+      "docs/INVENTARIO_CODIGO_EXHAUSTIVO.md",
+      "docs/RELEASE_STATUS.md",
+      "docs/RUNBOOK_OPERACION.md",
+      "docs/specs/SPEC-172_logging_nativo_resiliente_disco_lleno.spec.md",
+      "package.json",
+      "scripts/native-process-log.mjs",
+      "scripts/start-docente-native.mjs",
+      "scripts/tests/native-process-log.test.mjs"
+    ],
+    "artifacts": []
+  },
+  "commands": [
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 10000,
+      "resultSummary": "Backend, frontend y portal aprobaron.",
+      "timestamp": "2026-12-04T01:38:06.847Z"
+    },
+    {
+      "name": "version_check",
+      "command": "npm run version:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4344,
+      "resultSummary": "Versiones alineadas en 1.2.32; no se incrementó versión.",
+      "timestamp": "2026-12-04T01:38:06.847Z"
+    },
+    {
+      "name": "pipeline_contract",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 8896,
+      "resultSummary": "93/93 pruebas; contrato de pipeline OK.",
+      "timestamp": "2026-12-04T01:38:06.847Z"
+    },
+    {
+      "name": "runtime_health",
+      "command": "GET API/UI/broker y verificar procesos/listeners",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "API 4000, UI 4173 y broker 4519 no tienen listeners; no se hallaron procesos runtime. No se inició ni reinició la app.",
+      "timestamp": "2026-12-04T01:38:06.847Z"
+    },
+    {
+      "name": "traceability",
+      "command": "npm run test:ia:traceability",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4785,
+      "resultSummary": "7/7 pruebas.",
+      "timestamp": "2026-12-04T01:46:51.000Z"
+    },
+    {
+      "name": "handoff",
+      "command": "npm run test:ia:handoff",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4793,
+      "resultSummary": "11/11 pruebas.",
+      "timestamp": "2026-12-04T01:46:51.000Z"
+    },
+    {
+      "name": "inventory",
+      "command": "npm run inventario:codigo",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3459,
+      "resultSummary": "Inventario generado; incluye helper y pruebas nuevas (1882 archivos).",
+      "timestamp": "2026-12-04T01:46:51.000Z"
+    },
+    {
+      "name": "native_log_regression",
+      "command": "npm run test:native-process-log",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2854,
+      "resultSummary": "7/7: rotación, escritura grande, UTF-8, logs heredados, ENOSPC al recortar y escribir, y forwarding.",
+      "timestamp": "2026-12-04T01:58:35.000Z"
+    },
+    {
+      "name": "installer_hub_lifecycle",
+      "command": "npm run test:installer-hub:lifecycle",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 5149,
+      "resultSummary": "31/31 pruebas; incluye las siete regresiones del logger.",
+      "timestamp": "2026-12-04T01:58:35.000Z"
+    },
+    {
+      "name": "installer_hub_contract",
+      "command": "npm run test:installer-hub:contract",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 23419,
+      "resultSummary": "207 aprobadas, 13 skips, 0 fallidas; incluye las siete regresiones del logger.",
+      "timestamp": "2026-12-04T01:58:35.000Z"
+    },
+    {
+      "name": "eslint_scripts",
+      "command": "npm exec -- eslint scripts/native-process-log.mjs scripts/start-docente-native.mjs scripts/tests/native-process-log.test.mjs --max-warnings=0",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 7594,
+      "resultSummary": "Sin errores ni advertencias.",
+      "timestamp": "2026-12-04T01:58:35.000Z"
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 5609,
+      "resultSummary": "8/8 pruebas; deuda de exclusiones validada.",
+      "timestamp": "2026-12-04T01:58:35.000Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4736,
+      "resultSummary": "Auditoría exitosa; SPEC-172 aprobada.",
+      "timestamp": "2026-12-04T01:58:35.000Z"
+    },
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 30005,
+      "resultSummary": "ESLint backend, frontend y portal aprobaron.",
+      "timestamp": "2026-12-04T02:00:48.000Z"
+    },
+    {
+      "name": "policy_audit",
+      "command": "npm run ci:policy:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 19700,
+      "resultSummary": "Pipeline contract, políticas, trazabilidad, handoff y SDD aprobaron.",
+      "timestamp": "2026-12-04T02:00:48.000Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3280,
+      "resultSummary": "[docs] ok.",
+      "timestamp": "2026-12-04T02:00:48.000Z"
+    }
+  ],
+  "decisions": [
+    "Los logs instalados muestran ENOSPC al escribir un WriteStream nativo; el launcher no manejaba ese error, lo que podía derribar el supervisor.",
+    "La unidad C: reportó 129.79 GiB libres en la revalidación; el motivo histórico exacto de ENOSPC no se pudo determinar.",
+    "El parche local rota cada log a 10 MiB, conserva dos respaldos y desactiva solo la persistencia de archivo tras un error.",
+    "La versión sigue 1.2.32; no se incrementa ni se instala esta candidata antes de pasar los gates requeridos.",
+    "Release pública estable hub-v1.2.29; stable gate No-Go por evidencia Classroom real ausente y nueva corrección todavía sin CI.",
+    "Las escrituras mayores al límite se segmentan y prefieren cortes de línea o límites UTF-8 seguros.",
+    "Los logs heredados sobredimensionados se reducen al tramo reciente antes de retenerlos como rotaciones.",
+    "Si ENOSPC ocurre al recortar logs heredados, se conserva el archivo original y se elimina el temporal incompleto."
+  ],
+  "assumptions": [],
+  "risks": [
+    "La instalación activa continúa en 1.2.31 y actualmente no responde; el runtime local no se modificó ni reinició.",
+    "La última sesión Classroom autenticada disponible tenía classroom:pull pero no classroom:conectar; no se pudo revalidar por el runtime detenido.",
+    "La corrección aún es local: los checks CI exitosos de SHA 92fa108c28e0e3fb62e71bae0c8d9d93d9f0f9bd no la cubren.",
+    "La evidencia Classroom real para el SHA candidato no existe; no se puede publicar ni aplicar como estable."
+  ],
+  "nextStep": "Revisar el diff selectivo y enviar la corrección para CI sobre un SHA nuevo. No volver a pedir consentimiento ni ampliar scopes; intentar la E2E real solo si el runtime y la autorización API ya existentes permiten lectura autenticada. Mantener No-Go y no actualizar la instalación hasta que el gate estable oficial concluya Go.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\classroom-e2e-92fa108c\\EvaluaPro",
+    "branch": "codex/fix-native-log-enospc-20261204",
+    "commit": "92fa108c",
+    "workingTreeStatus": "M  CHANGELOG.md\nM  docs/INVENTARIO_CODIGO_EXHAUSTIVO.md\nMM docs/RELEASE_STATUS.md\nM  docs/RUNBOOK_OPERACION.md\nA  docs/handoff/sesiones/2026-12-04/01a20b2a-f404-7f02-a6dd-9f010723a90f.json\nA  docs/handoff/sesiones/2026-12-04/01a20b2a-f404-7f02-a6dd-9f010723a90f.md\nA  docs/specs/SPEC-172_logging_nativo_resiliente_disco_lleno.spec.md\nM  package.json\n M reports/qa/latest/clean-architecture.json\n M reports/qa/latest/dataset-prodlike.json\n M reports/qa/latest/e2e-docente-alumno.json\n M reports/qa/latest/evaluaciones-e2e.json\n M reports/qa/latest/evaluaciones-policy.json\n M reports/qa/latest/global-grade.json\n M reports/qa/latest/manifest.json\n M reports/qa/latest/pdf-print.json\n M reports/qa/latest/ux-visual.json\nA  scripts/native-process-log.mjs\nM  scripts/start-docente-native.mjs\nA  scripts/tests/native-process-log.test.mjs\n?? .tmp/\n?? apps/backend/spa.traineddata\n?? docs/handoff/sesiones/2026-12-03/01a20b2a-f404-7f02-a6dd-9f010723a90f.json\n?? docs/handoff/sesiones/2026-12-03/01a20b2a-f404-7f02-a6dd-9f010723a90f.md"
+  }
+}

@@ -1,0 +1,69 @@
+---
+id: SPEC-172
+titulo: Persistencia de logs nativos resiliente y acotada
+version: 1.0.1
+fecha: 2026-12-04
+autor: Codex
+modulo: runtime_docente_local
+estado: approved
+---
+
+## Contexto
+
+El runtime instalado registró que `start-docente-native.mjs` terminaba al
+escribir sus logs con `ENOSPC` (dispositivo sin espacio disponible). La apertura
+de un `WriteStream` sin listener de error convierte una falla de persistencia
+diagnóstica en la caída del supervisor y de los servicios docentes. Los logs
+nativos también se anexan sin retención y pueden crecer con ejecuciones largas.
+
+El cambio mantiene el archivo de log como evidencia auxiliar: si falla el disco,
+el flujo de stdout/stderr hacia el supervisor continúa y los servicios no se
+detienen solo por perder persistencia. Los errores se reportan una vez y sin
+datos sensibles. La retención rotativa acota los archivos por proceso.
+
+## Requisitos Funcionales
+
+- **REQ-001:** La salida stdout/stderr de cada proceso hijo continúa
+  transmitiéndose al supervisor y registrándose en el archivo nativo mientras
+  ese archivo esté disponible.
+- **REQ-002:** Un error síncrono o asíncrono al abrir, escribir, rotar o cerrar
+  un log deshabilita solo su persistencia; no provoca una excepción no atendida
+  ni detiene el proceso hijo. El supervisor conserva el diagnóstico del hijo y
+  su política existente si el hijo termina por una causa propia.
+- **REQ-003:** La persistencia limita cada archivo de log a 10 MiB y conserva
+  como máximo dos respaldos rotados, además del archivo activo. En el arranque,
+  reduce los logs heredados sobredimensionados al tramo más reciente. Un bloque
+  de salida mayor se divide entre archivos, priorizando límites de línea y
+  caracteres UTF-8 completos cuando el tamaño configurado lo permite.
+- **REQ-004:** Los errores de persistencia se informan una sola vez por proceso,
+  usando solo un código de error sanitizado; las llamadas posteriores a
+  `write()` y `close()` son seguras e idempotentes.
+- **REQ-005:** `close()` espera y vacía todas las escrituras aceptadas antes de
+  iniciar el cierre. Una vez iniciado, rechaza silenciosamente nuevas escrituras
+  y las llamadas repetidas a `close()` esperan la misma finalización.
+
+## Criterios de Aceptación
+
+1. Una prueba simula `ENOSPC` en una escritura; no hay error no atendido, el
+   callback de degradación recibe `ENOSPC` una sola vez y las llamadas
+   posteriores no vuelven a escribir al disco.
+2. Pruebas con archivos temporales confirman que cada archivo respeta el límite
+   configurado, incluso si una sola escritura o un log heredado lo supera, y
+   que se conservan el archivo activo y como máximo dos respaldos.
+3. Si el espacio se agota mientras se acota un log heredado, el original se
+   conserva, se elimina el temporal incompleto y la persistencia se desactiva
+   sin lanzar una excepción.
+4. El launcher usa el escritor seguro y conserva la transmisión stdout/stderr
+   independientemente del resultado de la persistencia.
+5. La política no modifica API, datos académicos, credenciales, scopes ni ciclo
+   de vida de los procesos hijos por errores de logging.
+6. Si `close()` se invoca inmediatamente después de `write()`, el contenido
+   aceptado queda persistido antes de resolver; una escritura posterior al inicio
+   del cierre no se agrega y los cierres repetidos no terminan antes del drenado.
+
+## Matriz de Trazabilidad
+
+| ID Requisito | Descripción del Caso | Archivo de Test Vinculado | Estado |
+| --- | --- | --- | --- |
+| REQ-001, REQ-002, REQ-004, REQ-005 | Falla ENOSPC en escritura/recorte, degradación única, forwarding stdout/stderr, vaciado de cola y cierre idempotente | `scripts/tests/native-process-log.test.mjs` | Local 9/9 verde; CI pendiente |
+| REQ-003 | Rotación, retención, logs heredados, bloque mayor al límite y corte UTF-8 seguro | `scripts/tests/native-process-log.test.mjs` | Local 9/9 verde; CI pendiente |

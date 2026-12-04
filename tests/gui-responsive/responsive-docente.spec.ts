@@ -3362,6 +3362,9 @@ test.describe('GUI responsive e2e · docente', () => {
   });
 
   test('audita Materias activas y archivadas con catálogo ficticio', async ({ page }) => {
+    // Congelar el reloj evita que el fixture cruce el umbral de 14 días según la fecha del runner.
+    await page.clock.setFixedTime(new Date('2026-10-01T18:00:00.000Z'));
+
     await page.addInitScript(() => {
       localStorage.setItem('tokenDocente', 'token-materias-dummy');
       localStorage.setItem('ep.theme.preference', 'light');

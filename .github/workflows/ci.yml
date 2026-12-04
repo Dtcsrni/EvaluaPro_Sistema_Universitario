@@ -397,7 +397,7 @@ jobs:
 
   ext_funcionales:
     name: Extended Funcionales
-    # Fijar el LTS mantiene reproducibles Poppler y las dependencias de Chromium.
+    # La imagen Ubuntu LTS incluye Chromium; Playwright descarga su version bloqueada.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     needs:
@@ -435,7 +435,7 @@ jobs:
 
       - name: Instalar Chromium para E2E visual de GUI
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_qa_manifest == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended' || needs.detectar_cambios.outputs.gate_ux_visual_check == 'true' || needs.detectar_cambios.outputs.gate_pdf_print_check == 'true'
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Etapa flujo-docente-check
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_flujo_docente_check == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
