@@ -1657,6 +1657,8 @@ function Invoke-PreviousVersionRelatedBundleUpgrade {
   }
 }
 
+$script:runtimeBuildIdentityRecorded = $false
+
 function Wait-NativeDashboardHealth {
   param([int]$TimeoutSec = 240)
   $deadline = (Get-Date).AddSeconds($TimeoutSec)
@@ -1666,11 +1668,34 @@ function Wait-NativeDashboardHealth {
       $web = Invoke-WebRequest -Uri 'http://127.0.0.1:4173/' -UseBasicParsing -TimeoutSec 5
       $api = Invoke-RestMethod -Uri 'http://127.0.0.1:4000/api/salud' -TimeoutSec 5
       if ([int]$web.StatusCode -eq 200 -and $null -ne $api) {
+        $runtimeBuildAligned = $true
+        $runtimeBuildDetail = ''
+        $buildInfoPath = Join-Path $installedRoot 'config\build-info.json'
+        if (Test-Path -LiteralPath $buildInfoPath -PathType Leaf) {
+          $buildInfo = Get-Content -Raw -LiteralPath $buildInfoPath -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+          $versionInfo = Invoke-RestMethod -Uri 'http://127.0.0.1:4000/api/version' -TimeoutSec 5
+          $runtimeBuildAligned = [string]$versionInfo.version -eq [string]$buildInfo.version -and
+            [string]$versionInfo.build.id -eq [string]$buildInfo.id -and
+            [string]$versionInfo.build.commit -eq [string]$buildInfo.commit
+          $runtimeBuildDetail = "apiVersion=$($versionInfo.version); manifestVersion=$($buildInfo.version); apiBuildId=$($versionInfo.build.id); manifestBuildId=$($buildInfo.id); apiCommit=$($versionInfo.build.commit); manifestCommit=$($buildInfo.commit)"
+          if ($runtimeBuildAligned -and -not $script:runtimeBuildIdentityRecorded) {
+            Add-Result -Area 'native-runtime' -Item 'build-identity-aligned' -Ok $true -Detail $runtimeBuildDetail
+            $script:runtimeBuildIdentityRecorded = $true
+          }
+        }
+        if (-not $runtimeBuildAligned) {
+          if (-not $script:runtimeBuildIdentityRecorded) {
+            Add-Result -Area 'native-runtime' -Item 'build-identity-aligned' -Ok $false -Detail $runtimeBuildDetail
+            $script:runtimeBuildIdentityRecorded = $true
+          }
+          return [pscustomobject]@{ state = 'build-mismatch'; meta = [pscustomobject]@{ base = 'http://127.0.0.1:4519' }; webStatus = [int]$web.StatusCode; apiResponding = $true; buildAligned = $false; error = $runtimeBuildDetail }
+        }
         return [pscustomobject]@{
           state = 'healthy'
           meta = [pscustomobject]@{ base = 'http://127.0.0.1:4519' }
           webStatus = [int]$web.StatusCode
           apiResponding = $true
+          buildAligned = $runtimeBuildAligned
         }
       }
       $lastError = "web=$($web.StatusCode) api=$($null -ne $api)"
@@ -2941,19 +2966,35 @@ function Test-InstalledState {
           'apps\backend\dist\prisma\schema.sql',
           'runtime\node\node.exe',
           'scripts\start-docente-native.mjs',
+          'scripts\runtime-env.mjs',
+          'scripts\native-process-log.mjs',
           'scripts\prepare-docente-sqlite.mjs',
-          'config\update-config.json'
+          'config\update-config.json',
+          'config\build-info.json'
         )
       }
       $missingCritical = @($critical | Where-Object { -not [bool]$_.exists } | ForEach-Object { [string]$_.path })
       $criticalPathSet = @($critical | ForEach-Object { ([string]$_.path).Replace('/', '\').ToLowerInvariant() })
       $hasRequiredCritical = @($requiredCriticalPaths | Where-Object { $criticalPathSet -notcontains $_.ToLowerInvariant() }).Count -eq 0
       $hasNoLegacyCritical = $isLegacyBaseline -or @($criticalPathSet | Where-Object { $_ -match '\.(ps1|vbs)$' }).Count -eq 0
+      $buildAligned = $isLegacyBaseline
+      if (-not $isLegacyBaseline -and [version]::Parse([string]$installedManifest.app.version) -ge [version]'1.2.33') {
+        $buildInfoPath = Join-Path $installedRoot 'config\build-info.json'
+        $buildInfo = Get-Content -Raw -LiteralPath $buildInfoPath -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+        $buildId = [guid]::Empty
+        $validBuildId = [guid]::TryParse([string]$buildInfo.id, [ref]$buildId) -and [string]$buildInfo.id -match '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        $validCommit = ([string]$buildInfo.commit -match '^[a-f0-9]{40}$') -or ([string]$buildInfo.commit -eq 'unversioned')
+        $buildAligned = $validBuildId -and $validCommit -and
+          [string]$buildInfo.version -eq [string]$installedManifest.app.version -and
+          [string]$installedManifest.build.version -eq [string]$buildInfo.version -and
+          [string]$installedManifest.build.id -eq [string]$buildInfo.id -and
+          [string]$installedManifest.build.commit -eq [string]$buildInfo.commit
+      }
       Add-Result -Area $Phase -Item 'installation-manifest-healthy' -Ok (
         [string]$installedManifest.installation.flavor -eq 'docente-local' -and
-        $missingCritical.Count -eq 0 -and $hasRequiredCritical -and $hasNoLegacyCritical
-      ) -Detail ("flavor={0}; expectation={1}; missingCritical={2}; hasRequiredCritical={3}; hasNoLegacyCritical={4}" -f
-        [string]$installedManifest.installation.flavor, $(if ($isLegacyBaseline) { 'legacy-baseline' } else { 'native-current' }), ($missingCritical -join ','), $hasRequiredCritical, $hasNoLegacyCritical)
+        $missingCritical.Count -eq 0 -and $hasRequiredCritical -and $hasNoLegacyCritical -and $buildAligned
+      ) -Detail ("flavor={0}; expectation={1}; missingCritical={2}; hasRequiredCritical={3}; hasNoLegacyCritical={4}; buildAligned={5}" -f
+        [string]$installedManifest.installation.flavor, $(if ($isLegacyBaseline) { 'legacy-baseline' } else { 'native-current' }), ($missingCritical -join ','), $hasRequiredCritical, $hasNoLegacyCritical, $buildAligned)
     } catch {
       Add-Result -Area $Phase -Item 'installation-manifest-healthy' -Ok $false -Detail $_.Exception.Message
     }

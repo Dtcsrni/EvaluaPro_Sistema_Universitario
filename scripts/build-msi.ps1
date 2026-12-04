@@ -345,7 +345,7 @@ function Add-DocenteNativeCompiledPayload {
     New-Item -ItemType Directory -Path (Split-Path $embeddedNodeTarget -Parent) -Force | Out-Null
     Copy-Item -LiteralPath $embeddedNodeSource -Destination $embeddedNodeTarget -Force
     Write-Host "[msi] Node.js embebido docente incluido: $embeddedNodeSource"
-    foreach ($nativeScript in @('start-docente-native.mjs', 'launcher-dashboard.mjs', 'runtime-env.mjs', 'migrate-examen-lote-artefactos-pdf-sqlite.mjs', 'migrate-calificacion-origen-inferida-sqlite.mjs', 'migrate-preferencias-retencion-parcial-sqlite.mjs', 'migrate-resultados-extra-externos-sqlite.mjs', 'migrate-banco-taxonomia-temario-sqlite.mjs', 'migrate-api-local-credentials-sqlite.mjs')) {
+    foreach ($nativeScript in @('start-docente-native.mjs', 'launcher-dashboard.mjs', 'runtime-env.mjs', 'native-process-log.mjs', 'migrate-examen-lote-artefactos-pdf-sqlite.mjs', 'migrate-calificacion-origen-inferida-sqlite.mjs', 'migrate-preferencias-retencion-parcial-sqlite.mjs', 'migrate-resultados-extra-externos-sqlite.mjs', 'migrate-banco-taxonomia-temario-sqlite.mjs', 'migrate-api-local-credentials-sqlite.mjs')) {
       $nativeScriptSource = Join-Path $RootPath (Join-Path 'scripts' $nativeScript)
       if (-not (Test-Path $nativeScriptSource)) { throw "Falta script nativo requerido: $nativeScriptSource" }
       Copy-Item -LiteralPath $nativeScriptSource -Destination (Join-Path $StagingRoot (Join-Path 'scripts' $nativeScript)) -Force
@@ -395,6 +395,34 @@ function Add-DocenteNativeCompiledPayload {
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo sellar el build del backend.' }
     & $embeddedNodeTarget $identityScript verify $backendIdentity $frontendTarget $coordinatedBuildId
     if ($LASTEXITCODE -ne 0) { throw 'Frontend y backend no tienen la misma identidad de build.' }
+    $rootPackage = Get-Content -LiteralPath (Join-Path $RootPath 'package.json') -Raw -Encoding utf8 | ConvertFrom-Json -ErrorAction Stop
+    $sourceCommit = ([string]$env:GITHUB_SHA).Trim().ToLowerInvariant()
+    if ($sourceCommit -notmatch '^[a-f0-9]{40}$') {
+      $gitCommit = @(& git -C $RootPath rev-parse --verify HEAD 2>$null)
+      if ($LASTEXITCODE -eq 0 -and $gitCommit.Count -gt 0 -and ([string]$gitCommit[0]).Trim() -match '^[a-f0-9]{40}$') {
+        $sourceCommit = ([string]$gitCommit[0]).Trim().ToLowerInvariant()
+      } else {
+        $sourceCommit = 'unversioned'
+      }
+    }
+    if ($env:GITHUB_ACTIONS -eq 'true' -and $sourceCommit -notmatch '^[a-f0-9]{40}$') {
+      throw 'Una compilación de CI debe registrar un SHA fuente de 40 caracteres.'
+    }
+    $sourceDirty = $false
+    $gitStatus = @(& git -C $RootPath status --porcelain 2>$null)
+    if ($LASTEXITCODE -eq 0) { $sourceDirty = $gitStatus.Count -gt 0 }
+    $buildInfo = [ordered]@{
+      schemaVersion = 1
+      version = [string]$rootPackage.version
+      id = $coordinatedBuildId
+      commit = $sourceCommit
+      sourceDirty = [bool]$sourceDirty
+      builtAtUtc = [DateTime]::UtcNow.ToString('o')
+    }
+    if ($buildInfo.version -notmatch '^\d+\.\d+\.\d+$') { throw "Versión inválida en package.json: $($buildInfo.version)" }
+    $buildInfoPath = Join-Path $StagingRoot 'config/build-info.json'
+    New-Item -ItemType Directory -Path (Split-Path $buildInfoPath -Parent) -Force | Out-Null
+    [System.IO.File]::WriteAllText($buildInfoPath, (($buildInfo | ConvertTo-Json -Depth 4) + [Environment]::NewLine), [System.Text.UTF8Encoding]::new($false))
     & $embeddedNodeTarget $bundleVerifierSource --dist $frontendTarget
     if ($LASTEXITCODE -ne 0) { throw 'El bundle docente copiado al payload no superó la guardia de versión/estilos.' }
     New-Item -ItemType Directory -Path (Join-Path $backendTarget 'modulos/modulo_analiticas/plantillas') -Force | Out-Null
@@ -737,6 +765,8 @@ function New-DocentePayloadArchive {
     'runtime/node/node.exe',
     'scripts/start-docente-native.mjs',
     'scripts/runtime-env.mjs',
+    'scripts/native-process-log.mjs',
+    'config/build-info.json',
     'scripts/migrate-calificacion-origen-inferida-sqlite.mjs',
     'scripts/migrate-preferencias-retencion-parcial-sqlite.mjs',
     'scripts/migrate-resultados-extra-externos-sqlite.mjs',

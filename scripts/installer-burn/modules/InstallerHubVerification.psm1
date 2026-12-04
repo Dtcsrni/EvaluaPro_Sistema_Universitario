@@ -7,12 +7,19 @@ function Assert-EvaluaProNativeRuntime {
   $root = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\')
   $required = @(
     'scripts\start-docente-native.mjs',
+    'scripts\runtime-env.mjs',
+    'scripts\native-process-log.mjs',
     'scripts\launcher-dashboard.mjs',
     'scripts\generate-installation-manifest.ps1',
     'scripts\prepare-docente-sqlite.mjs',
     'apps\backend\dist\prisma\schema.sql',
     'runtime\node\node.exe'
   )
+  $packagePath = Join-Path $root 'package.json'
+  if (Test-Path -LiteralPath $packagePath -PathType Leaf) {
+    $package = Get-Content -LiteralPath $packagePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+    if ([version]::Parse([string]$package.version) -ge [version]'1.2.33') { $required += 'config\build-info.json' }
+  }
   foreach ($relativePath in $required) {
     $path = Join-Path $root $relativePath
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Payload docente incompleto: falta $relativePath" }
@@ -53,6 +60,23 @@ function Test-EvaluaProInstallationManifest {
   }
   $appVersion = [string]$manifest.app.version
   if ([string]::IsNullOrWhiteSpace($appVersion) -or @($manifest.criticalFiles).Count -eq 0) { throw 'El manifiesto no contiene versión de aplicación o archivos críticos.' }
+  if ([version]::Parse($appVersion) -ge [version]'1.2.33') {
+    $buildInfoPath = Join-Path $ExpectedRoot 'config\build-info.json'
+    if (-not (Test-Path -LiteralPath $buildInfoPath -PathType Leaf)) { throw 'Falta config\build-info.json en la instalación verificada.' }
+    $buildInfo = Get-Content -LiteralPath $buildInfoPath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+    $buildId = [guid]::Empty
+    $validBuildId = [guid]::TryParse([string]$buildInfo.id, [ref]$buildId) -and [string]$buildInfo.id -match '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    $validCommit = ([string]$buildInfo.commit -match '^[a-f0-9]{40}$') -or ([string]$buildInfo.commit -eq 'unversioned')
+    if ([int]$buildInfo.schemaVersion -ne 1 -or [string]$buildInfo.version -ne $appVersion -or -not $validBuildId -or -not $validCommit -or $buildInfo.sourceDirty -isnot [bool]) {
+      throw 'La identidad de compilación no coincide con la versión instalada o está incompleta.'
+    }
+    $manifestBuild = $manifest.PSObject.Properties['build']
+    if ($null -eq $manifestBuild -or [string]$manifest.build.version -ne $appVersion -or [string]$manifest.build.id -ne [string]$buildInfo.id -or [string]$manifest.build.commit -ne [string]$buildInfo.commit) {
+      throw 'La identidad de compilación del manifiesto no coincide con config\build-info.json.'
+    }
+    $buildInfoCritical = @($manifest.criticalFiles | Where-Object { ([string]$_.path).Replace('/', '\') -ieq 'config\build-info.json' -and [bool]$_.exists })
+    if ($buildInfoCritical.Count -ne 1) { throw 'El manifiesto no registra config\build-info.json como archivo crítico.' }
+  }
   foreach ($entry in @($manifest.criticalFiles)) {
     if ([string]::IsNullOrWhiteSpace([string]$entry.path) -or $null -eq $entry.PSObject.Properties['exists']) {
       throw 'El manifiesto contiene una entrada crítica incompleta.'

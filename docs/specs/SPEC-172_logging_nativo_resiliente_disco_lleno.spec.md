@@ -1,11 +1,11 @@
 ---
 id: SPEC-172
 titulo: Persistencia de logs nativos resiliente y acotada
-version: 1.0.1
+version: 1.0.3
 fecha: 2026-12-04
 autor: Codex
 modulo: runtime_docente_local
-estado: approved
+estado: implemented
 ---
 
 ## Contexto
@@ -41,6 +41,14 @@ datos sensibles. La retención rotativa acota los archivos por proceso.
 - **REQ-005:** `close()` espera y vacía todas las escrituras aceptadas antes de
   iniciar el cierre. Una vez iniciado, rechaza silenciosamente nuevas escrituras
   y las llamadas repetidas a `close()` esperan la misma finalización.
+- **REQ-006:** El payload `docente-local` incluye cada importación local estática
+  necesaria por `start-docente-native.mjs`; el extractor, la verificación
+  posinstalación, el manifiesto y la E2E comprueban que dichos archivos existen.
+- **REQ-007:** Los payloads `docente-local` desde 1.2.33 conservan identidad de
+  compilación coordinada (`version`, `id` y `commit`) en `config/build-info.json`.
+  El manifiesto instalado valida y expone esos valores, y el supervisor transmite
+  el commit a `/api/version`. En compilaciones locales, el commit fuente y el
+  estado `dirty` quedan explícitos; no se presenta `local` como SHA verificable.
 
 ## Criterios de Aceptación
 
@@ -60,6 +68,11 @@ datos sensibles. La retención rotativa acota los archivos por proceso.
 6. Si `close()` se invoca inmediatamente después de `write()`, el contenido
    aceptado queda persistido antes de resolver; una escritura posterior al inicio
    del cierre no se agrega y los cierres repetidos no terminan antes del drenado.
+7. La E2E del instalador detecta cualquier import local del supervisor ausente
+   en el payload antes de declarar saludable una instalación docente.
+8. El extractor y la verificación posinstalación rechazan un payload 1.2.33+
+   sin `build-info.json`, con versión/id incoherentes o sin un commit fuente
+   identificable; la E2E coteja versión e ID con la compilación desplegada.
 
 ## Matriz de Trazabilidad
 
@@ -67,3 +80,5 @@ datos sensibles. La retención rotativa acota los archivos por proceso.
 | --- | --- | --- | --- |
 | REQ-001, REQ-002, REQ-004, REQ-005 | Falla ENOSPC en escritura/recorte, degradación única, forwarding stdout/stderr, vaciado de cola y cierre idempotente | `scripts/tests/native-process-log.test.mjs` | Local 9/9 verde; CI pendiente |
 | REQ-003 | Rotación, retención, logs heredados, bloque mayor al límite y corte UTF-8 seguro | `scripts/tests/native-process-log.test.mjs` | Local 9/9 verde; CI pendiente |
+| REQ-006 | Cierre de importaciones locales del supervisor en staging, extracción, verificación y manifiesto instalado | `scripts/tests/installer-hub-contract.test.mjs`, `scripts/tests/installer-hub-e2e-docente.ps1` | Contrato local 1/1 y suite Installer Hub 214 pass; Windows E2E real pendiente |
+| REQ-007 | Proveniencia de compilación coherente entre payload, manifiesto y API de versión | `scripts/tests/installer-hub-contract.test.mjs`, `apps/backend/tests/salud.test.ts`, `scripts/tests/installer-hub-e2e-docente.ps1` | Contrato local 1/1, salud 7/7 y parse PowerShell 6/6; Windows E2E real pendiente |

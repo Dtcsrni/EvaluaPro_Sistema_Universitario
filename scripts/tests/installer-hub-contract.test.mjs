@@ -3717,3 +3717,70 @@ test('SPEC-050: la identidad del dashboard tolera arranques en frío con un time
   const adoption = appHost.match(/private async Task TryAdoptDashboardAsync\(int dashboardPort\)[\s\S]*?\n    private async Task<bool> VerifyDashboardIdentityAsync/)?.[0] || '';
   assert.match(adoption, /DashboardIdentityHttpClient\.GetAsync\([^\n]*\/api\/install/);
 });
+
+test('SPEC-172 REQ-006: el instalador incluye y verifica las importaciones locales del supervisor nativo', () => {
+  const startupPath = path.join(root, 'scripts', 'start-docente-native.mjs');
+  const scriptsRoot = path.join(root, 'scripts');
+  const pendingModules = [startupPath];
+  const visitedModules = new Set();
+  const localRuntimeFiles = new Set();
+  while (pendingModules.length > 0) {
+    const modulePath = pendingModules.pop();
+    if (visitedModules.has(modulePath)) continue;
+    visitedModules.add(modulePath);
+    const source = fs.readFileSync(modulePath, 'utf8');
+    for (const [, specifier] of source.matchAll(/(?:\bfrom\s+|\bimport\s*)['"](\.{1,2}\/[^'"]+)['"]/g)) {
+      const dependencyPath = path.resolve(path.dirname(modulePath), specifier);
+      const relativePath = path.relative(scriptsRoot, dependencyPath);
+      assert.ok(relativePath && !relativePath.startsWith('..'), `import fuera del payload nativo: ${specifier}`);
+      assert.ok(fs.existsSync(dependencyPath), `import local ausente: ${specifier}`);
+      localRuntimeFiles.add(relativePath.split(path.sep).join('/'));
+      if (/\.(?:mjs|cjs|js)$/i.test(dependencyPath)) pendingModules.push(dependencyPath);
+    }
+  }
+  const packageBuilder = fs.readFileSync(path.join(root, 'scripts', 'build-msi.ps1'), 'utf8');
+  const payloadContract = fs.readFileSync(path.join(root, 'scripts', 'installer-burn', 'modules', 'InstallerHubPayload.psm1'), 'utf8');
+  const runtimeVerifier = fs.readFileSync(path.join(root, 'scripts', 'installer-burn', 'modules', 'InstallerHubVerification.psm1'), 'utf8');
+  const postInstallVerifier = fs.readFileSync(path.join(root, 'scripts', 'installer-burn', 'modules', 'PostInstallVerifier.psm1'), 'utf8');
+  const installationManifest = fs.readFileSync(path.join(root, 'scripts', 'generate-installation-manifest.ps1'), 'utf8');
+  const installerE2e = fs.readFileSync(installerHubE2eDocentePath, 'utf8');
+
+  for (const fileName of localRuntimeFiles) {
+    const relativeWindowsPath = `scripts\\${fileName.replaceAll('/', '\\')}`;
+    assert.ok(packageBuilder.includes(`'${path.basename(fileName)}'`), `build-msi debe copiar ${relativeWindowsPath}`);
+    assert.ok(payloadContract.includes(`'${relativeWindowsPath}'`), `el extractor debe exigir ${relativeWindowsPath}`);
+    assert.ok(runtimeVerifier.includes(`'${relativeWindowsPath}'`), `el runtime instalado debe verificar ${relativeWindowsPath}`);
+    assert.ok(postInstallVerifier.includes(`'${relativeWindowsPath}'`), `la verificación posinstalación debe exigir ${relativeWindowsPath}`);
+    assert.ok(installationManifest.includes(`'${relativeWindowsPath}'`), `el manifiesto debe registrar ${relativeWindowsPath}`);
+    assert.ok(installerE2e.includes(`'${relativeWindowsPath}'`), `la E2E debe revisar ${relativeWindowsPath}`);
+  }
+});
+
+test('SPEC-172 REQ-007: la identidad del build permanece alineada en instalador, manifiesto y API', () => {
+  const buildMsi = fs.readFileSync(path.join(root, 'scripts', 'build-msi.ps1'), 'utf8');
+  const startup = fs.readFileSync(path.join(root, 'scripts', 'start-docente-native.mjs'), 'utf8');
+  const payload = fs.readFileSync(path.join(root, 'scripts', 'installer-burn', 'modules', 'InstallerHubPayload.psm1'), 'utf8');
+  const verifier = fs.readFileSync(path.join(root, 'scripts', 'installer-burn', 'modules', 'InstallerHubVerification.psm1'), 'utf8');
+  const postInstallVerifier = fs.readFileSync(path.join(root, 'scripts', 'installer-burn', 'modules', 'PostInstallVerifier.psm1'), 'utf8');
+  const manifestGenerator = fs.readFileSync(path.join(root, 'scripts', 'generate-installation-manifest.ps1'), 'utf8');
+  const installerE2e = fs.readFileSync(installerHubE2eDocentePath, 'utf8');
+  const backendRoutes = fs.readFileSync(path.join(root, 'apps', 'backend', 'src', 'rutas.ts'), 'utf8');
+  const nativeHelper = fs.readFileSync(path.join(root, 'packaging', 'wix', 'BurnBootstrapperApp', 'NativeInstallerHelper.cs'), 'utf8');
+
+  assert.match(buildMsi, /config[\\/]build-info\.json/);
+  assert.match(buildMsi, /coordinatedBuildId/);
+  assert.match(buildMsi, /GITHUB_SHA|rev-parse/);
+  assert.match(payload, /1\.2\.33/);
+  assert.match(payload, /config\\build-info\.json/);
+  assert.match(verifier, /config\\build-info\.json/);
+  assert.match(postInstallVerifier, /config\\build-info\.json/);
+  assert.match(manifestGenerator, /config\\build-info\.json/);
+  assert.match(manifestGenerator, /payload\['build'\]/);
+  assert.match(manifestGenerator, /sourceDirty/);
+  assert.match(startup, /EVALUAPRO_BUILD_COMMIT/);
+  assert.match(backendRoutes, /EVALUAPRO_BUILD_COMMIT/);
+  assert.match(nativeHelper, /build-info\.json/);
+  assert.match(nativeHelper, /ReadBuildIdentity/);
+  assert.match(installerE2e, /build-info\.json/);
+  assert.match(installerE2e, /installedManifest\.build/);
+});

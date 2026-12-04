@@ -27,6 +27,7 @@ import {
   obtenerClavesEnvAutoritativas,
   obtenerClavesEnvIgnorar,
   obtenerClavesEnvLimpiarSiAusentes,
+  leerBuildInfoInstalado,
   resolverContextoEnvRuntime
 } from './runtime-env.mjs';
 import { createNativeProcessLog } from './native-process-log.mjs';
@@ -53,7 +54,13 @@ function loadRuntimeEnv() {
   });
 }
 
+function loadBuildProvenance() {
+  const buildInfo = leerBuildInfoInstalado(root);
+  if (buildInfo) process.env.EVALUAPRO_BUILD_COMMIT = buildInfo.commit;
+}
+
 loadRuntimeEnv();
+loadBuildProvenance();
 
 const origenesConfigurados = String(process.env.CORS_ORIGENES || 'http://localhost:4173,http://127.0.0.1:4173')
   .split(',')

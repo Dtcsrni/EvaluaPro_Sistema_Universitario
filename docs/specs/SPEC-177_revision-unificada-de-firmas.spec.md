@@ -1,11 +1,11 @@
 ---
 id: SPEC-177
 titulo: Revisión unificada y segura de firmas
-version: 1.0.0
+version: 1.0.1
 fecha: 2026-12-04
 autor: Codex
 modulo: seguridad_firmas
-estado: approved
+estado: implemented
 ---
 
 # SPEC-177: Revisión unificada y segura de firmas
@@ -34,7 +34,7 @@ EvaluaPro usa cuatro dominios criptográficos operativamente distintos: JWT de s
 
 | ID Requisito | Descripción del Caso | Archivo de Test Vinculado | Estado |
 | --- | --- | --- | --- |
-| REQ-001, REQ-002 | Selección de perfil y precedencia del archivo de entorno | `scripts/tests/signature-doctor.test.mjs` | En implementación |
-| REQ-003 | Estado de los cuatro dominios y casos incompletos | `scripts/tests/signature-doctor.test.mjs` | En implementación |
-| REQ-004 | Redacción de salida y errores sin material secreto | `scripts/tests/signature-doctor.test.mjs` | En implementación |
-| REQ-005 | Solo diagnóstico; no muta ni sustituye el firmador/verificador real | `scripts/tests/signature-doctor.test.mjs` | En implementación |
+| REQ-001, REQ-002 | Selección de perfil y precedencia del archivo de entorno | `scripts/tests/signature-doctor.test.mjs` | Local 9/9 verde; CI pendiente |
+| REQ-003 | Estado de los cuatro dominios y casos incompletos | `scripts/tests/signature-doctor.test.mjs` | Local 9/9 verde; CI pendiente |
+| REQ-004 | Redacción de salida y errores sin material secreto | `scripts/tests/signature-doctor.test.mjs` | Local 9/9 verde; CI pendiente |
+| REQ-005 | Solo diagnóstico; no muta ni sustituye el firmador/verificador real | `scripts/tests/signature-doctor.test.mjs` | Local 9/9 verde; CI pendiente |

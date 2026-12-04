@@ -381,6 +381,7 @@ try {
 } catch {}
 
 $flavorId = Resolve-FlavorId
+$buildIdentity = $null
 if ($flavorId -eq 'docente-local') {
   # This flavor ships a native AppHost and WiX-owned shortcuts. Legacy
   # PowerShell/WSH launchers are intentionally excluded from its payload.
@@ -390,9 +391,31 @@ if ($flavorId -eq 'docente-local') {
     'apps\backend\dist\prisma\schema.sql',
     'runtime\node\node.exe',
     'scripts\start-docente-native.mjs',
+    'scripts\runtime-env.mjs',
+    'scripts\native-process-log.mjs',
     'scripts\prepare-docente-sqlite.mjs',
     'config\update-config.json'
   )
+  if ([version]::Parse($pkgVersion) -ge [version]'1.2.33') {
+    $buildInfoPath = Join-Path $root 'config\build-info.json'
+    if (-not (Test-Path -LiteralPath $buildInfoPath -PathType Leaf)) { throw 'Falta config\build-info.json para validar la identidad del payload docente.' }
+    try { $buildInfo = Get-Content -LiteralPath $buildInfoPath -Raw -Encoding utf8 | ConvertFrom-Json -ErrorAction Stop }
+    catch { throw "No se pudo leer config\build-info.json: $($_.Exception.Message)" }
+    $validBuildId = [guid]::Empty
+    $hasBuildId = [guid]::TryParse([string]$buildInfo.id, [ref]$validBuildId) -and [string]$buildInfo.id -match '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    $validCommit = ([string]$buildInfo.commit -match '^[a-f0-9]{40}$') -or ([string]$buildInfo.commit -eq 'unversioned')
+    if ([int]$buildInfo.schemaVersion -ne 1 -or [string]$buildInfo.version -ne $pkgVersion -or -not $hasBuildId -or -not $validCommit -or $buildInfo.sourceDirty -isnot [bool]) {
+      throw 'config\build-info.json no coincide con la versión o identidad esperada del payload.'
+    }
+    $buildIdentity = [ordered]@{
+      version = [string]$buildInfo.version
+      id = ([string]$buildInfo.id).ToLowerInvariant()
+      commit = ([string]$buildInfo.commit).ToLowerInvariant()
+      sourceDirty = [bool]$buildInfo.sourceDirty
+      builtAtUtc = [string]$buildInfo.builtAtUtc
+    }
+    $criticalFiles += 'config\build-info.json'
+  }
 } else {
   $criticalFiles = @(
     'scripts\launcher-broker.ps1',
@@ -484,6 +507,7 @@ $payload = [ordered]@{
   }
   criticalFiles = $critical
 }
+if ($null -ne $buildIdentity) { $payload['build'] = $buildIdentity }
 
 $shortcutDefinitions = @(
   @{ Name = 'EvaluaPro'; Key = 'prodDesktop' },

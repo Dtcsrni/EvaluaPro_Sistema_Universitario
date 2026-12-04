@@ -12,11 +12,38 @@ import path from 'node:path';
 import {
   cargarVariablesEnvDesdeArchivo,
   leerVariablesEnvDesdeArchivo,
+  leerBuildInfoInstalado,
   obtenerClavesEnvAutoritativas,
   obtenerClavesEnvIgnorar,
   obtenerClavesEnvLimpiarSiAusentes,
   resolverContextoEnvRuntime
 } from '../runtime-env.mjs';
+
+test('valida la identidad de build instalada contra la versión del paquete sin modificarla', () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-build-info-'));
+  const configDir = path.join(tempRoot, 'config');
+  fs.mkdirSync(configDir, { recursive: true });
+  const buildInfoPath = path.join(configDir, 'build-info.json');
+  const packagePath = path.join(tempRoot, 'package.json');
+  const buildInfo = {
+    schemaVersion: 1,
+    version: '1.2.33',
+    id: '550e8400-e29b-41d4-a716-446655440000',
+    commit: 'a'.repeat(40),
+    sourceDirty: false,
+    builtAtUtc: '2026-12-04T20:00:00.000Z'
+  };
+  try {
+    fs.writeFileSync(packagePath, JSON.stringify({ version: '1.2.33' }), 'utf8');
+    fs.writeFileSync(buildInfoPath, JSON.stringify(buildInfo), 'utf8');
+    assert.deepEqual(leerBuildInfoInstalado(tempRoot), buildInfo);
+
+    fs.writeFileSync(buildInfoPath, JSON.stringify({ ...buildInfo, version: '1.2.32' }), 'utf8');
+    assert.throws(() => leerBuildInfoInstalado(tempRoot), /identidad de compilación/i);
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
 
 test('carga valores del .env cuando el proceso solo heredó variables vacías', () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-runtime-env-'));
