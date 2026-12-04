@@ -10,11 +10,12 @@ test('prepara docente-local con build y firma Authenticode en una orden; hashes 
   const script = fs.readFileSync(path.join(root, 'scripts', 'prepare-installer-release.ps1'), 'utf8');
   const signingScript = fs.readFileSync(path.join(root, 'scripts', 'sign-installer-artifacts.ps1'), 'utf8');
   const policy = packageJson.scripts['test:release:policy'];
-  const build = script.indexOf('installer:hub:build');
-  const sign = script.indexOf('installer:sign');
+  const doctor = script.indexOf('signing:doctor -- --profile=release');
+  const taskLoop = script.indexOf('foreach ($task in $tasks)');
 
   assert.match(packageJson.scripts['installer:release:prepare'], /prepare-installer-release\.ps1/);
-  assert.ok(build >= 0 && build < sign, 'el flujo debe construir antes de firmar');
+  assert.ok(doctor >= 0 && doctor < taskLoop, 'el doctor debe validar el certificado antes del build costoso');
+  assert.match(script, /\$tasks\s*=\s*@\('installer:hub:build',\s*'installer:sign'\)/, 'el flujo debe construir antes de firmar');
   assert.doesNotMatch(script, /installer:hashes/, 'la firma ya regenera hashes y manifiesto al terminar');
   const targetSigning = signingScript.indexOf('foreach ($target in $targets)');
   const postSignHashes = signingScript.indexOf('generate-installer-hashes.ps1');

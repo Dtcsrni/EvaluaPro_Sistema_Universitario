@@ -266,7 +266,7 @@ public partial class MainWindow : Window
     {
         var candidates = new List<string>();
         var updateRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "EvaluaPro", "updates");
+            "EvaluaProInstaller", "installer-hub", "updates");
         foreach (var recordPath in TrustedHubRecordPaths)
         {
             if (!TryReadTrustedHubRecord(recordPath, out var sha256, out var version) || version is null) continue;
@@ -973,7 +973,10 @@ public partial class MainWindow : Window
             return false;
         }
 
-        var updateRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EvaluaPro", "updates", requestedVersion);
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (string.IsNullOrWhiteSpace(localAppData))
+            throw new InvalidOperationException("Windows no proporcionó LocalApplicationData para preparar la actualización fuera de la instalación.");
+        var updateRoot = Path.Combine(localAppData, "EvaluaProInstaller", "installer-hub", "updates", requestedVersion);
         var targetPath = Path.Combine(updateRoot, $"EvaluaPro-InstallerHub-docente-local-v{requestedVersion}.exe");
         var partialPath = targetPath + "." + Environment.ProcessId + "." + Guid.NewGuid().ToString("N") + ".partial";
         try

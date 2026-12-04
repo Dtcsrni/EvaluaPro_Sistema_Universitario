@@ -2,306 +2,948 @@
   "traceSchemaVersion": "1.0.0",
   "sessionId": "01a20b2a-f404-7f02-a6dd-9f010723a90f",
   "status": "final",
-  "generatedAt": "2026-12-04T02:01:16.811Z",
+  "generatedAt": "2026-12-04T19:22:15.032Z",
   "validationProfile": "quick",
   "agent": {
     "name": "Codex",
     "version": "unknown",
     "provider": "OpenAI",
     "kind": "assistant",
-    "channel": "Codex Desktop"
+    "channel": "desktop"
   },
   "request": {
-    "summary": "Corrige el problema de runtime y continúa la estabilización local sin repetir el consentimiento de Google."
+    "summary": "Estabilizar el actualizador del AppHost y unificar el diagnóstico de los cuatro dominios de firma, mantener la instalación local alineada con la última release y preparar integración segura sobre main."
   },
-  "objective": "Evitar que una falla ENOSPC al escribir logs derribe el runtime docente y conservar el camino seguro a la release estable.",
+  "objective": "Dejar el parche de actualización y diagnóstico firmado sobre la base vigente, validado localmente, con la versión publicada y la instalación alineadas y sin elevar versión hasta completar los gates de promoción.",
   "scope": [
-    "Diagnosticar por qué los servicios locales no están activos.",
-    "Corregir el escritor de logs nativo con retención acotada y degradación segura.",
-    "Registrar estado de instalación, pruebas y bloqueos de release."
+    "Verificar SHA remoto, estado de workflows y última release pública.",
+    "Revalidar localmente el vínculo Classroom en modo solo lectura.",
+    "Actualizar docs/RELEASE_STATUS.md y registrar la traza canónica de esta sesión.",
+    "Preservar artefactos temporales y reportes generados por QA.",
+    "Eliminar la segunda transaccion APT de Playwright en CI funcional y gate estable.",
+    "Agregar contrato TDD que impida reintroducir la instalacion de Chromium con --with-deps.",
+    "Reconciliar manifiesto y timeline de release con el SHA y artefactos actuales; documentar los bloqueos verificables.",
+    "Remediar los dos avisos npm de DOMPurify con lockfile-only y volver a validar los cuatro lockfiles.",
+    "Cerrar el bloqueo de runtime PDF del gate OMR TV4 y dejar prueba TDD de la condición Poppler.",
+    "Validar CI Checks, CodeQL e Installer Windows del SHA ca0cce6a y cerrar PR #350.",
+    "Verificar el estado de Classroom y salud del runtime local solo con GET/preflight.",
+    "Actualizar el estado de release y la traza/handoff sin alterar la evidencia antigua del candidato.",
+    "Verificar la release pública y los archivos de versión del runtime docente-local.",
+    "Probar localmente cierre/staging del AppHost y revisión segura de JWT, OMR, licencias y Authenticode.",
+    "Reconciliar los cambios pendientes sobre el main que corresponde a hub-v1.2.32."
   ],
   "constraints": [
-    "No volver a solicitar consentimiento Google ni iniciar otro flujo OAuth.",
-    "No ampliar silenciosamente scopes, leer secretos, reiniciar ni actualizar la instalación local.",
-    "No publicar ni instalar la candidata mientras falte el gate Classroom real.",
-    "Conservar reportes QA locales, .tmp/ y spa.traineddata; no usar git add general."
+    "No solicitar consentimiento OAuth otra vez ni inspeccionar código OAuth, tokens o secretos.",
+    "No leer cursos, alumnos o calificaciones mientras Classroom reporte desconectado.",
+    "No ejecutar importaciones, calificaciones, escrituras en Classroom, publicación ni instalación de una candidata no estable.",
+    "No borrar .tmp/ ni apps/backend/spa.traineddata; no alterar las pruebas pesadas ya aprobadas sin cambio relacionado.",
+    "No repetir suites pesadas ya verdes; ejecutar solo gates afectados.",
+    "No incrementar version del producto ni alterar reportes QA, .tmp/ o spa.traineddata.",
+    "No exponer secretos ni mezclar claves entre dominios de firma.",
+    "No subir versión ni publicar otra release antes de completar los gates para el SHA final.",
+    "No usar otro transporte para el GET local bloqueado con EACCES; no reiniciar el runtime en esta revisión.",
+    "Preservar reportes QA, .tmp/ y apps/backend/spa.trainedata ajenos al cambio."
   ],
   "actions": [
     {
-      "type": "validation",
-      "summary": "Ejecucion de native_log_regression",
-      "timestamp": "2026-12-04T01:38:06.847Z",
+      "type": "release_review",
+      "summary": "Confirmados main en el SHA candidato, CI, CodeQL e instalador Windows verdes; release pública aún en hub-v1.2.29.",
+      "timestamp": "2026-12-03T19:49:36.000Z",
       "status": "ok"
     },
     {
-      "type": "validation",
-      "summary": "Ejecucion de installer_hub_lifecycle",
-      "timestamp": "2026-12-04T01:38:06.847Z",
+      "type": "classroom_preflight",
+      "summary": "API autenticada con classroom:pull, pero el vínculo Google sigue desconectado y sin identidad coincidente; no se leyeron datos académicos.",
+      "timestamp": "2026-12-03T19:49:36.000Z",
       "status": "ok"
     },
     {
-      "type": "validation",
-      "summary": "Ejecucion de installer_hub_contract",
-      "timestamp": "2026-12-04T01:38:06.847Z",
+      "type": "release_gate",
+      "summary": "Promoción estable mantenida No-Go por falta de evidencia Classroom real para el SHA actual y manifiesto versionado obsoleto.",
+      "timestamp": "2026-12-03T19:49:36.000Z",
+      "status": "omitido"
+    },
+    {
+      "type": "release_evidence_contract",
+      "summary": "El validador estructural de manifest, timeline y rollback pasó; no certifica que commit y evidencia Classroom correspondan al SHA actual.",
+      "timestamp": "2026-12-03T19:54:18.000Z",
       "status": "ok"
     },
     {
-      "type": "validation",
-      "summary": "Ejecucion de lint",
-      "timestamp": "2026-12-04T01:38:06.847Z",
+      "type": "oauth_dependency_contract",
+      "summary": "Sonda local sin red de google-auth-library 11.3.4 confirmó code_verifier en el intercambio PKCE y ausencia de client_secret tanto en canje como en renovación; no representa OAuth live.",
+      "timestamp": "2026-12-03T20:26:49.000Z",
       "status": "ok"
     },
     {
-      "type": "validation",
-      "summary": "Ejecucion de eslint_scripts",
-      "timestamp": "2026-12-04T01:38:06.847Z",
+      "type": "oauth_runtime_log_check",
+      "summary": "Últimos eventos OAuth sanitizados del 2-dic terminan en canje/callback HTTP 400; sin evento posterior que pruebe recepción del retorno revisado; Classroom API desconectada.",
+      "timestamp": "2026-12-03T20:29:05.000Z",
       "status": "ok"
     },
     {
-      "type": "validation",
-      "summary": "Ejecucion de typecheck",
-      "timestamp": "2026-12-04T01:38:06.847Z",
+      "type": "callback_recheck",
+      "summary": "Preflight API continúa en 1.2.31 autenticado pero Classroom desconectado; al verificar no había listener loopback activo. No se inspeccionó ni reutilizó el código de autorización.",
+      "timestamp": "2026-12-04T00:38:31.000Z",
       "status": "ok"
     },
     {
-      "type": "validation",
-      "summary": "Ejecucion de version_check",
-      "timestamp": "2026-12-04T01:38:06.847Z",
+      "type": "diagnostico",
+      "summary": "Separé el aislamiento de la consola de la salud real del runtime y confirmé el bloqueo de conexión OAuth por versión y scope delegado ausente.",
+      "timestamp": "2026-12-04T03:23:26.049Z",
       "status": "ok"
     },
     {
-      "type": "validation",
-      "summary": "Ejecucion de tdd_enforcement",
-      "timestamp": "2026-12-04T01:38:06.847Z",
+      "type": "ci_timeout_root_cause",
+      "summary": "El job extended agotó 60 minutos en playwright install --with-deps chromium; el log muestra que el segundo apt-get update quedó bloqueado en el mirror despues de instalar Poppler.",
+      "timestamp": "2026-12-04T03:23:26.048Z",
       "status": "ok"
     },
     {
-      "type": "validation",
-      "summary": "Ejecucion de sdd_audit",
-      "timestamp": "2026-12-04T01:38:06.847Z",
+      "type": "tdd_ci_contract",
+      "summary": "La prueba nueva falló antes del fix en los dos workflows; despues pasó 54/54 al reemplazar --with-deps por la descarga del browser.",
+      "timestamp": "2026-12-04T03:23:26.048Z",
       "status": "ok"
     },
     {
-      "type": "validation",
-      "summary": "Ejecucion de policy_audit",
-      "timestamp": "2026-12-04T01:38:06.847Z",
+      "type": "ci_browser_bootstrap_fix",
+      "summary": "CI funcional y release stable gate conservan Poppler y descargan Chromium fijado sin reiniciar APT; spec SPEC-173 queda aprobada a la espera del CI del SHA actualizado.",
+      "timestamp": "2026-12-04T03:23:26.048Z",
       "status": "ok"
     },
     {
-      "type": "validation",
-      "summary": "Ejecucion de pipeline_contract",
-      "timestamp": "2026-12-04T01:38:06.847Z",
+      "type": "candidate_release_reconciliation",
+      "summary": "GitHub confirmó main en 8e6950f1…; CI Checks, CodeQL e Installer Windows pasaron para ese SHA. La publicación fue omitida. Se actualizó la evidencia 1.2.32; Classroom sigue desconectado.",
+      "timestamp": "2026-12-04T07:11:47.000Z",
       "status": "ok"
     },
     {
-      "type": "validation",
-      "summary": "Ejecucion de docs_check",
-      "timestamp": "2026-12-04T01:38:06.847Z",
+      "type": "classroom_readonly_preflight",
+      "summary": "GET local: API 1.2.31 lista y autenticada; permisos requeridos satisfechos; conectado=false e identidadCoincidente=false. No se consultaron cursos, alumnos ni notas.",
+      "timestamp": "2026-12-04T07:11:47.000Z",
       "status": "ok"
     },
     {
-      "type": "validation",
-      "summary": "Ejecucion de runtime_health",
-      "timestamp": "2026-12-04T01:38:06.847Z",
+      "type": "stable_promotion_gate",
+      "summary": "Se mantiene No-Go: falta evidencia Classroom real ligada a 8e6950f1…; no se publicó ni instaló el candidato sobre el runtime activo.",
+      "timestamp": "2026-12-04T07:11:47.000Z",
+      "status": "omitido"
+    },
+    {
+      "type": "release_evidence_pr_merge",
+      "summary": "PR #349 pasó CI Checks, CodeQL e Installer Windows y se integró con squash como 21b3f9c7…; el árbol local y main coinciden.",
+      "timestamp": "2026-12-04T07:26:11.000Z",
+      "status": "ok"
+    },
+    {
+      "type": "dependency_audit",
+      "summary": "La raíz fijaba dompurify 3.4.17; npm audit identificó GHSA-qm7q-q8h9-jg8q y GHSA-hrxw-jjj6-2g2j. El lockfile raíz se actualizó a 3.5.1; los cuatro proyectos auditados quedaron con 0 vulnerabilidades locales.",
+      "timestamp": "2026-12-04T07:58:38.000Z",
+      "status": "ok"
+    },
+    {
+      "type": "omr_fingerprint_refresh",
+      "summary": "El backend CI falló primero porque SPEC-164 liga la huella OMR a manifests/lockfiles. El generador oficial actualizó la constante; no cambió el evaluador ni sus reglas.",
+      "timestamp": "2026-12-04T07:58:38.000Z",
+      "status": "ok"
+    },
+    {
+      "type": "ci_omr_runtime_root_cause",
+      "summary": "CI run 47291922322 ejecutó el gate sintético OMR sin Poppler; registró ENOENT y el fallback Chromium agotó el timeout de 10 s antes de evaluar respuestas. La condición del paso Poppler omitía gate_omr_tv_extended_gate.",
+      "timestamp": "2026-12-04T07:58:38.000Z",
+      "status": "ok"
+    },
+    {
+      "type": "ci_omr_runtime_fix",
+      "summary": "SPEC-173, workflow y prueba contractual ahora requieren Poppler cuando corre el gate OMR TV4. El contrato focal pasó y el replay local con Poppler terminó ok=true, 12 capturas/120 preguntas, cero discordancias.",
+      "timestamp": "2026-12-04T07:58:38.000Z",
+      "status": "ok"
+    },
+    {
+      "type": "pr350_ci_final",
+      "summary": "Para el SHA ca0cce6a: CI Checks run 47293941435, CodeQL run 47293941439 e Installer Windows run 47293941447 terminaron success; gates Core, Extended Funcionales, Compliance, performance, contrato, backend/portal, frontend y E2E del bundle están verdes. Los pasos de publicación quedaron skipped.",
+      "timestamp": "2026-12-04T08:40:52.658Z",
+      "status": "ok"
+    },
+    {
+      "type": "pr350_merge",
+      "summary": "PR #350 integrado por squash en main como ea54dc0f1d1657cf6077bf04ae32e70d7f7e97d2. El cambio no aumenta la versión del producto ni publica una release.",
+      "timestamp": "2026-12-04T08:40:52.658Z",
+      "status": "ok"
+    },
+    {
+      "type": "classroom_preflight_current",
+      "summary": "Preflight GET de la instalación: API 1.2.31, autenticada, classroom:pull satisfecho; Classroom conectado=false e identidadCoincidente=false. classroom:conectar falta en la credencial API. No se leyeron cursos, alumnos, trabajos ni notas, y no se inició OAuth.",
+      "timestamp": "2026-12-04T08:40:52.658Z",
+      "status": "ok"
+    },
+    {
+      "type": "runtime_ui_readiness",
+      "summary": "GET salud API, UI y broker respondieron 200; los tres puertos pertenecen al Node embebido de EvaluaPro. La UI abierta muestra login. La reconexión por Edge no se pudo inspeccionar porque el controlador terminó en timeout; no se ingresaron credenciales ni se reutilizó callback previo.",
+      "timestamp": "2026-12-04T08:40:52.658Z",
       "status": "falla"
+    },
+    {
+      "type": "local_main_ref_sync",
+      "summary": "GitHub API confirma main en ea54dc0f1d1657cf6077bf04ae32e70d7f7e97d2. git fetch origin main falló al escribir FETCH_HEAD fuera de los directorios autorizados; no se modificó el worktree ni se intentó eludir el límite.",
+      "timestamp": "2026-12-04T08:40:52.658Z",
+      "status": "falla"
+    },
+    {
+      "type": "stable_release_gate_current",
+      "summary": "No-Go: la evidencia/instalador 1.2.32 existente corresponde a 8e6950f1, no al main actual; no hay Classroom E2E real ligada a ea54dc0f. La release estable pública sigue en hub-v1.2.29 y la instalación activa en 1.2.31; no se publicó ni actualizó.",
+      "timestamp": "2026-12-04T08:40:52.658Z",
+      "status": "omitido"
+    },
+    {
+      "type": "main_push_ci_final",
+      "summary": "El CI Checks run 47297933669 y CodeQL run 47297933563 terminaron success en main SHA ea54dc0f1d1657cf6077bf04ae32e70d7f7e97d2. Core, Extended Funcionales, Compliance/Evidencia, frontend, backend/portal y gate agregado pasaron; Installer Windows de PR #350 run 47293941447 pasó sobre un árbol idéntico.",
+      "timestamp": "2026-12-04T08:55:28.720Z",
+      "status": "ok"
+    },
+    {
+      "type": "release_latest_verified",
+      "summary": "GitHub publica hub-v1.2.32 desde main 915e7dd8; CI Checks 47376372305, CodeQL 47376372405 e Installer Windows 47381869258 terminaron success.",
+      "timestamp": "2026-12-04T19:15:23.028Z",
+      "status": "ok"
+    },
+    {
+      "type": "local_version_alignment",
+      "summary": "Manifiesto instalado: app 1.2.32, installed=true, docente-local; package.json instalado de backend y frontend también 1.2.32.",
+      "timestamp": "2026-12-04T19:15:23.028Z",
+      "status": "ok"
+    },
+    {
+      "type": "local_signing_preflight",
+      "summary": "signing:doctor --profile=local sobre el .env instalado pasó para JWT de sesión y HMAC OMR sin registrar secretos.",
+      "timestamp": "2026-12-04T19:15:23.028Z",
+      "status": "ok"
+    },
+    {
+      "type": "local_runtime_readiness",
+      "summary": "No aparecieron procesos ni listeners en 4000, 4173, 4519 o 4713; GET desde NodeRepl bloqueado con EACCES. Runtime no se inició ni reinició.",
+      "timestamp": "2026-12-04T19:15:23.028Z",
+      "status": "omitido"
+    },
+    {
+      "type": "installer_contract",
+      "summary": "test:installer-hub:contract pasó 212 pruebas, 0 fallidas y 13 omitidas; incluye regresión de staging/AppHost.",
+      "timestamp": "2026-12-04T19:15:23.028Z",
+      "status": "ok"
+    },
+    {
+      "type": "local_quality_gates",
+      "summary": "Lint, typecheck, docs check, seguridad/firma, SDD, TDD, trazabilidad/handoff, release focal y pipeline contract pasaron tras regenerar AUTO_DOCS_INDEX.",
+      "timestamp": "2026-12-04T19:15:23.028Z",
+      "status": "ok"
+    },
+    {
+      "type": "branch_alignment",
+      "summary": "Se actualizó origin/main desde GitHub a 915e7dd8; la rama vigente diverge y requiere trasplantar solo el parche pendiente.",
+      "timestamp": "2026-12-04T19:15:23.028Z",
+      "status": "ok"
+    },
+    {
+      "type": "branch_reconciled",
+      "summary": "Se creó codex/stabilize-update-signing-20261204 desde origin/main 915e7dd8 y se aplicó el parche selectivo como 906eed61.",
+      "timestamp": "2026-12-04T19:21:24.889Z",
+      "status": "ok"
+    },
+    {
+      "type": "local_gates_final_sha",
+      "summary": "En la base final pasaron lint, typecheck, docs, SDD/TDD, Installer Hub, security/release policy, pipeline contract, trazabilidad/handoff y version:check.",
+      "timestamp": "2026-12-04T19:21:24.889Z",
+      "status": "ok"
+    },
+    {
+      "type": "promotion_gate",
+      "summary": "No se creó candidata ni se cambió SemVer; la evidencia de Classroom real y readiness del runtime no están disponibles para un SHA posterior.",
+      "timestamp": "2026-12-04T19:21:24.889Z",
+      "status": "omitido"
     }
   ],
   "files": {
     "read": [
       "AGENTS.md",
-      "docs/RUNBOOK_OPERACION.md",
       "docs/RELEASE_GATE_STABLE.md",
-      "scripts/start-docente-native.mjs",
-      "scripts/launcher-dashboard.mjs",
-      "docs/specs/SPEC-050_host_nativo_escritorio.spec.md",
-      "scripts/api/README.md",
-      "scripts/api/evaluapro-client.mjs"
+      "docs/RELEASE_STATUS.md",
+      "docs/handoff/CONTRATO_TRAZABILIDAD_IA.md",
+      "docs/handoff/trace.schema.json",
+      "scripts/ia-traceability.mjs",
+      "scripts/api/evaluapro-client.mjs",
+      "scripts/api/openapi.json",
+      ".agents/skills/evaluapro-classroom-grade-audit/SKILL.md",
+      "scripts/release/check-release-evidence.mjs",
+      "docs/release/evidencias/1.2.32/manifest.json",
+      "docs/release/evidencias/1.2.32/timeline.md",
+      "docs/release/evidencias/1.2.32/ci-installer-candidate-47277079072.md",
+      "docs/specs/release_stable_installer_firma.spec.md",
+      "package-lock.json",
+      "node_modules/google-auth-library/build/src/auth/oauth2client.js",
+      "%LOCALAPPDATA%/EvaluaPro/logs/docente-native-api.log (campos allowlist)",
+      ".github/workflows/ci.yml",
+      ".github/workflows/release-stable-gate.yml",
+      "scripts/tests/ci-workflow-contract.test.mjs",
+      "docs/specs/SPEC-172_logging_nativo_resiliente_disco_lleno.spec.md",
+      "docs/POLITICA_SDD.md",
+      "docs/IA_TRAZABILIDAD_AGENTES.md",
+      "C:/Users/evega/.codex/skills/evaluapro-classroom-grade-audit/SKILL.md",
+      "C:/Users/evega/.codex/skills/evaluapro-local-session-readiness/SKILL.md",
+      "docs/specs/SPEC-173_playwright_ci_sin_instalacion_apt_redundante.spec.md"
     ],
     "changed": [
-      "CHANGELOG.md",
-      "docs/INVENTARIO_CODIGO_EXHAUSTIVO.md",
+      ".github/workflows/ci.yml",
+      ".github/workflows/release-stable-gate.yml",
+      "scripts/tests/ci-workflow-contract.test.mjs",
+      "docs/specs/SPEC-173_playwright_ci_sin_instalacion_apt_redundante.spec.md",
       "docs/RELEASE_STATUS.md",
-      "docs/RUNBOOK_OPERACION.md",
-      "docs/specs/SPEC-172_logging_nativo_resiliente_disco_lleno.spec.md",
-      "package.json",
-      "scripts/native-process-log.mjs",
-      "scripts/start-docente-native.mjs",
-      "scripts/tests/native-process-log.test.mjs"
+      "docs/release/evidencias/1.2.32/manifest.json",
+      "docs/release/evidencias/1.2.32/timeline.md",
+      "docs/release/evidencias/1.2.32/ci-installer-candidate-47277079072.md",
+      "docs/handoff/sesiones/2026-12-04/01a20b2a-f404-7f02-a6dd-9f010723a90f.json",
+      "docs/handoff/sesiones/2026-12-04/01a20b2a-f404-7f02-a6dd-9f010723a90f.md",
+      "package-lock.json",
+      "apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts"
     ],
-    "artifacts": []
+    "artifacts": [
+      ".tmp/release-qa-clone2-20261203/reports/qa/latest/manifest.json",
+      "%TEMP%/evaluapro-omr-ci-repro-20261204.json (replay sintético temporal, 12 capturas)"
+    ]
   },
   "commands": [
     {
-      "name": "typecheck",
-      "command": "npm run typecheck",
+      "name": "coverage_ci",
+      "command": "npm run test:coverage:ci (en el checkout exacto del SHA candidato)",
       "status": "ok",
       "exitCode": 0,
-      "durationMs": 10000,
-      "resultSummary": "Backend, frontend y portal aprobaron.",
-      "timestamp": "2026-12-04T01:38:06.847Z"
-    },
-    {
-      "name": "version_check",
-      "command": "npm run version:check",
-      "status": "ok",
-      "exitCode": 0,
-      "durationMs": 4344,
-      "resultSummary": "Versiones alineadas en 1.2.32; no se incrementó versión.",
-      "timestamp": "2026-12-04T01:38:06.847Z"
-    },
-    {
-      "name": "pipeline_contract",
-      "command": "npm run pipeline:contract:check",
-      "status": "ok",
-      "exitCode": 0,
-      "durationMs": 8896,
-      "resultSummary": "93/93 pruebas; contrato de pipeline OK.",
-      "timestamp": "2026-12-04T01:38:06.847Z"
-    },
-    {
-      "name": "runtime_health",
-      "command": "GET API/UI/broker y verificar procesos/listeners",
-      "status": "falla",
-      "exitCode": 1,
       "durationMs": 0,
-      "resultSummary": "API 4000, UI 4173 y broker 4519 no tienen listeners; no se hallaron procesos runtime. No se inició ni reinició la app.",
-      "timestamp": "2026-12-04T01:38:06.847Z"
+      "resultSummary": "Finalizó verde; omrJobsWorkflow 17/17 en 1689 s. Cobertura: statements 75.54%, branches 71.15%, functions 76.59%, lines 79.16%. Duración total no conservada.",
+      "timestamp": "2026-12-03T19:49:36.000Z"
     },
     {
-      "name": "traceability",
+      "name": "qa_full_clean_clone",
+      "command": "npm run qa:full (clon limpio .tmp/release-qa-clone2-20261203)",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Manifiesto del SHA exacto: clean=true, dirtyCount=0, status=ok, 39 presentes y 0 faltantes. Duración total no conservada.",
+      "timestamp": "2026-12-03T19:49:36.000Z"
+    },
+    {
+      "name": "classroom_preflight",
+      "command": "EvaluaproClient.preflight({ comprobarClassroom: true, requiredPermissions: [\"classroom:pull\"] })",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 719,
+      "resultSummary": "API 1.2.31, authenticated=true, classroom:pull presente, Classroom conectado=false e identidadCoincidente=false; no se consultaron cursos.",
+      "timestamp": "2026-12-03T19:49:36.000Z"
+    },
+    {
+      "name": "ia_traceability",
       "command": "npm run test:ia:traceability",
       "status": "ok",
       "exitCode": 0,
-      "durationMs": 4785,
-      "resultSummary": "7/7 pruebas.",
-      "timestamp": "2026-12-04T01:46:51.000Z"
+      "durationMs": 105,
+      "resultSummary": "7/7 pruebas locales pasaron.",
+      "timestamp": "2026-12-03T19:49:36.000Z"
     },
     {
-      "name": "handoff",
+      "name": "ia_handoff",
       "command": "npm run test:ia:handoff",
       "status": "ok",
       "exitCode": 0,
-      "durationMs": 4793,
-      "resultSummary": "11/11 pruebas.",
-      "timestamp": "2026-12-04T01:46:51.000Z"
-    },
-    {
-      "name": "inventory",
-      "command": "npm run inventario:codigo",
-      "status": "ok",
-      "exitCode": 0,
-      "durationMs": 3459,
-      "resultSummary": "Inventario generado; incluye helper y pruebas nuevas (1882 archivos).",
-      "timestamp": "2026-12-04T01:46:51.000Z"
-    },
-    {
-      "name": "native_log_regression",
-      "command": "npm run test:native-process-log",
-      "status": "ok",
-      "exitCode": 0,
-      "durationMs": 2854,
-      "resultSummary": "7/7: rotación, escritura grande, UTF-8, logs heredados, ENOSPC al recortar y escribir, y forwarding.",
-      "timestamp": "2026-12-04T01:58:35.000Z"
-    },
-    {
-      "name": "installer_hub_lifecycle",
-      "command": "npm run test:installer-hub:lifecycle",
-      "status": "ok",
-      "exitCode": 0,
-      "durationMs": 5149,
-      "resultSummary": "31/31 pruebas; incluye las siete regresiones del logger.",
-      "timestamp": "2026-12-04T01:58:35.000Z"
-    },
-    {
-      "name": "installer_hub_contract",
-      "command": "npm run test:installer-hub:contract",
-      "status": "ok",
-      "exitCode": 0,
-      "durationMs": 23419,
-      "resultSummary": "207 aprobadas, 13 skips, 0 fallidas; incluye las siete regresiones del logger.",
-      "timestamp": "2026-12-04T01:58:35.000Z"
-    },
-    {
-      "name": "eslint_scripts",
-      "command": "npm exec -- eslint scripts/native-process-log.mjs scripts/start-docente-native.mjs scripts/tests/native-process-log.test.mjs --max-warnings=0",
-      "status": "ok",
-      "exitCode": 0,
-      "durationMs": 7594,
-      "resultSummary": "Sin errores ni advertencias.",
-      "timestamp": "2026-12-04T01:58:35.000Z"
-    },
-    {
-      "name": "tdd_enforcement",
-      "command": "npm run test:tdd:enforcement:ci",
-      "status": "ok",
-      "exitCode": 0,
-      "durationMs": 5609,
-      "resultSummary": "8/8 pruebas; deuda de exclusiones validada.",
-      "timestamp": "2026-12-04T01:58:35.000Z"
-    },
-    {
-      "name": "sdd_audit",
-      "command": "npm run sdd:audit",
-      "status": "ok",
-      "exitCode": 0,
-      "durationMs": 4736,
-      "resultSummary": "Auditoría exitosa; SPEC-172 aprobada.",
-      "timestamp": "2026-12-04T01:58:35.000Z"
-    },
-    {
-      "name": "lint",
-      "command": "npm run lint",
-      "status": "ok",
-      "exitCode": 0,
-      "durationMs": 30005,
-      "resultSummary": "ESLint backend, frontend y portal aprobaron.",
-      "timestamp": "2026-12-04T02:00:48.000Z"
-    },
-    {
-      "name": "policy_audit",
-      "command": "npm run ci:policy:audit",
-      "status": "ok",
-      "exitCode": 0,
-      "durationMs": 19700,
-      "resultSummary": "Pipeline contract, políticas, trazabilidad, handoff y SDD aprobaron.",
-      "timestamp": "2026-12-04T02:00:48.000Z"
+      "durationMs": 98,
+      "resultSummary": "11/11 pruebas locales pasaron.",
+      "timestamp": "2026-12-03T19:49:36.000Z"
     },
     {
       "name": "docs_check",
       "command": "npm run docs:check",
       "status": "ok",
       "exitCode": 0,
-      "durationMs": 3280,
-      "resultSummary": "[docs] ok.",
-      "timestamp": "2026-12-04T02:00:48.000Z"
+      "durationMs": 0,
+      "resultSummary": "Comprobación documental local pasó; duración no conservada.",
+      "timestamp": "2026-12-03T19:49:36.000Z"
+    },
+    {
+      "name": "stable_gate",
+      "command": "npm run release:validate:stable -- --version=1.2.32",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "No ejecutado: falta evidencia Classroom real en el SHA candidato; publicación bloqueada por política No-Go.",
+      "timestamp": "2026-12-03T19:49:36.000Z"
+    },
+    {
+      "name": "release_evidence_contract",
+      "command": "npm run release:check:evidence -- --version=1.2.32",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Validador estructural pasó; la identidad SHA del manifiesto sigue obsoleta y Classroom real permanece pendiente.",
+      "timestamp": "2026-12-03T19:54:18.000Z"
+    },
+    {
+      "name": "oauth_library_payload_probe",
+      "command": "node --input-type=module - (captura local del transporter de google-auth-library)",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 711,
+      "resultSummary": "Canje PKCE: client_id/code_verifier/code/grant_type/redirect_uri; renovación: refresh_token/client_id/grant_type. No se hizo tráfico externo ni se imprimieron valores de tokens.",
+      "timestamp": "2026-12-03T20:26:49.000Z"
+    },
+    {
+      "name": "oauth_log_allowlist",
+      "command": "PowerShell: filtrar eventos OAuth del log y emitir solo timestamp/etapa/status/códigos allowlist",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1532,
+      "resultSummary": "Último canje/callback: HTTP 400 a 2026-12-02T06:08:53Z; no hay evento OAuth más reciente. Sin URL, código, token, secreto, correo ni cuerpo de proveedor.",
+      "timestamp": "2026-12-03T20:29:05.000Z"
+    },
+    {
+      "name": "callback_preflight",
+      "command": "EvaluaproClient.preflight({ comprobarClassroom: true, requiredPermissions: [\"classroom:pull\"] })",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1272,
+      "resultSummary": "API 1.2.31; sesión autenticada y classroom:pull presente; classroomConnected=false e identityMatches=false.",
+      "timestamp": "2026-12-04T00:38:31.000Z"
+    },
+    {
+      "name": "callback_listener",
+      "command": "Get-NetTCPConnection -LocalPort <callback> -State Listen (solo conteo de listener; sin leer URL)",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2025,
+      "resultSummary": "No había listener activo al momento de la consulta. Esto no identifica si el listener cerró antes o después de recibir el retorno.",
+      "timestamp": "2026-12-04T00:38:31.000Z"
+    },
+    {
+      "name": "runtime_gets_local",
+      "command": "GET /api/salud/live, /api/version, UI / y broker /api/status",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2134,
+      "resultSummary": "Los cuatro endpoints respondieron HTTP 200; API 1.2.31; los puertos 4000/4173/4519 pertenecen al Node embebido de EvaluaPro.",
+      "timestamp": "2026-12-04T03:23:26.049Z"
+    },
+    {
+      "name": "classroom_doctor_installed_env",
+      "command": "npm run classroom:doctor -- --env=C:\\Users\\evega\\AppData\\Local\\EvaluaPro\\.env",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2604,
+      "resultSummary": "DPAPI disponible; GOOGLE_CLASSROOM_CLIENT_SECRET ausente es válido para OAuth Desktop.",
+      "timestamp": "2026-12-04T03:23:26.049Z"
+    },
+    {
+      "name": "classroom_readonly_preflight_current",
+      "command": "EvaluaproClient.preflight({comprobarClassroom:true,requiredPermissions:[classroom:pull]})",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 837,
+      "resultSummary": "API 1.2.31, sesión autenticada y classroom:pull; estado Classroom desconectado, sin identidad ni sujeto Google; no se consultaron cursos.",
+      "timestamp": "2026-12-04T03:23:26.049Z"
+    },
+    {
+      "name": "classroom_connect_scope_check",
+      "command": "EvaluaproClient.preflight({requiredPermissions:[classroom:pull,classroom:conectar]})",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 883,
+      "resultSummary": "classroom:pull presente, classroom:conectar ausente; no se inició OAuth ni se solicitaron permisos.",
+      "timestamp": "2026-12-04T03:23:26.049Z"
+    },
+    {
+      "name": "ci_workflow_contract_tdd_red",
+      "command": "node --test scripts/tests/ci-workflow-contract.test.mjs",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 969,
+      "resultSummary": "RED esperado: 52 pasaron y 2 fallaron porque ambos workflows aún usaban --with-deps.",
+      "timestamp": "2026-12-04T03:23:26.048Z"
+    },
+    {
+      "name": "ci_workflow_contract_tdd_green",
+      "command": "node --test scripts/tests/ci-workflow-contract.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 361,
+      "resultSummary": "54/54 pasaron tras corregir ambos workflows.",
+      "timestamp": "2026-12-04T03:23:26.048Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Auditoría SDD local correcta; 93 pruebas del auditor pasaron.",
+      "timestamp": "2026-12-04T03:23:26.048Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "[docs] ok; duración total no conservada.",
+      "timestamp": "2026-12-04T03:23:26.048Z"
+    },
+    {
+      "name": "pipeline_contract",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "pipeline contract OK; duración no conservada.",
+      "timestamp": "2026-12-04T03:23:26.048Z"
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4690,
+      "resultSummary": "8/8 pruebas del gate TDD y registro de deuda válido.",
+      "timestamp": "2026-12-04T03:23:26.048Z"
+    },
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Lint oficial de todos los workspaces terminó en exit 0; duración total no conservada.",
+      "timestamp": "2026-12-04T03:23:26.048Z"
+    },
+    {
+      "name": "ci_policy_audit",
+      "command": "npm run ci:policy:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Auditoría de políticas CI, SDD, trazabilidad y handoff terminó en exit 0; duración no conservada.",
+      "timestamp": "2026-12-04T03:23:26.048Z"
+    },
+    {
+      "name": "diff_check",
+      "command": "git -c core.fsmonitor=false diff --check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Sin errores de whitespace; se deshabilitó fsmonitor solo para esta consulta por un IPC ajeno al worktree.",
+      "timestamp": "2026-12-04T03:23:26.048Z"
+    },
+    {
+      "name": "release_evidence_and_docs_check",
+      "command": "npm run docs:check; npm run release:check:evidence -- --version=1.2.32; git -c core.fsmonitor=false diff --check -- docs/RELEASE_STATUS.md docs/release/evidencias/1.2.32/manifest.json docs/release/evidencias/1.2.32/timeline.md docs/release/evidencias/1.2.32/ci-installer-candidate-47277079072.md",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4900,
+      "resultSummary": "docs:check OK; release evidence contract OK con SHA 8e6950f1…; diff check sin errores.",
+      "timestamp": "2026-12-04T07:11:47.000Z"
+    },
+    {
+      "name": "classroom_readonly_preflight_current",
+      "command": "EvaluaproClient.preflight({comprobarClassroom:true,requiredPermissions:[classroom:pull,alumnos:leer,periodos:leer,analiticas:leer]}) en http://127.0.0.1:4000/api",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 5900,
+      "resultSummary": "API 1.2.31 lista y autenticada; permisos satisfechos; Classroom conectado=false e identidadCoincidente=false. Sin consultas académicas.",
+      "timestamp": "2026-12-04T07:11:47.000Z"
+    },
+    {
+      "name": "ia_traceability",
+      "command": "npm run test:ia:traceability",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 113,
+      "resultSummary": "7/7 pruebas de trazabilidad pasaron y se repitieron tras registrar el resultado en la traza.",
+      "timestamp": "2026-12-04T19:15:23.036Z"
+    },
+    {
+      "name": "ia_handoff",
+      "command": "npm run test:ia:handoff",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 110,
+      "resultSummary": "11/11 pruebas del contrato de handoff pasaron; el contrato no cambió.",
+      "timestamp": "2026-12-04T19:15:23.036Z"
+    },
+    {
+      "name": "npm_audit_four_lockfiles",
+      "command": "npm audit --json --no-fund en raiz, backend, frontend y portal",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Los cuatro lockfiles reportaron 0 vulnerabilidades tras fijar dompurify 3.5.1; duración total no conservada.",
+      "timestamp": "2026-12-04T07:58:38.000Z"
+    },
+    {
+      "name": "omr_fingerprint",
+      "command": "npm -C apps/backend run omr:fingerprint:write; npm -C apps/backend run omr:fingerprint:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3260,
+      "resultSummary": "La huella generada concuerda con lockfiles actuales.",
+      "timestamp": "2026-12-04T07:58:38.000Z"
+    },
+    {
+      "name": "omr_pilot_gate_focal",
+      "command": "npm -C apps/backend test -- tests/omr.pilot-gate-default.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 7051,
+      "resultSummary": "20/20 pruebas pasaron; pretest también validó la huella.",
+      "timestamp": "2026-12-04T07:58:38.000Z"
+    },
+    {
+      "name": "ci_workflow_contract_focal_red",
+      "command": "node --test --test-name-pattern=ext_funcionales ejecuta PDF print y visual juntos scripts/tests/ci-workflow-contract.test.mjs (antes del fix)",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "Falló por falta de gate_omr_tv_extended_gate en la condición de Poppler.",
+      "timestamp": "2026-12-04T07:58:38.000Z"
+    },
+    {
+      "name": "ci_workflow_contract_focal_green",
+      "command": "node --test --test-name-pattern=ext_funcionales ejecuta PDF print y visual juntos scripts/tests/ci-workflow-contract.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 259,
+      "resultSummary": "1/1 pasó después de añadir la condición Poppler para OMR TV4.",
+      "timestamp": "2026-12-04T07:58:38.000Z"
+    },
+    {
+      "name": "omr_current_template_synthetic",
+      "command": "npm -C apps/backend run omr:generate:synthetic y omr:eval:synthetic en %TEMP%/evaluapro-omr-ci-repro-20261204",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "12 capturas, 120 preguntas; precision 0.990909, recall 0.990909, F1 0.990909, automaticGradeDiscordances 0, ok=true; duración no conservada.",
+      "timestamp": "2026-12-04T07:58:38.000Z"
+    },
+    {
+      "name": "sdd_docs_policy",
+      "command": "npm run sdd:audit; npm run docs:check; npm run ci:policy:audit; git diff --check focal",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 17834,
+      "resultSummary": "Todos terminaron en exit 0; SDD y docs válidos, auditoría CI/política y diff limpios.",
+      "timestamp": "2026-12-04T07:58:38.000Z"
+    },
+    {
+      "name": "github_ci_final_sha",
+      "command": "GitHub Actions runs 47293941435, 47293941439, 47293941447",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "CI Checks, CodeQL e Installer Windows pasaron para ca0cce6a; publicación omitida por PR.",
+      "timestamp": "2026-12-04T08:40:52.658Z"
+    },
+    {
+      "name": "github_merge_pr350",
+      "command": "Merge PR #350 squash",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "merged=true; main=ea54dc0f1d1657cf6077bf04ae32e70d7f7e97d2.",
+      "timestamp": "2026-12-04T08:40:52.658Z"
+    },
+    {
+      "name": "classroom_preflight_after_consent",
+      "command": "EvaluaproClient.preflight({comprobarClassroom:true,requiredPermissions:[classroom:pull]})",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "API 1.2.31 autenticada; classroom:pull satisfecho; Classroom desconectado e identidad no coincidente; no se consultaron datos académicos.",
+      "timestamp": "2026-12-04T08:40:52.658Z"
+    },
+    {
+      "name": "classroom_connect_permission",
+      "command": "EvaluaproClient.preflight({requiredPermissions:[classroom:pull,classroom:conectar]})",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Preflight válido; falta classroom:conectar. No se amplió la credencial.",
+      "timestamp": "2026-12-04T08:40:52.658Z"
+    },
+    {
+      "name": "runtime_health_gets",
+      "command": "GET /api/salud/live, UI /, broker /api/status",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "HTTP 200 en los tres destinos; PID/rutas corresponden a Node embebido de EvaluaPro.",
+      "timestamp": "2026-12-04T08:40:52.658Z"
+    },
+    {
+      "name": "local_git_fetch_main",
+      "command": "git -c core.fsmonitor=false fetch origin main",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "Denegado al escribir FETCH_HEAD en el gitdir compartido fuera del root autorizado. main se verificó por GitHub API; el ref local no cambió.",
+      "timestamp": "2026-12-04T08:40:52.658Z"
+    },
+    {
+      "name": "main_push_ci_final",
+      "command": "GitHub Actions push CI Checks 47297933669; CodeQL 47297933563; comparación de árboles",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Checks del SHA squash main=ea54dc0f pasaron; CodeQL pasó; el árbol local ca0cce6a coincide con el tree de main. Installer Windows pasó en PR SHA ca0cce6a; push no disparó ese workflow.",
+      "timestamp": "2026-12-04T08:55:28.720Z"
+    },
+    {
+      "name": "npm run lint",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "ESLint de backend, frontend y portal finalizó con exit 0; duración no capturada.",
+      "timestamp": "2026-12-04T19:15:23.036Z"
+    },
+    {
+      "name": "npm run typecheck",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Backend, frontend y portal finalizaron con exit 0.",
+      "timestamp": "2026-12-04T19:15:23.036Z"
+    },
+    {
+      "name": "npm run docs:generate && npm run docs:check",
+      "command": "npm run docs:generate; npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Regeneró AUTO_ENV/AUTO_DOCS_INDEX y docs:check pasó.",
+      "timestamp": "2026-12-04T19:15:23.036Z"
+    },
+    {
+      "name": "npm run test:installer-hub:contract",
+      "command": "npm run test:installer-hub:contract",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "225 pruebas: 212 aprobadas, 0 fallidas, 13 omitidas.",
+      "timestamp": "2026-12-04T19:15:23.036Z"
+    },
+    {
+      "name": "npm run test:security:policy",
+      "command": "npm run test:security:policy",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "14/14 pruebas de política y signature-doctor.",
+      "timestamp": "2026-12-04T19:15:23.036Z"
+    },
+    {
+      "name": "npm run sdd:audit",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Todas las specs válidas, incluidas SPEC-176 y SPEC-177 aprobadas.",
+      "timestamp": "2026-12-04T19:15:23.036Z"
+    },
+    {
+      "name": "npm run test:tdd:enforcement:ci",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Contrato de exclusiones: 8/8; registro vigente válido.",
+      "timestamp": "2026-12-04T19:15:23.036Z"
+    },
+    {
+      "name": "npm run test:ia:traceability && npm run test:ia:handoff",
+      "command": "npm run test:ia:traceability; npm run test:ia:handoff",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Trazabilidad 7/7; handoff 11/11.",
+      "timestamp": "2026-12-04T19:15:23.036Z"
+    },
+    {
+      "name": "node --test scripts/tests/installer-release-prepare.test.mjs scripts/tests/installer-release-manifest.test.mjs",
+      "command": "node --test scripts/tests/installer-release-prepare.test.mjs scripts/tests/installer-release-manifest.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "7/7 pruebas.",
+      "timestamp": "2026-12-04T19:15:23.036Z"
+    },
+    {
+      "name": "npm run pipeline:contract:check",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "93/93 pruebas de contrato; comando exit 0.",
+      "timestamp": "2026-12-04T19:15:23.036Z"
+    },
+    {
+      "name": "node fetch GET localhost:4000/4173/4519",
+      "command": "GET http://127.0.0.1:4000/api/salud/live; GET http://127.0.0.1:4173/; GET http://127.0.0.1:4519/api/status",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "El runtime de Node devolvió EACCES; no se obtuvo status HTTP y no se intentó otro transporte.",
+      "timestamp": "2026-12-04T19:15:23.036Z"
+    },
+    {
+      "name": "git fetch origin main",
+      "command": "git fetch origin main",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Actualizó origin/main a 915e7dd8; lectura remota sin publicar cambios.",
+      "timestamp": "2026-12-04T19:15:23.036Z"
+    },
+    {
+      "name": "npm run lint",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 41349,
+      "resultSummary": "ESLint de backend, frontend y portal terminó con exit 0.",
+      "timestamp": "2026-12-04T19:21:24.891Z"
+    },
+    {
+      "name": "npm run typecheck",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 19968,
+      "resultSummary": "Typecheck de backend, frontend y portal terminó con exit 0.",
+      "timestamp": "2026-12-04T19:21:24.891Z"
+    },
+    {
+      "name": "docs + sdd + tdd",
+      "command": "npm run docs:check; npm run sdd:audit; npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 13647,
+      "resultSummary": "Docs y SDD pasaron; TDD enforcement 8/8.",
+      "timestamp": "2026-12-04T19:21:24.891Z"
+    },
+    {
+      "name": "Installer Hub contract",
+      "command": "npm run test:installer-hub:contract",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 37756,
+      "resultSummary": "225 pruebas: 212 aprobadas, 0 fallidas, 13 omitidas.",
+      "timestamp": "2026-12-04T19:21:24.891Z"
+    },
+    {
+      "name": "security policy",
+      "command": "npm run test:security:policy",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 5805,
+      "resultSummary": "14/14 pruebas de seguridad y signature-doctor.",
+      "timestamp": "2026-12-04T19:21:24.891Z"
+    },
+    {
+      "name": "release policy",
+      "command": "npm run test:release:policy",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 12245,
+      "resultSummary": "80/80 pruebas; incluye versionado, estabilidad, Classroom evidence y signing preflight.",
+      "timestamp": "2026-12-04T19:21:24.891Z"
+    },
+    {
+      "name": "pipeline contract",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 10915,
+      "resultSummary": "93/93 pruebas; pipeline contract OK.",
+      "timestamp": "2026-12-04T19:21:24.891Z"
+    },
+    {
+      "name": "traceability/handoff",
+      "command": "npm run test:ia:traceability; npm run test:ia:handoff",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 7443,
+      "resultSummary": "Trazabilidad 7/7 y handoff 11/11.",
+      "timestamp": "2026-12-04T19:21:24.891Z"
+    },
+    {
+      "name": "version check",
+      "command": "npm run version:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 5565,
+      "resultSummary": "Versiones alineadas en 1.2.32.",
+      "timestamp": "2026-12-04T19:21:24.891Z"
+    },
+    {
+      "name": "local health GET",
+      "command": "GET /api/salud/live, /, /api/status",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "NodeRepl devolvió EACCES; sin HTTP status. No se intentó transporte alterno.",
+      "timestamp": "2026-12-04T19:21:24.891Z"
     }
   ],
   "decisions": [
-    "Los logs instalados muestran ENOSPC al escribir un WriteStream nativo; el launcher no manejaba ese error, lo que podía derribar el supervisor.",
-    "La unidad C: reportó 129.79 GiB libres en la revalidación; el motivo histórico exacto de ENOSPC no se pudo determinar.",
-    "El parche local rota cada log a 10 MiB, conserva dos respaldos y desactiva solo la persistencia de archivo tras un error.",
-    "La versión sigue 1.2.32; no se incrementa ni se instala esta candidata antes de pasar los gates requeridos.",
-    "Release pública estable hub-v1.2.29; stable gate No-Go por evidencia Classroom real ausente y nueva corrección todavía sin CI.",
-    "Las escrituras mayores al límite se segmentan y prefieren cortes de línea o límites UTF-8 seguros.",
-    "Los logs heredados sobredimensionados se reducen al tramo reciente antes de retenerlos como rotaciones.",
-    "Si ENOSPC ocurre al recortar logs heredados, se conserva el archivo original y se elimina el temporal incompleto."
+    "No generar evidencia real mediante mocks ni ejecutar Classroom E2E mientras la API reporte desconectado.",
+    "No publicar ni instalar 1.2.32 sobre el runtime activo mientras el gate estable oficial siga No-Go.",
+    "Mantener 1.2.32 sin incrementar versión por esta actualización documental; preservar reportes/temporales generados.",
+    "En Ubuntu 24.04, descargar solo el Chromium versionado por Playwright; evitar el segundo apt-get update de --with-deps que bloqueó el job.",
+    "Mantener versión 1.2.32: el cambio afecta infraestructura CI y no justifica una versión de producto.",
+    "No promover ni instalar una candidata hasta que el SHA supere los gates y el requisito Classroom real de release.",
+    "No volver a solicitar los scopes API ya concedidos; el bloqueo actual es la conexión Google/Classroom ausente, no los permisos de lectura de EvaluaPro.",
+    "Mantener la remediación de DOMPurify en lockfile y huella generada, sin modificar manifests ni subir versión del producto.",
+    "Instalar Poppler cuando se ejecuta gate_omr_tv_extended_gate; no ampliar timeout de Chromium ni alterar la lógica OMR.",
+    "Integrar PR #350 solo después de que todas las suites CI del SHA exacto estuvieran verdes.",
+    "Mantener No-Go y no publicar/instalar hasta regenerar candidato desde main y completar Classroom E2E real para ese SHA.",
+    "No solicitar otra vez los scopes Google ya concedidos y no ampliar en silencio el permiso API classroom:conectar.",
+    "La release pública más reciente ya es hub-v1.2.32; no se eleva versión por este cierre local.",
+    "La instalación en disco declara versión 1.2.32 para app, backend y frontend; el diagnóstico local de JWT de sesión y HMAC OMR pasó sin mostrar valores.",
+    "El diagnóstico unificado no firma, rota ni combina claves; conserva los cuatro contratos criptográficos.",
+    "El parche selectivo quedó en la rama codex/stabilize-update-signing-20261204 basada en origin/main 915e7dd8, commit 906eed61; no arrastra el cambio API divergente anterior.",
+    "Lint, typecheck, contratos Installer Hub, políticas de seguridad/release, pipeline, SDD/TDD, documentación y version check pasaron localmente en la rama final.",
+    "La instalación en disco y la última release pública coinciden en 1.2.32; no se incrementa versión ni se publica otra release en esta pasada."
   ],
-  "assumptions": [],
+  "assumptions": [
+    "Las corridas coverage y QA reportadas previamente pertenecen al mismo SHA exacto y al mismo objetivo de release; no se repitieron porque no cambió código relacionado."
+  ],
   "risks": [
-    "La instalación activa continúa en 1.2.31 y actualmente no responde; el runtime local no se modificó ni reinició.",
-    "La última sesión Classroom autenticada disponible tenía classroom:pull pero no classroom:conectar; no se pudo revalidar por el runtime detenido.",
-    "La corrección aún es local: los checks CI exitosos de SHA 92fa108c28e0e3fb62e71bae0c8d9d93d9f0f9bd no la cubren.",
-    "La evidencia Classroom real para el SHA candidato no existe; no se puede publicar ni aplicar como estable."
+    "Classroom sigue desconectado en la instalación activa 1.2.31; la sesión API tiene classroom:pull pero no classroom:conectar. No se repitió consentimiento Google ni se leyó información académica.",
+    "La UI local está saludable pero muestra la pantalla de inicio de sesión; Edge no pudo controlarse por el controlador de navegador. No se ingresaron credenciales ni se usó el callback OAuth anterior.",
+    "La evidencia de release 1.2.32 y el artefacto del run 47277079072 corresponden al SHA 8e6950f1, no al main actual ea54dc0f.",
+    "No hay classroom-e2e-real.json válida ligada a ea54dc0f; el gate estable, la publicación y la instalación del candidato siguen bloqueados.",
+    "La última release pública observada es hub-v1.2.29; la instalación activa sigue en 1.2.31 mientras el checkout main declara 1.2.32.",
+    "Los cambios locales de QA, .tmp/, spa.traineddata y handoffs antiguos siguen fuera de los commits del PR y se preservan.",
+    "Runtime local no mostró procesos/listeners en los puertos verificados; el GET desde NodeRepl devolvió EACCES, por lo que no hay un status HTTP observable.",
+    "No hay certificado Authenticode local; la preparación de una release local falla en el preflight antes de compilar. La release pública 1.2.32 sí contiene bundle y checksum.",
+    "No hay evidencia Classroom real nueva asociada a una futura candidata; el gate de promoción no se considera satisfecho para cambios posteriores a 1.2.32.",
+    "Las correcciones actuales del updater y signing-doctor todavía no forman parte de la release instalada.",
+    "Runtime local aparece sin procesos/listeners en los puertos observados; el GET NodeRepl devolvió EACCES, sin status HTTP. No se inició ni reinició.",
+    "Falta validar este SHA en GitHub CI y completar Classroom E2E real para cualquier candidata posterior a 1.2.32.",
+    "No hay certificado Authenticode local; la preparación local falla en preflight antes del build. La release pública 1.2.32 ya ofrece instalador firmado y checksum."
   ],
-  "nextStep": "Revisar el diff selectivo y enviar la corrección para CI sobre un SHA nuevo. No volver a pedir consentimiento ni ampliar scopes; intentar la E2E real solo si el runtime y la autorización API ya existentes permiten lectura autenticada. Mantener No-Go y no actualizar la instalación hasta que el gate estable oficial concluya Go.",
+  "nextStep": "Publicar la rama para que CI valide el SHA 906eed61; después completar el gate estable con evidencia Classroom real y salud API/UI observada por una ruta autorizada. Solo entonces decidir el hito SemVer y preparar una release firmada que actualice la instalación local.",
   "completion": {
     "isComplete": true,
     "pendingFields": []
   },
   "repo": {
     "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\classroom-e2e-92fa108c\\EvaluaPro",
-    "branch": "codex/fix-native-log-enospc-20261204",
-    "commit": "92fa108c",
-    "workingTreeStatus": "M  CHANGELOG.md\nM  docs/INVENTARIO_CODIGO_EXHAUSTIVO.md\nMM docs/RELEASE_STATUS.md\nM  docs/RUNBOOK_OPERACION.md\nA  docs/handoff/sesiones/2026-12-04/01a20b2a-f404-7f02-a6dd-9f010723a90f.json\nA  docs/handoff/sesiones/2026-12-04/01a20b2a-f404-7f02-a6dd-9f010723a90f.md\nA  docs/specs/SPEC-172_logging_nativo_resiliente_disco_lleno.spec.md\nM  package.json\n M reports/qa/latest/clean-architecture.json\n M reports/qa/latest/dataset-prodlike.json\n M reports/qa/latest/e2e-docente-alumno.json\n M reports/qa/latest/evaluaciones-e2e.json\n M reports/qa/latest/evaluaciones-policy.json\n M reports/qa/latest/global-grade.json\n M reports/qa/latest/manifest.json\n M reports/qa/latest/pdf-print.json\n M reports/qa/latest/ux-visual.json\nA  scripts/native-process-log.mjs\nM  scripts/start-docente-native.mjs\nA  scripts/tests/native-process-log.test.mjs\n?? .tmp/\n?? apps/backend/spa.traineddata\n?? docs/handoff/sesiones/2026-12-03/01a20b2a-f404-7f02-a6dd-9f010723a90f.json\n?? docs/handoff/sesiones/2026-12-03/01a20b2a-f404-7f02-a6dd-9f010723a90f.md"
+    "branch": "codex/stabilize-update-signing-20261204",
+    "commit": "906eed61",
+    "workingTreeStatus": "M docs/handoff/sesiones/2026-12-04/01a20b2a-f404-7f02-a6dd-9f010723a90f.json\n M docs/handoff/sesiones/2026-12-04/01a20b2a-f404-7f02-a6dd-9f010723a90f.md\n M reports/qa/latest/clean-architecture.json\n M reports/qa/latest/dataset-prodlike.json\n M reports/qa/latest/e2e-docente-alumno.json\n M reports/qa/latest/evaluaciones-e2e.json\n M reports/qa/latest/evaluaciones-policy.json\n M reports/qa/latest/global-grade.json\n M reports/qa/latest/manifest.json\n M reports/qa/latest/pdf-print.json\n M reports/qa/latest/ux-visual.json\n?? .tmp/\n?? apps/backend/spa.traineddata\n?? docs/handoff/sesiones/2026-12-03/01a20b2a-f404-7f02-a6dd-9f010723a90f.json\n?? docs/handoff/sesiones/2026-12-03/01a20b2a-f404-7f02-a6dd-9f010723a90f.md\n?? tests/gui-responsive/.tmp/"
   }
 }

@@ -1,6 +1,23 @@
 # Estado de releases
 
-## Revalidación runtime posterior: 2026-12-03
+## Estado vigente verificado: 2026-12-04
+
+- GitHub Releases publica `hub-v1.2.32` desde `main` SHA `915e7dd8ded072f3bdb4eaa3b0f0ede84018cbc7` (2026-12-04 17:01 UTC). Incluye el instalador `docente-local`, checksum SHA-256, manifiesto y certificado público de firma.
+- Para ese SHA, `CI Checks` run `47376372305`, `Security CodeQL` run `47376372405` y `CI Installer Windows` run `47381869258` finalizaron `success`.
+- La instalación física en `C:\Users\evega\AppData\Local\EvaluaPro` refleja `app.version=1.2.32`, `installed=true`, `flavor=docente-local`; los manifiestos instalados de backend y frontend también declaran `1.2.32`. `signing:doctor --profile=local` pasó para JWT de sesión y HMAC OMR, sin imprimir secretos.
+- En la comprobación actual no aparecieron procesos EvaluaPro/Installer Hub ni listeners en `4000`, `4173`, `4519` o `4713`. El GET local desde el conector de Node devolvió `EACCES`, no un HTTP status; no se inició ni reinició el runtime.
+- Las correcciones de staging/cierre del AppHost y el diagnóstico unificado de firmas aún son cambios locales no incluidos en `hub-v1.2.32`. No se incrementó la versión: falta integrarlos sobre el `main` actual y completar la validación de release para ese cambio.
+
+## Evidencia previa a publicación: 2026-12-04
+
+- La validación de candidato `1.2.32` sobre `8e6950f109f392e8c74cf6ab06497156200f7bb9` pasó `CI Checks` run `47273742348`, `Security CodeQL` run `47273742287` y `CI Installer Windows` run `47277079072`; el build, firma, E2E del bundle y smoke de PDF en Edge pasaron, pero la publicación quedó `skipped`. Esa evidencia corresponde a ese SHA, no al `main` actual.
+- PR #350 quedó integrado por squash en `main` como `ea54dc0f1d1657cf6077bf04ae32e70d7f7e97d2`. Para su SHA de cabeza `ca0cce6a0f1b00cf366941684770466dca61c3d2`, `CI Checks` run `47293941435`, `Security CodeQL` run `47293941439` y `CI Installer Windows` run `47293941447` finalizaron en `success`; el job de publicación de release se omitió por ser un PR. Tras la integración, `CI Checks` run `47297933669` y `Security CodeQL` run `47297933563` también finalizaron en `success` para el SHA squash de `main`; el workflow Installer Windows no se disparó en el evento push. El árbol del SHA del PR y el de `main` es idéntico. Incluye `dompurify` 3.5.1 en el lockfile raíz y la corrección del preflight Poppler del gate OMR, sin cambio de versión de producto.
+- El manifiesto `docs/release/evidencias/1.2.32/manifest.json` y el artefacto Windows existentes corresponden al candidato `8e6950f1…`, no a `main` `ea54dc0f…`. No hay evidencia Classroom real ni gate estable para el SHA actual, así que no se atribuye al nuevo `main` el instalador probado desde el PR. `npm run release:check:evidence -- --version=1.2.32` solo valida la estructura de la evidencia existente.
+- La instalación activa sigue en `1.2.31`: el preflight GET local respondió listo, la sesión API está autenticada y `classroom:pull` está presente; falta `classroom:conectar` en esa credencial. La UI muestra el inicio de sesión y Classroom informa `conectado=false` e `identidadCoincidente=false`. No se inició OAuth, no se ampliaron permisos, no se consultaron cursos/actividades/notas ni se importaron datos.
+- La release estable pública verificada sigue en [`hub-v1.2.29`](https://github.com/Dtcsrni/EvaluaPro_Sistema_Universitario/releases/tag/hub-v1.2.29). El candidato `1.2.32` aún no se instaló sobre el runtime productivo ni se publicó.
+- **Decisión: No-Go.** La promoción requiere artefacto y gate estable ligados al `main` actual, junto con E2E real de Classroom para ese SHA. La instalación informa `conectado=false` e `identidadCoincidente=false`; no volver a pedir los scopes ya concedidos.
+
+## Historial: revalidación runtime 2026-12-03
 
 - Una comprobación posterior de GET encontró API `4000`, UI `4173` y broker `4519` sin listeners; tampoco había procesos `node`, `EvaluaPro` o `InstallerHub`. Las solicitudes GET fallaron por conexión no disponible. La instalación en disco conserva `1.2.31`, flavor `docente-local` y Node embebido `24.18.0`; no se inició ni modificó.
 - El log del dashboard registra varios intentos de inicio que terminaron con `ENOSPC` al escribir un `WriteStream`, seguidos por salida del proceso de servicio con código 1. La implementación instalada de `start-docente-native.mjs` no manejaba el error del stream de log, por lo que un fallo de persistencia podía terminar el supervisor. El volumen C: ahora tiene 129.79 GiB libres; no se determinó qué agotó el espacio en el momento histórico del error.

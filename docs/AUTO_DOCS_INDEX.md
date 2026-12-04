@@ -53,6 +53,7 @@ No editar a mano: los cambios se pisan al regenerar.
 - [RUNBOOK_OPERACION.md](RUNBOOK_OPERACION.md) — Runbook Operación (Local + Cloud mínimo)
 - [SECURITY_POLICY.md](SECURITY_POLICY.md) — Política de seguridad del proyecto
 - [SEGURIDAD.md](SEGURIDAD.md) — Seguridad
+- [SEGURIDAD_FIRMAS.md](SEGURIDAD_FIRMAS.md) — Firmas y claves criptográficas
 - [SEGURIDAD_OPERATIVA.md](SEGURIDAD_OPERATIVA.md) — Checklist de Seguridad Operativa
 - [SINCRONIZACION_ENTRE_COMPUTADORAS.md](SINCRONIZACION_ENTRE_COMPUTADORAS.md) — Respaldo y migración entre computadoras
 - [TAGGING_POLICY.md](TAGGING_POLICY.md) — Política de tags y releases
