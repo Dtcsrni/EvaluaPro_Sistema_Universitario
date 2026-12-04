@@ -1,21 +1,21 @@
 {
   "version": "1.2.32",
   "displayVersion": "1.2.32",
-  "commit": "4daf93fb8690781d4c80d9231bf27aa36bdb14b6",
+  "commit": "8e6950f109f392e8c74cf6ab06497156200f7bb9",
   "ciChecks": {
-    "runId": 46770789022,
+    "runId": 47273742348,
     "conclusion": "success",
-    "candidateSha": "4daf93fb8690781d4c80d9231bf27aa36bdb14b6"
+    "candidateSha": "8e6950f109f392e8c74cf6ab06497156200f7bb9"
   },
   "ciInstallerWindows": {
-    "runId": 46771714621,
+    "runId": 47277079072,
     "conclusion": "success",
-    "candidateSha": "4daf93fb8690781d4c80d9231bf27aa36bdb14b6",
-    "artifactId": 15554002231,
-    "artifactSha256": "85eea486ccabce374b2b1935e7863d381192ed91fe6ea41a339166ac2a9104c9"
+    "candidateSha": "8e6950f109f392e8c74cf6ab06497156200f7bb9",
+    "artifactId": 15814224967,
+    "artifactSha256": "38887878767b095a569f72db4aee84f53c7f0903364285c8cedc153add2ce625"
   },
   "evidenciaWindows": {
-    "path": "docs/release/evidencias/1.2.32/ci-installer-candidate-46771714621.md"
+    "path": "docs/release/evidencias/1.2.32/ci-installer-candidate-47277079072.md"
   },
   "classroomE2e": {
     "required": true,

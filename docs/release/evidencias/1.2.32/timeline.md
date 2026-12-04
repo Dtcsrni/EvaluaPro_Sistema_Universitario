@@ -12,3 +12,15 @@ Session ID: `codex-release-evidence-20261201`.
 
 Resultado: **No-Go pendiente**. CI y el instalador están verdes para el SHA exacto `4daf93f…`; faltan la E2E real de Classroom y la verificación de la instalación local. La promoción estable y la actualización local no se ejecutaron.
 
+## Revalidación del candidato actual: 2026-12-04
+
+- La punta actual de `main` es `8e6950f109f392e8c74cf6ab06497156200f7bb9`, versión `1.2.32`; contiene el merge del PR #348 de resiliencia de logs nativos. La rama local auditada es ancestro directo de esta punta.
+- `CI Checks` run `47273742348` y `Security CodeQL` run `47273742287` terminaron en `success` para el SHA candidato.
+- `CI Installer Windows` run `47277079072` terminó en `success` para el mismo SHA. El build MSI/bundle, firma, E2E completa del bundle y smoke visual del PDF en Edge pasaron.
+- Artefactos del run `47277079072`: `installer-windows` ID `15814224967`, 276864699 bytes, ZIP SHA-256 `38887878767b095a569f72db4aee84f53c7f0903364285c8cedc153add2ce625`; `installer-windows-internal` ID `15815575613`, ZIP SHA-256 `9b3e4b971444c41a1cb93a3f3c6cf551d537a9c15f4196fb192d2b97863d0c12`; `installer-hub-e2e-47277079072` ID `15815306366`, ZIP SHA-256 `83631cb14a04aa4a3f46f2a8eaeae45c2d54b57381068e1b62b19034771c0b37`.
+- El mismo workflow omitió publicar la release porque el job de publicación quedó `skipped`. La release pública observada continúa en `hub-v1.2.29`.
+- En la instalación activa, API/UI/Hub siguen alineados en `1.2.31`; el preflight API local responde listo y autenticado, con permisos de lectura Classroom presentes. El estado de Classroom devuelve `conectado=false` e `identidadCoincidente=false`. No se consultaron cursos, actividades ni calificaciones y no se importaron datos.
+- No existe `docs/release/evidencias/1.2.32/classroom-e2e-real.json` para este SHA. Las pruebas simuladas y el E2E del instalador no sustituyen ese requisito.
+
+Resultado actual: **No-Go**. El candidato y la E2E Windows están verificados; la evidencia Classroom real del SHA actual sigue pendiente, así que no se publicó ni se instaló `1.2.32` sobre la instalación activa.
+
