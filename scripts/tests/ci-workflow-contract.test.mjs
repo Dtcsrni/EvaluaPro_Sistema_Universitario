@@ -158,6 +158,9 @@ test('ext_funcionales conserva quality visual y journeys para UX', () => {
   assert.match(block, /npm run test:ux-visual:ci/);
   assert.match(block, /npm run test:e2e:journeys:ci/);
   assert.match(block, /Instalar Chromium para E2E visual de GUI/);
+  const chromiumInstall = extractStepBlock(block, 'Instalar Chromium para E2E visual de GUI');
+  assert.match(chromiumInstall, /npx playwright install chromium/);
+  assert.doesNotMatch(chromiumInstall, /--with-deps/);
   assert.match(block, /E2E_PLAYWRIGHT_OUTPUT_DIR/);
   assert.match(block, /Publicar evidencia E2E funcional y visual/);
 
@@ -759,7 +762,7 @@ test('release stable gate aísla la preparación visual y ubica la primera etapa
   const workflow = fs.readFileSync(path.join(workflowDir, 'release-stable-gate.yml'), 'utf8');
   const installIndex = workflow.indexOf('npm ci --foreground-scripts');
   const prismaIndex = workflow.indexOf('npx prisma generate --config=apps/backend/prisma.config.mjs');
-  const playwrightIndex = workflow.indexOf('npx playwright install --with-deps chromium');
+  const playwrightIndex = workflow.indexOf('npx playwright install chromium');
   const matrixIndex = workflow.indexOf('npm run gui:screen-matrix');
   const restoreIndex = workflow.indexOf('git restore -- docs/release/manual/gui-screen-matrix.md reports/qa/latest/gui-screen-matrix.json');
   const visualIndex = workflow.indexOf('npm run test:gui:visual-contract');
@@ -775,7 +778,9 @@ test('release stable gate aísla la preparación visual y ubica la primera etapa
 
   assert.ok(installIndex >= 0, 'release stable gate debe instalar dependencias');
   assert.ok(prismaIndex > installIndex, 'Prisma debe generarse despues de instalar dependencias');
-  assert.ok(playwrightIndex > prismaIndex, 'Playwright debe instalarse despues de generar Prisma');
+  assert.ok(playwrightIndex > prismaIndex, 'Playwright debe instalar el navegador despues de preparar el proyecto');
+  assert.doesNotMatch(workflow, /npx playwright install --with-deps chromium/,
+    'Playwright no debe repetir la transaccion APT del sistema');
   assert.ok(matrixIndex > playwrightIndex, 'la matriz GUI debe generarse despues de instalar Chromium');
   assert.ok(restoreIndex > matrixIndex, 'todos los productos de la matriz deben restaurarse despues de generarla');
   assert.ok(visualIndex > restoreIndex, 'el contrato visual debe correr despues de restaurar los productos generados');

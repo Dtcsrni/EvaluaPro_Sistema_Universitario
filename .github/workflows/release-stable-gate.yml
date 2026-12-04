@@ -178,7 +178,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends poppler-utils
           node scripts/release/assert-candidate-clean.mjs 'instalación de Poppler'
 
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
           node scripts/release/assert-candidate-clean.mjs 'instalación de Playwright'
 
           npm run gui:screen-matrix
