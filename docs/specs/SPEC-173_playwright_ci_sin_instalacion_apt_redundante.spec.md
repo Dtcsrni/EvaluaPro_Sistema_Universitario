@@ -50,6 +50,6 @@ Poppler, el navegador fijado por Playwright y todos los gates funcionales.
 
 | ID Requisito | Descripcion del Caso | Archivo de Test Vinculado | Estado |
 | --- | --- | --- | --- |
-| REQ-001, REQ-003 | El job extendido instala solo el browser y evita `--with-deps` | `scripts/tests/ci-workflow-contract.test.mjs` | Local 54/54 verde; CI pendiente |
-| REQ-002, REQ-003 | El gate estable mantiene orden Poppler, Playwright y GUI sin APT duplicado | `scripts/tests/ci-workflow-contract.test.mjs` | Local 54/54 verde; CI pendiente |
-| REQ-004 | Sin cambio de version ni dependencias | Revision del diff y contrato | Confirmado localmente; CI pendiente |
+| REQ-001, REQ-003 | El job extendido instala solo el browser y evita `--with-deps` | `scripts/tests/ci-workflow-contract.test.mjs` | Local 54/54 verde; Chromium CI verde en run 47259058055; gate global bloqueado despues por fixture responsive |
+| REQ-002, REQ-003 | El gate estable mantiene orden Poppler, Playwright y GUI sin APT duplicado | `scripts/tests/ci-workflow-contract.test.mjs` | Local 54/54 verde; gate estable no ejecutado |
+| REQ-004 | Sin cambio de version ni dependencias | Revision del diff y contrato | Confirmado localmente; sin cambio de producto |
