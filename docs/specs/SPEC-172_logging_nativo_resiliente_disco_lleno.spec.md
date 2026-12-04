@@ -1,11 +1,11 @@
 ---
 id: SPEC-172
 titulo: Persistencia de logs nativos resiliente y acotada
-version: 1.0.3
+version: 1.0.4
 fecha: 2026-12-04
 autor: Codex
 modulo: runtime_docente_local
-estado: implemented
+estado: approved
 ---
 
 ## Contexto
@@ -49,6 +49,11 @@ datos sensibles. La retención rotativa acota los archivos por proceso.
   El manifiesto instalado valida y expone esos valores, y el supervisor transmite
   el commit a `/api/version`. En compilaciones locales, el commit fuente y el
   estado `dirty` quedan explícitos; no se presenta `local` como SHA verificable.
+- **REQ-008:** La verificación de un payload legado exige solo archivos que
+  formaban parte de esa versión. `scripts/native-process-log.mjs` es obligatorio
+  desde 1.2.32; `config/build-info.json` sigue siendo obligatorio desde 1.2.33.
+  El instalador y la E2E de actualización conservan compatibilidad con el MSI
+  oficial 1.2.3 y mantienen los requisitos completos para el candidato actual.
 
 ## Criterios de Aceptación
 
@@ -73,6 +78,8 @@ datos sensibles. La retención rotativa acota los archivos por proceso.
 8. El extractor y la verificación posinstalación rechazan un payload 1.2.33+
    sin `build-info.json`, con versión/id incoherentes o sin un commit fuente
    identificable; la E2E coteja versión e ID con la compilación desplegada.
+9. La validación acepta el baseline 1.2.3 sin `native-process-log.mjs`, y
+   rechaza el mismo payload incompleto cuando su versión es 1.2.32 o posterior.
 
 ## Matriz de Trazabilidad
 
@@ -82,3 +89,4 @@ datos sensibles. La retención rotativa acota los archivos por proceso.
 | REQ-003 | Rotación, retención, logs heredados, bloque mayor al límite y corte UTF-8 seguro | `scripts/tests/native-process-log.test.mjs` | Local 9/9 verde; CI pendiente |
 | REQ-006 | Cierre de importaciones locales del supervisor en staging, extracción, verificación y manifiesto instalado | `scripts/tests/installer-hub-contract.test.mjs`, `scripts/tests/installer-hub-e2e-docente.ps1` | Contrato local 1/1 y suite Installer Hub 214 pass; Windows E2E real pendiente |
 | REQ-007 | Proveniencia de compilación coherente entre payload, manifiesto y API de versión | `scripts/tests/installer-hub-contract.test.mjs`, `apps/backend/tests/salud.test.ts`, `scripts/tests/installer-hub-e2e-docente.ps1` | Contrato local 1/1, salud 7/7 y parse PowerShell 6/6; Windows E2E real pendiente |
+| REQ-008 | Compatibilidad con baseline 1.2.3 y requisitos versionados de archivos nuevos | `scripts/tests/installer-hub-contract.test.mjs`, `scripts/tests/installer-hub-e2e-docente.ps1` | Regresión local verde; CI Windows pendiente |

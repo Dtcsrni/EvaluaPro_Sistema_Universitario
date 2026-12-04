@@ -8,7 +8,6 @@ function Assert-EvaluaProNativeRuntime {
   $required = @(
     'scripts\start-docente-native.mjs',
     'scripts\runtime-env.mjs',
-    'scripts\native-process-log.mjs',
     'scripts\launcher-dashboard.mjs',
     'scripts\generate-installation-manifest.ps1',
     'scripts\prepare-docente-sqlite.mjs',
@@ -18,6 +17,7 @@ function Assert-EvaluaProNativeRuntime {
   $packagePath = Join-Path $root 'package.json'
   if (Test-Path -LiteralPath $packagePath -PathType Leaf) {
     $package = Get-Content -LiteralPath $packagePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+    if ([version]::Parse([string]$package.version) -ge [version]'1.2.32') { $required += 'scripts\native-process-log.mjs' }
     if ([version]::Parse([string]$package.version) -ge [version]'1.2.33') { $required += 'config\build-info.json' }
   }
   foreach ($relativePath in $required) {

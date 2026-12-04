@@ -3001,6 +3001,52 @@ test('launcher nativo no deja un override vacio ocultar el .env instalado', () =
   assert.match(runtimeEnv, /target\[key\] === undefined \|\| String\(target\[key\]\)\.trim\(\) === ''/);
 });
 
+test('el verificador conserva baseline 1.2.3 y exige native-process-log desde 1.2.32', { skip: process.platform !== 'win32' }, () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-installer-legacy-payload-'));
+  const runtimeNodePath = process.execPath;
+  const modulePath = installerHubVerificationModulePath.replace(/'/g, "''");
+  const escapedRoot = tempRoot.replace(/'/g, "''");
+
+  try {
+    assert.ok(fs.existsSync(runtimeNodePath), 'El test requiere un Node ejecutable para validar el contrato del runtime.');
+    for (const relativePath of [
+      'scripts/start-docente-native.mjs',
+      'scripts/runtime-env.mjs',
+      'scripts/launcher-dashboard.mjs',
+      'scripts/generate-installation-manifest.ps1',
+      'scripts/prepare-docente-sqlite.mjs',
+      'apps/backend/dist/prisma/schema.sql'
+    ]) {
+      const targetPath = path.join(tempRoot, relativePath);
+      fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+      fs.writeFileSync(targetPath, 'fixture');
+    }
+    const fixtureNodePath = path.join(tempRoot, 'runtime', 'node', 'node.exe');
+    fs.mkdirSync(path.dirname(fixtureNodePath), { recursive: true });
+    fs.copyFileSync(runtimeNodePath, fixtureNodePath);
+    fs.writeFileSync(path.join(tempRoot, 'package.json'), JSON.stringify({ version: '1.2.3' }));
+
+    const script = `
+Import-Module '${modulePath}' -Force
+$root = '${escapedRoot}'
+Assert-EvaluaProNativeRuntime -InstallDir $root | Out-Null
+$legacyAccepted = $true
+Set-Content -LiteralPath (Join-Path $root 'package.json') -Value '{"version":"1.2.32"}' -Encoding UTF8
+$candidateRejected = $false
+try { Assert-EvaluaProNativeRuntime -InstallDir $root | Out-Null }
+catch { $candidateRejected = $_.Exception.Message -match 'scripts\\\\native-process-log\\.mjs' }
+if (-not $candidateRejected) { throw 'Un payload 1.2.32 sin native-process-log.mjs debe rechazarse.' }
+@{ legacyAccepted=$legacyAccepted; candidateRejected=$candidateRejected } | ConvertTo-Json -Compress
+`.trim();
+    const result = runPowerShell(script);
+    if (result.skipped) return;
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    assert.deepEqual(parseJsonOutput(result.stdout), { legacyAccepted: true, candidateRejected: true });
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+
 test('payload nativo incluye las dependencias directas del launcher docente', () => {
   const buildMsi = fs.readFileSync(path.join(root, 'scripts', 'build-msi.ps1'), 'utf8');
   const payload = fs.readFileSync(installerHubPayloadModulePath, 'utf8');
@@ -3034,6 +3080,16 @@ test('helper conserva compatibilidad con payloads previos y exige migraciones de
   ]) {
     assert.ok(payload.includes(migration), `El módulo de payload debe validar ${migration} en payloads nuevos.`);
   }
+});
+
+test('manifiesto y post-instalacion versionan los archivos agregados al payload nativo', () => {
+  const postInstallVerifier = fs.readFileSync(path.join(root, 'scripts', 'installer-burn', 'modules', 'PostInstallVerifier.psm1'), 'utf8');
+  const installationManifest = fs.readFileSync(path.join(root, 'scripts', 'generate-installation-manifest.ps1'), 'utf8');
+
+  assert.match(postInstallVerifier, /\$installedVersion -ge \[version\]'1\.2\.32'[\s\S]{0,120}native-process-log\.mjs/);
+  assert.match(installationManifest, /\[version\]::Parse\(\$pkgVersion\) -ge \[version\]'1\.2\.32'[\s\S]{0,100}native-process-log\.mjs/);
+  assert.match(postInstallVerifier, /\$installedVersion -ge \[version\]'1\.2\.33'[\s\S]{0,100}build-info\.json/);
+  assert.match(installationManifest, /\[version\]::Parse\(\$pkgVersion\) -ge \[version\]'1\.2\.33'[\s\S]{0,160}build-info\.json/);
 });
 
 test('blindaje de licencia exige DPAPI local machine e integridad MAC', () => {

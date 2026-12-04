@@ -122,12 +122,12 @@ function Invoke-PostInstallVerification {
         (Join-Path $effectiveDir 'EvaluaPro.exe'),
         (Join-Path $effectiveDir 'scripts\start-docente-native.mjs'),
         (Join-Path $effectiveDir 'scripts\runtime-env.mjs'),
-        (Join-Path $effectiveDir 'scripts\native-process-log.mjs'),
         (Join-Path $effectiveDir 'scripts\launcher-dashboard.mjs'),
         (Join-Path $effectiveDir 'runtime\node\node.exe'),
         (Join-Path $effectiveDir 'config\shortcuts-manifest.json'),
         (Join-Path $effectiveDir 'logs\installation.manifest.json')
       )
+      if ($installedVersion -ge [version]'1.2.32') { $requiredFiles += (Join-Path $effectiveDir 'scripts\native-process-log.mjs') }
       if ($installedVersion -ge [version]'1.2.33') { $requiredFiles += (Join-Path $effectiveDir 'config\build-info.json') }
     } else {
       $requiredFiles = @(

@@ -392,10 +392,10 @@ if ($flavorId -eq 'docente-local') {
     'runtime\node\node.exe',
     'scripts\start-docente-native.mjs',
     'scripts\runtime-env.mjs',
-    'scripts\native-process-log.mjs',
     'scripts\prepare-docente-sqlite.mjs',
     'config\update-config.json'
   )
+  if ([version]::Parse($pkgVersion) -ge [version]'1.2.32') { $criticalFiles += 'scripts\native-process-log.mjs' }
   if ([version]::Parse($pkgVersion) -ge [version]'1.2.33') {
     $buildInfoPath = Join-Path $root 'config\build-info.json'
     if (-not (Test-Path -LiteralPath $buildInfoPath -PathType Leaf)) { throw 'Falta config\build-info.json para validar la identidad del payload docente.' }
