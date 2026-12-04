@@ -130,6 +130,52 @@ test('ENOSPC desactiva la persistencia de log sin volver a escribir ni arrojar e
   assert.equal(writer.enabled, false);
 });
 
+test('close espera las escrituras encoladas y descarta las que llegan después', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-native-log-close-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'api.log');
+  const writer = createNativeProcessLog(file);
+
+  const queuedWrite = writer.write('conservar esta salida');
+  const closing = writer.close();
+  const lateWrite = writer.write('descartar esta salida');
+
+  await Promise.all([queuedWrite, closing, lateWrite]);
+
+  assert.equal(fs.readFileSync(file, 'utf8'), 'conservar esta salida');
+  assert.equal(writer.enabled, false);
+});
+
+test('las llamadas repetidas a close esperan el drenado del stream', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-native-log-close-idempotent-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let finalStartedResolve;
+  let finishFinal;
+  const finalStarted = new Promise((resolve) => { finalStartedResolve = resolve; });
+  const writer = createNativeProcessLog(path.join(dir, 'api.log'), {
+    createWriteStream() {
+      return new Writable({
+        write(_chunk, _encoding, callback) { callback(); },
+        final(callback) {
+          finishFinal = callback;
+          finalStartedResolve();
+        }
+      });
+    }
+  });
+
+  const queuedWrite = writer.write('persistir antes de cerrar');
+  const firstClose = writer.close();
+  let secondCloseResolved = false;
+  const secondClose = writer.close().then(() => { secondCloseResolved = true; });
+
+  await finalStarted;
+  await Promise.resolve();
+  assert.equal(secondCloseResolved, false);
+  finishFinal();
+  await Promise.all([queuedWrite, firstClose, secondClose]);
+});
+
 test('el launcher transmite stdout y stderr aunque falle la persistencia de logs', () => {
   const source = fs.readFileSync(new URL('../start-docente-native.mjs', import.meta.url), 'utf8');
   assert.match(source, /createNativeProcessLog/);

@@ -1,0 +1,221 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "sesion-2026-12-04T04-51-54.648Z",
+  "status": "final",
+  "generatedAt": "2026-12-04T04:51:54.648Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "unknown",
+    "channel": "desktop"
+  },
+  "request": {
+    "summary": "Corregir el cierre del logger nativo para conservar escrituras aceptadas."
+  },
+  "objective": "Garantizar que close drene las escrituras ya encoladas, rechace las posteriores y sea idempotente hasta terminar el stream.",
+  "scope": [
+    "scripts/native-process-log.mjs",
+    "scripts/tests/native-process-log.test.mjs",
+    "docs/specs/SPEC-172_logging_nativo_resiliente_disco_lleno.spec.md"
+  ],
+  "constraints": [
+    "Preservar cambios y artefactos ajenos.",
+    "No incrementar la versión del producto por este parche.",
+    "No promover release antes de los gates estables."
+  ],
+  "actions": [
+    {
+      "type": "validation",
+      "summary": "Ejecucion de native_log_red",
+      "timestamp": "2026-12-04T04:51:54.648Z",
+      "status": "falla"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de native_log_green",
+      "timestamp": "2026-12-04T04:51:54.648Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de lint",
+      "timestamp": "2026-12-04T04:51:54.648Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de typecheck",
+      "timestamp": "2026-12-04T04:51:54.648Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de tdd_enforcement",
+      "timestamp": "2026-12-04T04:51:54.648Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de sdd_audit",
+      "timestamp": "2026-12-04T04:51:54.648Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de docs_check",
+      "timestamp": "2026-12-04T04:51:54.648Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de version_check",
+      "timestamp": "2026-12-04T04:51:54.648Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de syntax_check",
+      "timestamp": "2026-12-04T04:51:54.648Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de diff_check",
+      "timestamp": "2026-12-04T04:51:54.648Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "scripts/native-process-log.mjs",
+      "scripts/tests/native-process-log.test.mjs",
+      "docs/specs/SPEC-172_logging_nativo_resiliente_disco_lleno.spec.md",
+      "docs/POLITICA_SDD.md",
+      "docs/POLITICA_TDD.md"
+    ],
+    "changed": [
+      "scripts/native-process-log.mjs",
+      "scripts/tests/native-process-log.test.mjs",
+      "docs/specs/SPEC-172_logging_nativo_resiliente_disco_lleno.spec.md"
+    ],
+    "artifacts": [
+      "docs/handoff/sesiones/2026-12-04/sesion-2026-12-04T04-51-54.648Z.json",
+      "docs/handoff/sesiones/2026-12-04/sesion-2026-12-04T04-51-54.648Z.md"
+    ]
+  },
+  "commands": [
+    {
+      "name": "native_log_red",
+      "command": "node --test scripts/tests/native-process-log.test.mjs",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 531,
+      "resultSummary": "Rojo esperado: 7/9 pasaron; fallaron drenado al cerrar y espera de cierres repetidos.",
+      "timestamp": "2026-12-04T04:51:54.648Z"
+    },
+    {
+      "name": "native_log_green",
+      "command": "node --test scripts/tests/native-process-log.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 525,
+      "resultSummary": "Verde: 9/9 pruebas.",
+      "timestamp": "2026-12-04T04:51:54.648Z"
+    },
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 15011,
+      "resultSummary": "Lint de backend, frontend y portal aprobado.",
+      "timestamp": "2026-12-04T04:51:54.648Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 13201,
+      "resultSummary": "Typecheck de los tres workspaces aprobado.",
+      "timestamp": "2026-12-04T04:51:54.648Z"
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 8420,
+      "resultSummary": "8/8 contratos TDD; deuda y exclusiones de cobertura validadas.",
+      "timestamp": "2026-12-04T04:51:54.648Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3317,
+      "resultSummary": "Auditoría SDD completa aprobada, incluida SPEC-172.",
+      "timestamp": "2026-12-04T04:51:54.648Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3515,
+      "resultSummary": "Documentación válida.",
+      "timestamp": "2026-12-04T04:51:54.648Z"
+    },
+    {
+      "name": "version_check",
+      "command": "npm run version:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 6364,
+      "resultSummary": "Versiones del producto alineadas en 1.2.32.",
+      "timestamp": "2026-12-04T04:51:54.648Z"
+    },
+    {
+      "name": "syntax_check",
+      "command": "node --check scripts/native-process-log.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 637,
+      "resultSummary": "Sintaxis válida.",
+      "timestamp": "2026-12-04T04:51:54.648Z"
+    },
+    {
+      "name": "diff_check",
+      "command": "git diff --check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 468,
+      "resultSummary": "Sin errores de whitespace en el diff focal.",
+      "timestamp": "2026-12-04T04:51:54.648Z"
+    }
+  ],
+  "decisions": [
+    "Marcar closing antes de drenar; no marcar closed hasta que la cola termine.",
+    "Memoizar la promesa de cierre para que todas las llamadas esperen finish.",
+    "Cubrir el contrato con dos pruebas de regresión y no cambiar la versión del producto."
+  ],
+  "assumptions": [],
+  "risks": [
+    "CI del nuevo SHA aún debe ejecutarse.",
+    "La release estable requiere gates completos y evidencia de integración Classroom real."
+  ],
+  "nextStep": "Registrar y publicar el parche selectivo; validar CI del nuevo SHA antes de continuar con la release estable.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\classroom-e2e-92fa108c\\EvaluaPro",
+    "branch": "codex/fix-native-log-enospc-20261204",
+    "commit": "1ce0a84f85503be05911206c4803eb7d435cb909",
+    "workingTreeStatus": "Tres archivos focales modificados; otros cambios locales ajenos y artefactos no versionados se conservaron."
+  }
+}

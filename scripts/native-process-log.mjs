@@ -14,7 +14,9 @@ export function createNativeProcessLog(filePath, options = {}) {
   const onError = typeof options.onError === 'function' ? options.onError : () => {};
 
   let enabled = true;
+  let closing = false;
   let closed = false;
+  let closePromise = null;
   let stream = null;
   let currentBytes = 0;
   let pending = Promise.resolve();
@@ -140,7 +142,7 @@ export function createNativeProcessLog(filePath, options = {}) {
   }
 
   function write(chunk) {
-    if (!enabled || closed) return pending;
+    if (!enabled || closing || closed) return pending;
     const data = Buffer.isBuffer(chunk) ? Buffer.from(chunk) : Buffer.from(String(chunk));
     if (!data.length) return pending;
     const chunks = splitIntoChunks(data, maxBytes);
@@ -160,16 +162,20 @@ export function createNativeProcessLog(filePath, options = {}) {
     return pending;
   }
 
-  async function close() {
-    if (closed) return pending;
-    closed = true;
-    await pending;
-    const current = stream;
-    stream = null;
-    if (current) {
-      try { await closeStream(current); } catch (error) { reportError(error); }
-    }
-    return pending;
+  function close() {
+    if (closePromise) return closePromise;
+    closing = true;
+    closePromise = (async () => {
+      await pending;
+      closed = true;
+      const current = stream;
+      stream = null;
+      if (current) {
+        try { await closeStream(current); } catch (error) { reportError(error); }
+      }
+      return pending;
+    })();
+    return closePromise;
   }
 
   return {
