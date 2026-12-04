@@ -428,7 +428,7 @@ jobs:
         run: npx prisma generate --config=apps/backend/prisma.config.mjs
 
       - name: Preparar runtime PDF (poppler)
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_qa_manifest == 'true' || needs.detectar_cambios.outputs.gate_ux_visual_check == 'true' || needs.detectar_cambios.outputs.gate_pdf_print_check == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force_full_ci) || needs.detectar_cambios.outputs.gate_qa_manifest == 'true' || needs.detectar_cambios.outputs.gate_ux_visual_check == 'true' || needs.detectar_cambios.outputs.gate_pdf_print_check == 'true' || needs.detectar_cambios.outputs.gate_omr_tv_extended_gate == 'true' || needs.detectar_cambios.outputs.escalation == 'full-extended'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends poppler-utils

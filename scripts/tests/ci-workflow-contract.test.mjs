@@ -140,6 +140,7 @@ test('ext_funcionales ejecuta PDF print y visual juntos', () => {
   assert.match(pdfRuntime, /apt-get install -y --no-install-recommends poppler-utils/);
   assert.match(pdfRuntime, /gate_ux_visual_check == 'true'/, 'el preview PDF del E2E UX visual también requiere Poppler');
   assert.match(pdfRuntime, /gate_pdf_print_check == 'true'/);
+  assert.match(pdfRuntime, /gate_omr_tv_extended_gate == 'true'/, 'el gate OMR TV4 renderiza capturas PDF y requiere Poppler');
   assert.match(block, /Etapa pdf-print-check/);
   assert.match(block, /npm run test:pdf-print:ci/);
   assert.match(block, /npm run test:pdf-visual:ci/);
