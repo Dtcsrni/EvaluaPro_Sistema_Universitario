@@ -23,6 +23,13 @@ test('status sin propósito conserva la consulta de autenticación sin exigir sc
   assert.deepEqual(resolverPermisosSesion([], { defaultPermissions: false }), []);
 });
 
+test('authorize sin perfil deja que la API solicite el catálogo delegable completo', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const cli = fs.readFileSync(path.join(root, 'api', 'sesion-local.mjs'), 'utf8');
+  assert.match(cli, /resolverPermisosSesion\(argumentos, \{ defaultPermissions: false \}\)/);
+  assert.match(cli, /if \(permisos\.length\)[\s\S]*?opciones\.permisos = permisos/);
+});
+
 test('los scopes personalizados se limpian y deduplican', () => {
   assert.deepEqual(resolverPermisosSesion(['--permissions=omr:analizar, omr:analizar,calificaciones:calificar']), [
     'omr:analizar', 'calificaciones:calificar'
@@ -40,7 +47,7 @@ test('status comprueba permisos requeridos y falla cerrado ante scopes ausentes'
   assert.match(cli, /const requiredPermissions = resolverPermisosSesion\(argumentos, \{ defaultPermissions: false \}\);/);
   assert.match(cli, /api\.preflight\(\{ requiredPermissions \}\)/);
   assert.match(cli, /estado\.permissionCheck\.state !== 'satisfied'\) process\.exitCode = 3/);
-  assert.match(cli, /asegurarSesionApiLocal\(api, \{/);
+  assert.match(cli, /asegurarSesionApiLocal\(api, opciones\)/);
 });
 
 test('authorize reutiliza la credencial existente cuando ya cubre los scopes', async () => {
@@ -104,6 +111,24 @@ test('authorize inicia consentimiento cuando no hay credencial local', async () 
 
   assert.deepEqual(resultado, { reutilizada: false, credencialId: 'cred-inicial' });
   assert.deepEqual(llamadas, ['consentimiento']);
+});
+
+test('authorize usa el catálogo vigente si no se define un conjunto de scopes', async () => {
+  const permisos = ['classroom:conectar', 'classroom:pull', 'examenes:leer'];
+  let solicitado;
+  const api = {
+    async recuperarSesionApi() { return false; },
+    async listarPermisosApiDelegables() { return permisos; },
+    async solicitarAutorizacionApi(input) {
+      solicitado = input.permisos;
+      return { esperarAprobacion: async () => ({ credencialId: 'cred-catalogo' }) };
+    }
+  };
+
+  const resultado = await asegurarSesionApiLocal(api);
+
+  assert.deepEqual(solicitado, permisos);
+  assert.deepEqual(resultado, { reutilizada: false, credencialId: 'cred-catalogo' });
 });
 
 test('authorize puede pedir consentimiento tras detectar credencial revocada o expirada (401/403)', async () => {

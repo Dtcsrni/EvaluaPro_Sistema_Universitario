@@ -9,23 +9,25 @@ const equipoId = process.env.EVALUAPRO_EQUIPO_ID;
 function cliente() { return new EvaluaproClient({ baseUrl, equipoId }); }
 function ayuda() {
   console.log('Uso: node scripts/api/sesion-local.mjs <authorize|status|revoke> [--purpose=omr-grading | --permissions=p1,p2]');
+  console.log('authorize sin perfil solicita el catálogo delegable; --purpose y --permissions limitan el consentimiento.');
   console.log('omr-grading solicita/verifica omr:analizar, banco:leer y calificaciones:calificar.');
   console.log('authorize solicita consentimiento en EvaluaPro; status y revoke usan Windows Credential Manager.');
 }
 
 try {
   if (comando === 'authorize') {
-    const permisos = resolverPermisosSesion(argumentos);
+    const permisos = resolverPermisosSesion(argumentos, { defaultPermissions: false });
     const api = cliente();
-    const resultado = await asegurarSesionApiLocal(api, {
-      permisos,
+    const opciones = {
       nombreCliente: 'EvaluaPro API CLI',
       alCrearSolicitud: ({ codigo, expiraEn }) => {
         console.log(`En EvaluaPro abre Cuenta > Acceso de clientes API locales e ingresa: ${codigo}`);
-        console.log(`El código vence a las ${new Date(expiraEn).toLocaleTimeString()}. Autoriza solo los permisos necesarios.`);
+        console.log(`El código vence a las ${new Date(expiraEn).toLocaleTimeString()}. Revisa los scopes antes de autorizar.`);
         console.log('Esperando aprobación…');
       }
-    });
+    };
+    if (permisos.length) opciones.permisos = permisos;
+    const resultado = await asegurarSesionApiLocal(api, opciones);
     if (resultado.reutilizada) {
       console.log('La sesión API existente ya cubre los permisos solicitados; se reutilizó sin crear otra credencial.');
     } else {

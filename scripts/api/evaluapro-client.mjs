@@ -249,7 +249,16 @@ export class EvaluaproClient {
     return { data, status: response.status, headers: response.headers };
   }
 
-  async solicitarAutorizacionApi({ nombreCliente = 'EvaluaPro CLI', permisos, alCrearSolicitud = () => {} } = {}) {
+  async listarPermisosApiDelegables() {
+    const { data } = await this.request('/autenticacion/api-clientes/permisos');
+    if (!Array.isArray(data?.permisos) || data.permisos.some((permiso) => typeof permiso !== 'string')) {
+      throw new Error('La API no devolvió un catálogo de permisos válido.');
+    }
+    return data.permisos;
+  }
+
+  async solicitarAutorizacionApi({ nombreCliente = 'EvaluaPro API CLI', permisos, alCrearSolicitud = () => {} } = {}) {
+    if (permisos === undefined) permisos = await this.listarPermisosApiDelegables();
     if (!Array.isArray(permisos) || !permisos.length) throw new TypeError('Indica al menos un permiso API solicitado.');
     const codeVerifier = randomBytes(32).toString('base64url');
     const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url');

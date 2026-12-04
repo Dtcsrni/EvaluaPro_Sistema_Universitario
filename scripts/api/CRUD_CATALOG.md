@@ -1,6 +1,6 @@
 # Catálogo de rutas y operaciones API
 
-Generado desde los routers backend. 277 rutas documentadas; las operaciones CRUD y de dominio se muestran tal como existen. Este catálogo no inventa endpoints para modelos sin una ruta montada.
+Generado desde los routers backend. 278 rutas documentadas; las operaciones CRUD y de dominio se muestran tal como existen. Este catálogo no inventa endpoints para modelos sin una ruta montada.
 
 Los permisos y validadores se leen de los middlewares y llamadas `validarCuerpo` de cada router. Los schemas detallados de flujos críticos están en [`openapi.json`](./openapi.json); un validador `esquema...` apunta a la definición Zod del backend cuando el contrato amplio todavía no exporta campos en JSON Schema.
 
@@ -31,6 +31,7 @@ La concesión requiere consentimiento del docente y cada ruta conserva su permis
 | `omr:analizar` |
 | `calificaciones:calificar` |
 | `evaluaciones:leer` |
+| `classroom:conectar` |
 | `classroom:pull` |
 | `analiticas:leer` |
 
@@ -107,6 +108,7 @@ La concesión requiere consentimiento del docente y cada ruta conserva su permis
 | Autenticación | `/autenticacion/api-clientes/credenciales` | GET | Bearer | cuenta:leer | — |
 | Autenticación | `/autenticacion/api-clientes/credenciales/{credencialId}/revocar` | POST | Bearer | cuenta:actualizar | esquemaBodyVacioOpcional |
 | Autenticación | `/autenticacion/api-clientes/mia/revocar` | POST | Bearer | — | esquemaBodyVacioOpcional |
+| Autenticación | `/autenticacion/api-clientes/permisos` | GET | Público | — | — |
 | Autenticación | `/autenticacion/api-clientes/refrescar` | POST | Público | — | esquemaRefrescarCredencialApi |
 | Autenticación | `/autenticacion/api-clientes/solicitudes` | POST | Público | — | esquemaCrearSolicitudApiLocal |
 | Autenticación | `/autenticacion/api-clientes/solicitudes/inspeccionar` | POST | Bearer | cuenta:actualizar | esquemaInspeccionarSolicitudApiLocal |

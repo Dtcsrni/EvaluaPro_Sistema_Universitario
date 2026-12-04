@@ -67,6 +67,28 @@ test('el bootstrap API local crea autorización PKCE sin bearer y guarda solo el
   assert.deepEqual(await store.get(), { refreshToken: `epr_${'x'.repeat(43)}`, credencialId: 'cred-1' });
 });
 
+test('el bootstrap solicita el catálogo vigente completo cuando no se seleccionan scopes', async () => {
+  const scopes = ['classroom:conectar', 'classroom:pull', 'calificaciones:calificar'];
+  const calls = [];
+  const client = new EvaluaproClient({ baseUrl: 'http://localhost', credentialStore: crearCredentialStoreFake(), fetchImpl: async (url, init = {}) => {
+    const path = new URL(url).pathname;
+    calls.push({ path, init });
+    if (path.endsWith('/api-clientes/permisos')) return Response.json({ permisos: scopes });
+    if (path.endsWith('/api-clientes/solicitudes')) return Response.json({ solicitudId: 'solicitud-completa', codigo: 'ABCDEFG2', expiraEn: new Date(Date.now() + 30_000).toISOString() }, { status: 201 });
+    throw new Error(`Ruta inesperada ${path}`);
+  } });
+
+  await client.solicitarAutorizacionApi();
+
+  assert.deepEqual(calls.map(({ path }) => path), [
+    '/api/autenticacion/api-clientes/permisos',
+    '/api/autenticacion/api-clientes/solicitudes'
+  ]);
+  const solicitudBody = JSON.parse(calls[1].init.body);
+  assert.equal(solicitudBody.nombreCliente, 'EvaluaPro API CLI');
+  assert.deepEqual(solicitudBody.permisos, scopes);
+});
+
 test('el bootstrap API local respeta Retry-After y conserva el intercambio PKCE ante HTTP 429', async () => {
   let intercambios = 0;
   const store = crearCredentialStoreFake();

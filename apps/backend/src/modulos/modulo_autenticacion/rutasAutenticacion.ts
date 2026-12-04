@@ -44,6 +44,7 @@ import {
 import { requerirPermiso } from './middlewarePermisos.js';
 import {
 	crearSolicitudApiLocalControlador,
+  listarPermisosApiDelegablesControlador,
 	inspeccionarSolicitudApiLocalControlador,
 	intercambiarSolicitudApiLocalControlador,
 	listarCredencialesApiDocenteControlador,
@@ -158,6 +159,7 @@ router.post(
 router.post('/refrescar', limiterRefresco, validarCuerpo(esquemaBodyVacioOpcional, { strict: true }), refrescarDocente);
 router.post('/salir', validarCuerpo(esquemaBodyVacioOpcional, { strict: true }), salirDocente);
 // Bootstrap PKCE sin bearer; la aprobación de permisos ocurre en la cuenta docente.
+router.get('/api-clientes/permisos', listarPermisosApiDelegablesControlador);
 router.post('/api-clientes/solicitudes', limiterCredenciales, validarCuerpo(esquemaCrearSolicitudApiLocal, { strict: true }), crearSolicitudApiLocalControlador);
 router.post('/api-clientes/solicitudes/intercambiar', limiterRefresco, validarCuerpo(esquemaIntercambiarSolicitudApiLocal, { strict: true }), intercambiarSolicitudApiLocalControlador);
 router.post('/api-clientes/refrescar', limiterRefresco, validarCuerpo(esquemaRefrescarCredencialApi, { strict: true }), refrescarTokenApiDelegadoControlador);

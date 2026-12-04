@@ -5,8 +5,10 @@ export async function asegurarSesionApiLocal(api, {
   nombreCliente = 'EvaluaPro API CLI',
   alCrearSolicitud = () => {}
 } = {}) {
-  if (!api || !Array.isArray(permisos) || permisos.length === 0) {
-    throw new TypeError('Se requiere un cliente API y al menos un permiso.');
+  if (!api) throw new TypeError('Se requiere un cliente API.');
+  const permisosRequeridos = permisos === undefined ? await api.listarPermisosApiDelegables() : permisos;
+  if (!Array.isArray(permisosRequeridos) || permisosRequeridos.length === 0) {
+    throw new TypeError('Se requiere al menos un permiso API.');
   }
 
   let sesionRecuperada = false;
@@ -17,13 +19,13 @@ export async function asegurarSesionApiLocal(api, {
   }
 
   if (sesionRecuperada) {
-    const estado = await api.preflight({ requiredPermissions: permisos });
+    const estado = await api.preflight({ requiredPermissions: permisosRequeridos });
     if (estado?.authenticated === true && estado?.permissionCheck?.state === 'satisfied') {
       return { reutilizada: true, permisos: estado.permissions ?? [] };
     }
   }
 
-  const solicitud = await api.solicitarAutorizacionApi({ nombreCliente, permisos, alCrearSolicitud });
+  const solicitud = await api.solicitarAutorizacionApi({ nombreCliente, permisos: permisosRequeridos, alCrearSolicitud });
   const credencial = await solicitud.esperarAprobacion();
   return { reutilizada: false, ...credencial };
 }
