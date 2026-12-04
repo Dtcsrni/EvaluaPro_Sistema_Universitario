@@ -14,6 +14,7 @@ Este archivo sigue el formato "Keep a Changelog" (alto nivel) y SemVer.
 - El SDK API importa el generador UUID usado para crear claves idempotentes de Classroom, evitando fallos al iniciar ese flujo.
 - El agregado CI valida el gate `classroom_audit_check` contra `core_backend_portal`, que es el job que realmente ejecuta la auditoría Classroom.
 - Classroom Desktop ya no envía `include_granted_scopes`; conserva el consentimiento condicional necesario cuando no existe un refresh token activo reutilizable del mismo sujeto.
+- Los logs nativos del backend web rotan con retención acotada; un `ENOSPC` deshabilita solo la escritura del log y no derriba los servicios docentes.
 - La API y la interfaz docente empaquetada verifican un ID de build común; el empaquetado rechaza payloads frontend/backend desalineados antes de completarlos.
 - Si el App Host ya está activo pero sus servicios fallaron al iniciar, una nueva invocación solicita recuperación por pipe local autenticado, comprueba el acuse y evita duplicar la ventana o el proceso.
 - El versionado del producto tiene una fuente canónica y comandos comprobables para detectar deriva, sincronizar y elevar SemVer en paquetes, lockfiles, metadatos, contratos y OpenAPI.
