@@ -34,6 +34,7 @@ La base SQLite activa no es un mecanismo de sincronización. Usa la guía de [re
 | Seguridad y cumplimiento | [Política de seguridad](SECURITY_POLICY.md), [seguridad operativa](SEGURIDAD_OPERATIVA.md), [cumplimiento](CUMPLIMIENTO.md) |
 | CI/CD y dependencias | [DevOps baseline](DEVOPS_BASELINE.md) |
 | Versiones y publicación | [Versionado](VERSIONADO.md), [estado](RELEASE_STATUS.md), [gate estable](RELEASE_GATE_STABLE.md) |
+| Firmas criptográficas | [Firmas y claves criptográficas](SEGURIDAD_FIRMAS.md) |
 
 ## Estado y evidencia
 

@@ -95,7 +95,7 @@ Manifest de release generado:
 npm run installer:release:prepare
 ```
 
-Este comando prepara el flavor `docente-local` en un solo flujo: build y firma Authenticode local. La firma regenera hashes y manifiesto al terminar. Rechaza un TSA externo y conserva la validación del certificado. Requiere el certificado de firma configurado; no crea ni instala confianza automáticamente.
+Este comando prepara el flavor `docente-local` en un solo flujo: primero revisa la configuración Authenticode con `signing:doctor`, luego construye y firma localmente. Si falta el certificado, detiene el flujo antes del build. La firma regenera hashes y manifiesto al terminar. Rechaza un TSA externo y conserva la validación del certificado. No crea ni instala confianza automáticamente.
 
 `npm run installer:hub:build`:
 

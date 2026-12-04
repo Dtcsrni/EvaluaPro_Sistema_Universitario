@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -210,9 +211,10 @@ internal static class NativeInstallerHelper
             throw new InvalidOperationException("El helper nativo solo admite el perfil docente-local; no se aplicó ningún cambio.");
         var targetDir = ValidateInstallDirectory(ResolveInstallDirectory(payload));
         using var rootLock = AcquireRootLock(targetDir, TimeSpan.FromSeconds(30));
-        RecoverTransaction(targetDir);
         ReportProgress(3, "Comprobando procesos de EvaluaPro antes de actualizar.");
+        RequestAndWaitForDesktopHost(targetDir);
         StopOwnedNodeProcesses(targetDir);
+        RecoverTransaction(targetDir);
 
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (string.IsNullOrWhiteSpace(localAppData))
@@ -285,15 +287,18 @@ internal static class NativeInstallerHelper
             ValidateInstallationManifest(Path.Combine(targetDir, "logs", "installation.manifest.json"), targetDir, nodeVersion);
             journal = journal with { State = "committed" };
             WriteJournal(transactionDir, journal);
-            Directory.Delete(transactionDir, recursive: true);
-            ReportProgress(100, "Instalación y verificación nativa completadas.");
+            transactionStarted = false;
+            var transactionPending = !TryDeleteCommittedTransaction(transactionDir);
+            ReportProgress(100, transactionPending
+                ? "Instalación validada; se conserva el diario para limpiar el respaldo en la siguiente ejecución."
+                : "Instalación y verificación nativa completadas.");
             return new Dictionary<string, object?>
             {
                 ["installed"] = true,
                 ["installDir"] = targetDir,
                 ["version"] = payloadVersion,
                 ["nodeVersion"] = nodeVersion,
-                ["transactionPending"] = false,
+                ["transactionPending"] = transactionPending,
                 ["dataPreserved"] = true,
                 ["shortcutsManagedBy"] = "Windows Installer"
             };
@@ -338,8 +343,9 @@ internal static class NativeInstallerHelper
         }
 
         using var rootLock = AcquireRootLock(targetDir, TimeSpan.FromSeconds(30));
-        RecoverTransaction(targetDir);
+        RequestAndWaitForDesktopHost(targetDir);
         StopOwnedNodeProcesses(targetDir);
+        RecoverTransaction(targetDir);
         exportedBackup = exportData ? CreateDataBackup(dataDir) : null;
 
         var transactionDir = Path.Combine(targetDir, ".evaluapro-payload-transaction");
@@ -354,6 +360,7 @@ internal static class NativeInstallerHelper
             .ToArray();
         var journal = new TransactionJournal(1, targetDir, "promoting", Guid.NewGuid().ToString("D"), Guid.NewGuid().ToString("N"), entries);
         WriteJournal(transactionDir, journal);
+        var transactionCommitted = false;
         try
         {
             foreach (var entry in entries)
@@ -364,11 +371,13 @@ internal static class NativeInstallerHelper
                 MovePath(source, ResolveTransactionEntry(Path.Combine(transactionDir, "backup"), entry.Name));
             }
             WriteJournal(transactionDir, journal with { State = "committed" });
-            Directory.Delete(transactionDir, recursive: true);
+            transactionCommitted = true;
+            if (!TryDeleteCommittedTransaction(transactionDir))
+                Console.WriteLine("La desinstalación terminó y el diario conserva el respaldo para limpieza posterior.");
         }
         catch
         {
-            RecoverTransaction(targetDir);
+            if (!transactionCommitted) RecoverTransaction(targetDir);
             throw;
         }
 
@@ -659,7 +668,13 @@ internal static class NativeInstallerHelper
         {
             var full = ResolveTransactionEntry(root, relative);
             var exists = File.Exists(full);
-            return new { path = relative.Replace('\\', '/'), exists, sha256 = exists ? Convert.ToHexString(SHA256.HashData(File.OpenRead(full))).ToLowerInvariant() : string.Empty };
+            var sha256 = string.Empty;
+            if (exists)
+            {
+                using var stream = File.OpenRead(full);
+                sha256 = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+            }
+            return new { path = relative.Replace('\\', '/'), exists, sha256 };
         }).ToArray();
         return new
         {
@@ -803,6 +818,136 @@ internal static class NativeInstallerHelper
         throw new TimeoutException("No se detuvieron todos los procesos Node propios dentro de 15 segundos; el payload no se modificó.");
     }
 
+    internal static void RequestAndWaitForDesktopHost(string root)
+    {
+        var appHostPath = Path.GetFullPath(Path.Combine(root, "EvaluaPro.exe"));
+        if (!File.Exists(appHostPath)) return;
+
+        var currentSessionId = Process.GetCurrentProcess().SessionId;
+        var owned = new List<(int ProcessId, long StartTimeUtcTicks)>();
+        foreach (var process in Process.GetProcessesByName("EvaluaPro"))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (process.HasExited) continue;
+                    var executable = process.MainModule?.FileName;
+                    if (string.IsNullOrWhiteSpace(executable) || !PathsEqual(executable, appHostPath)) continue;
+                    if (process.SessionId != currentSessionId)
+                        throw new InvalidOperationException($"El AppHost de la instalación está activo en otra sesión (PID={process.Id}); no se modificó el payload.");
+                    owned.Add((process.Id, process.StartTime.ToUniversalTime().Ticks));
+                }
+                catch (InvalidOperationException) when (process.HasExited)
+                {
+                    Console.WriteLine($"El AppHost PID={process.Id} terminó durante el inventario; se omite.");
+                }
+                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
+                {
+                    throw new InvalidOperationException($"No se pudo verificar la identidad del AppHost PID={process.Id}; el payload no se modificó.", ex);
+                }
+            }
+        }
+
+        if (owned.Count == 0) return;
+
+        var shutdownSent = TrySendDesktopHostShutdown(currentSessionId);
+        if (!shutdownSent) RequestDesktopHostWindowClose(owned, appHostPath);
+
+        if (WaitForDesktopHostExit(owned, appHostPath, TimeSpan.FromSeconds(45))) return;
+        if (shutdownSent)
+        {
+            var stillRunning = owned.Where(identity => IsExpectedDesktopHostRunning(identity, appHostPath)).ToArray();
+            RequestDesktopHostWindowClose(stillRunning, appHostPath);
+            if (WaitForDesktopHostExit(stillRunning, appHostPath, TimeSpan.FromSeconds(20))) return;
+        }
+
+        var pending = owned.Where(identity => IsExpectedDesktopHostRunning(identity, appHostPath)).Select(identity => identity.ProcessId);
+        throw new TimeoutException($"El AppHost no terminó de forma segura (PID: {string.Join(", ", pending)}); no se modificó el payload.");
+    }
+
+    private static bool TrySendDesktopHostShutdown(int sessionId)
+    {
+        var identity = WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
+        var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{identity}|{sessionId}")))[..24];
+        var pipeName = $"EvaluaPro-Desktop-{digest}";
+        try
+        {
+            using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.Out, PipeOptions.Asynchronous);
+            pipe.Connect(8_000);
+            using var writer = new StreamWriter(pipe, Encoding.UTF8, bufferSize: 1024, leaveOpen: true) { AutoFlush = true };
+            writer.WriteLine("shutdown");
+            writer.Flush();
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException)
+        {
+            Console.WriteLine("No hay un canal de cierre ordenado compatible; se solicitará el cierre normal de la ventana verificada.");
+            return false;
+        }
+    }
+
+    private static void RequestDesktopHostWindowClose(
+        IReadOnlyCollection<(int ProcessId, long StartTimeUtcTicks)> identities,
+        string appHostPath)
+    {
+        foreach (var identity in identities)
+        {
+            Process process;
+            try { process = Process.GetProcessById(identity.ProcessId); }
+            catch (ArgumentException) { continue; }
+
+            using (process)
+            {
+                if (!IsExpectedDesktopHostRunning(identity, appHostPath)) continue;
+                if (!process.CloseMainWindow())
+                    throw new InvalidOperationException($"No se pudo solicitar el cierre normal del AppHost verificado PID={identity.ProcessId}; no se modificó el payload.");
+            }
+        }
+    }
+
+    private static bool WaitForDesktopHostExit(
+        IReadOnlyCollection<(int ProcessId, long StartTimeUtcTicks)> identities,
+        string appHostPath,
+        TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow.Add(timeout);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (!identities.Any(identity => IsExpectedDesktopHostRunning(identity, appHostPath))) return true;
+            Thread.Sleep(250);
+        }
+        return !identities.Any(identity => IsExpectedDesktopHostRunning(identity, appHostPath));
+    }
+
+    private static bool IsExpectedDesktopHostRunning((int ProcessId, long StartTimeUtcTicks) identity, string expectedPath)
+    {
+        Process process;
+        try { process = Process.GetProcessById(identity.ProcessId); }
+        catch (ArgumentException) { return false; }
+
+        using (process)
+        {
+            if (process.HasExited) return false;
+            try
+            {
+                if (process.StartTime.ToUniversalTime().Ticks != identity.StartTimeUtcTicks) return false;
+                var executable = process.MainModule?.FileName;
+                return !string.IsNullOrWhiteSpace(executable) && PathsEqual(executable, expectedPath);
+            }
+            catch (InvalidOperationException) when (process.HasExited) { return false; }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
+            {
+                throw new InvalidOperationException($"No se pudo verificar la terminación del AppHost PID={identity.ProcessId}; no se modificó el payload.", ex);
+            }
+        }
+    }
+
+    private static bool PathsEqual(string left, string right) => string.Equals(
+        Path.GetFullPath(left).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+        Path.GetFullPath(right).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+        StringComparison.OrdinalIgnoreCase);
+
     private static bool IsProcessRunning(int pid, long expectedStartTimeUtcTicks)
     {
         try
@@ -869,7 +1014,12 @@ internal static class NativeInstallerHelper
             ?? throw new InvalidDataException("El diario de transacción está vacío.");
         if (journal.SchemaVersion != 1 || !Path.GetFullPath(journal.Root).Equals(root, StringComparison.OrdinalIgnoreCase) || journal.Entries is null)
             throw new InvalidDataException("El diario no corresponde a la carpeta de instalación; se conserva.");
-        if (journal.State is "committed" or "recovered") { Directory.Delete(transactionDir, recursive: true); return; }
+        if (journal.State is "committed" or "recovered")
+        {
+            if (!TryDeleteCommittedTransaction(transactionDir))
+                throw new IOException($"La transacción aplicada conserva un respaldo bloqueado; se mantiene el diario para reintentar: {transactionDir}");
+            return;
+        }
         WriteJournal(transactionDir, journal with { State = "recovering" });
         foreach (var entry in journal.Entries.Reverse())
         {
@@ -889,6 +1039,29 @@ internal static class NativeInstallerHelper
         }
         WriteJournal(transactionDir, journal with { State = "recovered" });
         Directory.Delete(transactionDir, recursive: true);
+    }
+
+    private static bool TryDeleteCommittedTransaction(string transactionDir)
+    {
+        var backupPath = Path.Combine(transactionDir, "backup");
+        var journalPath = Path.Combine(transactionDir, "journal.json");
+        try
+        {
+            if (Directory.Exists(backupPath)) Directory.Delete(backupPath, recursive: true);
+            if (File.Exists(journalPath)) File.Delete(journalPath);
+            if (Directory.Exists(transactionDir)) Directory.Delete(transactionDir, recursive: true);
+            return true;
+        }
+        catch (IOException)
+        {
+            Console.WriteLine("La transacción ya está aplicada; la limpieza del respaldo queda pendiente y conserva el diario.");
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.WriteLine("La transacción ya está aplicada; Windows bloqueó la limpieza del respaldo y se conserva el diario.");
+            return false;
+        }
     }
 
     private static void WriteJournal(string transactionDir, TransactionJournal journal) => WriteJsonAtomic(Path.Combine(transactionDir, "journal.json"), journal);

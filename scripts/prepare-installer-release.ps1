@@ -16,6 +16,12 @@ try {
   $env:EVALUAPRO_SIGN_LOCAL_ONLY = '1'
   Push-Location $root
   try {
+    & npm run signing:doctor -- --profile=release
+    $doctorExitCode = $LASTEXITCODE
+    if ($doctorExitCode -ne 0) {
+      throw "Falló la revisión previa de firmas (exit=$doctorExitCode); no se inició el build."
+    }
+
     foreach ($task in $tasks) {
       & npm run $task
       $exitCode = $LASTEXITCODE

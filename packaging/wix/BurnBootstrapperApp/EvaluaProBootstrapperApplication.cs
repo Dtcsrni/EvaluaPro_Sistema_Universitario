@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -67,6 +67,7 @@ internal sealed class EvaluaProBootstrapperApplication : BootstrapperApplication
     private Version? olderRelatedBundleVersion;
     private Version? newerRelatedBundleVersion;
     private bool relatedBundleCleanupFailed;
+    private bool desktopShutdownStarted;
     private int requestedExitCode;
     private int? lastFailedPackageStatus;
     private string currentOperation = "install";
@@ -281,12 +282,60 @@ internal sealed class EvaluaProBootstrapperApplication : BootstrapperApplication
             return;
         }
 
+        BeginApplyAfterDesktopShutdown();
+    }
+
+    private void BeginApplyAfterDesktopShutdown()
+    {
+        if (applyInFlight || desktopShutdownStarted) return;
+        desktopShutdownStarted = true;
+        var installDir = currentRequest?.InstallDir;
+        if (string.IsNullOrWhiteSpace(installDir))
+        {
+            FinalizeFailure("cerrar_apphost", 30, "No se pudo resolver la raíz de instalación para verificar el AppHost antes de Apply.");
+            return;
+        }
+
+        if (headless)
+        {
+            try
+            {
+                NativeInstallerHelper.RequestAndWaitForDesktopHost(installDir);
+                StartPlannedApply();
+            }
+            catch (Exception ex)
+            {
+                FinalizeFailure("cerrar_apphost", 30, $"No se aplicó el bundle porque no se pudo cerrar el AppHost de forma segura: {ex.Message}");
+            }
+            return;
+        }
+
+        UpdateUiState(statusText: "Cerrando EvaluaPro de forma segura antes de actualizar...", progress: 0, busy: true);
+        _ = Task.Run(() => NativeInstallerHelper.RequestAndWaitForDesktopHost(installDir)).ContinueWith(task =>
+        {
+            DispatchToUi(() =>
+            {
+                if (task.IsFaulted)
+                {
+                    var reason = task.Exception?.GetBaseException().Message ?? "Falló la verificación de cierre del AppHost.";
+                    SetStageState(StagePlanning, InstallerStageStatus.Error, "No se pudo cerrar EvaluaPro.", reason);
+                    FinalizeFailure("cerrar_apphost", 30, $"No se aplicó el bundle porque no se pudo cerrar el AppHost de forma segura: {reason}");
+                    return;
+                }
+
+                StartPlannedApply();
+            });
+        }, TaskScheduler.Default);
+    }
+
+    private void StartPlannedApply()
+    {
         applySawPackageFailure = false;
         relatedBundleCleanupFailed = false;
         lastFailedPackageStatus = null;
         lastFailedPackageId = null;
         applyInFlight = true;
-        SetStageState(StagePlanning, InstallerStageStatus.Ok, "Planificación completada.", "El bundle ya comenzó la transacción principal.");
+        SetStageState(StagePlanning, InstallerStageStatus.Ok, "Planificación completada.", "El AppHost verificado ya terminó; inicia la transacción principal.");
         SetStageState(StageMsi, InstallerStageStatus.Running, "Ejecutando MSI principal.", $"La {GetOperationNoun()} base de EvaluaPro está en progreso.");
         UpdateUiState(statusText: $"{GetOperationProgressVerb()} componentes de EvaluaPro. Esto puede tardar algunos minutos...", progress: 0, busy: true);
         engineHandle?.Apply(GetWindowHandle());
