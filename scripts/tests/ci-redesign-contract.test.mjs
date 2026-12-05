@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { evaluateAffectedChangeSet } from '../testing/resolve-affected-ci.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const workflowDir = path.join(root, '.github', 'workflows');
@@ -75,4 +76,32 @@ test('validaciones integrales y publicaciones no se cancelan por un push ordinar
   assert.match(central, /format\('\{0\}-\{1\}', github\.event_name, github\.run_id\)/);
   assert.match(installer, /format\('dispatch-\{0\}', github\.run_id\)/);
   assert.match(autogen, /cancel-in-progress:\s*false/);
+});
+
+test('la publicación de docs valida, aplica y reindexa el parche sin forzar gates extendidos', () => {
+  const autogen = read('.github/workflows/autogen-docs.yml');
+  const publisher = autogen.slice(autogen.indexOf('- name: Commit y push si hay cambios'));
+  assert.ok(publisher.length < autogen.length, 'debe existir el paso de publicación');
+  assert.match(publisher, /git apply --check docs-autogen\.patch/);
+  assert.match(publisher, /git apply docs-autogen\.patch/);
+  assert.doesNotMatch(publisher, /git apply\s+--index/);
+
+  const applyIndex = publisher.indexOf('git apply docs-autogen.patch');
+  const stageIndex = publisher.indexOf('git add docs', applyIndex);
+  const stagedDiffCheckIndex = publisher.indexOf('git diff --cached --quiet', stageIndex);
+  assert.ok(applyIndex >= 0 && stageIndex > applyIndex, 'debe aplicar antes de indexar docs');
+  assert.ok(stagedDiffCheckIndex > stageIndex, 'debe revisar cambios indexados antes del commit');
+
+  const affectedMap = JSON.parse(read('ci/affected-test-map.json'));
+  const impact = evaluateAffectedChangeSet(affectedMap, [
+    '.github/workflows/autogen-docs.yml',
+    'docs/specs/SPEC-178_publicacion_parches_docs.spec.md',
+    'scripts/tests/ci-redesign-contract.test.mjs'
+  ]);
+  assert.equal(impact.escalation, 'affected');
+  assert.deepEqual(impact.selectedGroups, ['docs']);
+  assert.equal(impact.matchedJobs.core_contract_docs_gov, true);
+  assert.equal(impact.matchedJobs.ext_funcionales, false);
+  assert.equal(impact.matchedJobs.ext_perf_arquitectura, false);
+  assert.equal(impact.matchedJobs.ext_compliance_evidencia, false);
 });
