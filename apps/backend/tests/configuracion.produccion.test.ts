@@ -62,6 +62,88 @@ describe('configuracion (produccion)', () => {
     expect(configuracion.omrRecoverySecrets).toEqual({});
   });
 
+  it('no emite licencias HS256 en producción cuando la clave coincide con el JWT de sesión', async () => {
+    process.env.NODE_ENV = 'production';
+    process.env.EVALUAPRO_FLAVOR = 'docente-local';
+    process.env.JWT_SECRETO = 'production-session-key-do-not-reuse';
+    process.env.LICENCIA_JWT_SECRETO = process.env.JWT_SECRETO;
+    process.env.CORS_ORIGENES = 'http://localhost:4173';
+    delete process.env.LICENCIA_JWT_KID_ACTIVO;
+    delete process.env.LICENCIA_JWT_LLAVE_PRIVADA_PEM;
+
+    vi.resetModules();
+    const { emitirTokenLicencia } = await import('../src/modulos/modulo_comercial_core/servicioComercialCore.js');
+    let error: unknown;
+    try {
+      emitirTokenLicencia({ licenciaId: 'lic_test', tenantId: 'tenant_test', tipo: 'onprem', canalRelease: 'stable' });
+    } catch (caught) {
+      error = caught;
+    }
+
+    expect(error).toMatchObject({ codigo: 'LICENCIA_CRIPTO_CONFIG_INVALIDA' });
+    expect(String(error)).not.toContain('production-session-key-do-not-reuse');
+  });
+
+  it('no emite licencias HS256 en producción cuando falta la clave de licencia independiente', async () => {
+    process.env.NODE_ENV = 'production';
+    process.env.EVALUAPRO_FLAVOR = 'docente-local';
+    process.env.JWT_SECRETO = 'production-session-key-do-not-reuse';
+    delete process.env.LICENCIA_JWT_SECRETO;
+    process.env.CORS_ORIGENES = 'http://localhost:4173';
+    delete process.env.LICENCIA_JWT_KID_ACTIVO;
+    delete process.env.LICENCIA_JWT_LLAVE_PRIVADA_PEM;
+
+    vi.resetModules();
+    const { emitirTokenLicencia } = await import('../src/modulos/modulo_comercial_core/servicioComercialCore.js');
+    let error: unknown;
+    try {
+      emitirTokenLicencia({ licenciaId: 'lic_test', tenantId: 'tenant_test', tipo: 'onprem', canalRelease: 'stable' });
+    } catch (caught) {
+      error = caught;
+    }
+
+    expect(error).toMatchObject({ codigo: 'LICENCIA_CRIPTO_CONFIG_INVALIDA' });
+    expect(String(error)).not.toContain('production-session-key-do-not-reuse');
+  });
+
+  it('emite y verifica licencias HS256 con una clave independiente en producción', async () => {
+    process.env.NODE_ENV = 'production';
+    process.env.EVALUAPRO_FLAVOR = 'docente-local';
+    process.env.JWT_SECRETO = 'production-session-key-do-not-reuse';
+    process.env.LICENCIA_JWT_SECRETO = 'independent-license-key-for-production';
+    process.env.CORS_ORIGENES = 'http://localhost:4173';
+    delete process.env.LICENCIA_JWT_KID_ACTIVO;
+    delete process.env.LICENCIA_JWT_LLAVE_PRIVADA_PEM;
+
+    vi.resetModules();
+    const { emitirTokenLicencia, verificarTokenLicencia } = await import('../src/modulos/modulo_comercial_core/servicioComercialCore.js');
+    const token = emitirTokenLicencia({ licenciaId: 'lic_test', tenantId: 'tenant_test', tipo: 'onprem', canalRelease: 'stable' });
+
+    expect(verificarTokenLicencia(token)).toMatchObject({ licenciaId: 'lic_test', tenantId: 'tenant_test' });
+  });
+
+  it('mantiene la verificación de licencias HS256 históricas en producción', async () => {
+    process.env.NODE_ENV = 'production';
+    process.env.EVALUAPRO_FLAVOR = 'docente-local';
+    process.env.JWT_SECRETO = 'legacy-session-key-for-verification';
+    process.env.CORS_ORIGENES = 'http://localhost:4173';
+    delete process.env.LICENCIA_JWT_SECRETO;
+    delete process.env.LICENCIA_JWT_KID_ACTIVO;
+    delete process.env.LICENCIA_JWT_LLAVE_PRIVADA_PEM;
+
+    vi.resetModules();
+    const jwt = await import('jsonwebtoken');
+    const { verificarTokenLicencia } = await import('../src/modulos/modulo_comercial_core/servicioComercialCore.js');
+    const token = jwt.default.sign({ licenciaId: 'lic_legacy', tenantId: 'tenant_legacy', tipo: 'onprem', canalRelease: 'stable' }, process.env.JWT_SECRETO!, {
+      algorithm: 'HS256',
+      issuer: 'evaluapro.licencias',
+      audience: 'evaluapro.instalador',
+      expiresIn: '90d'
+    });
+
+    expect(verificarTokenLicencia(token)).toMatchObject({ licenciaId: 'lic_legacy', tenantId: 'tenant_legacy' });
+  });
+
   it('mantiene independientes los keyId QR y recuperación y rechaza colisiones por mayúsculas', async () => {
     process.env.NODE_ENV = 'production';
     process.env.EVALUAPRO_FLAVOR = 'docente-local';

@@ -1,0 +1,290 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "cierre-firmas-release-2026-12-05",
+  "status": "final",
+  "generatedAt": "2026-12-05T22:11:38.242Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "unknown",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "agente-ia",
+    "channel": "unknown"
+  },
+  "request": {
+    "summary": "Cerrar la simplificación verificable de los cuatro dominios de firma y transferir pendientes de release."
+  },
+  "objective": "Integrar y validar auditoría unificada de firmas y separación de la firma HS256 de licencias, conservando diagnóstico No-Go si faltan gates de release.",
+  "scope": [
+    "JWT de sesión",
+    "HMAC OMR",
+    "JWT de licencia",
+    "Authenticode",
+    "TDD/SDD y gates locales",
+    "release estable"
+  ],
+  "constraints": [
+    "No exponer secretos ni cambiar claves históricas.",
+    "No subir versión sin hito significativo y gates verdes.",
+    "No instalar ni publicar estable mientras haya gates ausentes.",
+    "Preservar cambios ajenos de QA y temporales."
+  ],
+  "actions": [
+    {
+      "type": "validation",
+      "summary": "Ejecucion de focused_signing",
+      "timestamp": "2026-12-05T22:11:38.242Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de focused_license",
+      "timestamp": "2026-12-05T22:11:38.242Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de lint",
+      "timestamp": "2026-12-05T22:11:38.242Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de typecheck",
+      "timestamp": "2026-12-05T22:11:38.242Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de frontend_ci",
+      "timestamp": "2026-12-05T22:11:38.242Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de coverage_ci",
+      "timestamp": "2026-12-05T22:11:38.242Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de tdd",
+      "timestamp": "2026-12-05T22:11:38.242Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de perf",
+      "timestamp": "2026-12-05T22:11:38.242Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de perf_business",
+      "timestamp": "2026-12-05T22:11:38.242Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de pipeline",
+      "timestamp": "2026-12-05T22:11:38.242Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de sdd",
+      "timestamp": "2026-12-05T22:11:38.242Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de docs",
+      "timestamp": "2026-12-05T22:11:38.242Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de policy",
+      "timestamp": "2026-12-05T22:11:38.242Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de diff_check",
+      "timestamp": "2026-12-05T22:11:38.242Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [],
+    "changed": [
+      "CHANGELOG.md",
+      "apps/backend/src/modulos/modulo_comercial_core/servicioComercialCore.ts",
+      "apps/backend/tests/configuracion.produccion.test.ts",
+      "docs/AUTO_ENV.md",
+      "docs/RELEASE_STATUS.md",
+      "docs/SEGURIDAD_FIRMAS.md",
+      "docs/specs/SPEC-177_revision-unificada-de-firmas.spec.md",
+      "docs/specs/SPEC-179_firma_licencias_separada.spec.md",
+      "scripts/tests/signature-doctor.test.mjs"
+    ],
+    "artifacts": [
+      "docs/handoff/sesiones/2026-12-05/cierre-firmas-release-2026-12-05.json",
+      "docs/handoff/sesiones/2026-12-05/cierre-firmas-release-2026-12-05.md"
+    ]
+  },
+  "commands": [
+    {
+      "name": "focused_signing",
+      "command": "npm run test:signing:doctor",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "11/11 local, exit 0; duración individual no registrada en la evidencia disponible.",
+      "timestamp": "2026-12-05T22:11:38.242Z"
+    },
+    {
+      "name": "focused_license",
+      "command": "npm -C apps/backend test -- tests/configuracion.produccion.test.ts tests/comercial.core.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "33/33 local, exit 0; duración individual no registrada en la evidencia disponible.",
+      "timestamp": "2026-12-05T22:11:38.242Z"
+    },
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "exit 0; duración individual no registrada en la evidencia disponible.",
+      "timestamp": "2026-12-05T22:11:38.242Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "exit 0; duración individual no registrada en la evidencia disponible.",
+      "timestamp": "2026-12-05T22:11:38.242Z"
+    },
+    {
+      "name": "frontend_ci",
+      "command": "npm run test:frontend:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "968 tests, 112 files, exit 0; duración individual no registrada en la evidencia disponible.",
+      "timestamp": "2026-12-05T22:11:38.242Z"
+    },
+    {
+      "name": "coverage_ci",
+      "command": "npm run test:coverage:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "77/77 backend batches; frontend and portal coverage completed, exit 0; duración individual no registrada en la evidencia disponible.",
+      "timestamp": "2026-12-05T22:11:38.242Z"
+    },
+    {
+      "name": "tdd",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "exit 0; duración individual no registrada en la evidencia disponible.",
+      "timestamp": "2026-12-05T22:11:38.242Z"
+    },
+    {
+      "name": "perf",
+      "command": "npm run perf:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "4 budgets, exit 0; duración individual no registrada en la evidencia disponible.",
+      "timestamp": "2026-12-05T22:11:38.242Z"
+    },
+    {
+      "name": "perf_business",
+      "command": "npm run perf:check:business",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "6 budgets, exit 0; duración individual no registrada en la evidencia disponible.",
+      "timestamp": "2026-12-05T22:11:38.242Z"
+    },
+    {
+      "name": "pipeline",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "94 tests, exit 0; duración individual no registrada en la evidencia disponible.",
+      "timestamp": "2026-12-05T22:11:38.242Z"
+    },
+    {
+      "name": "sdd",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "exit 0; duración individual no registrada en la evidencia disponible.",
+      "timestamp": "2026-12-05T22:11:38.242Z"
+    },
+    {
+      "name": "docs",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "exit 0; duración individual no registrada en la evidencia disponible.",
+      "timestamp": "2026-12-05T22:11:38.242Z"
+    },
+    {
+      "name": "policy",
+      "command": "npm run ci:policy:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "exit 0; duración individual no registrada en la evidencia disponible.",
+      "timestamp": "2026-12-05T22:11:38.242Z"
+    },
+    {
+      "name": "diff_check",
+      "command": "git -c core.fsmonitor=false diff --check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "exit 0; duración individual no registrada en la evidencia disponible.",
+      "timestamp": "2026-12-05T22:11:38.242Z"
+    }
+  ],
+  "decisions": [
+    "Mantener separados los cuatro dominios criptográficos.",
+    "Bloquear en producción nuevas licencias HS256 si falta clave independiente o coincide con JWT de sesión.",
+    "Conservar verificación de tokens legados.",
+    "Mantener versión 1.2.33; no crear release No-Go."
+  ],
+  "assumptions": [
+    "La auditoría focal y cobertura completa descritas por los resultados previos corresponden al mismo árbol lógico; no se repiten suites sin cambio de código."
+  ],
+  "risks": [
+    "Falta CI del SHA que resulte del commit y gate de instalador Windows para ese SHA.",
+    "Falta E2E real de Google Classroom: sesión local sin classroom:conectar.",
+    "La instalación local 1.2.33 tiene sourceDirty=true y build anterior; no es el candidato limpio.",
+    "Evidencia QA/rollback obligatoria debe regenerarse para el SHA final."
+  ],
+  "nextStep": "Crear commit y push selectivos como PR borrador; mantener No-Go hasta CI y artefactos Windows/QA/rollback/Classroom ligados al mismo SHA, después instalar el candidato firmado y publicar.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\classroom-e2e-92fa108c\\EvaluaPro",
+    "branch": "codex/signing-doctor-all-20261205",
+    "commit": "dd00afaa050f0abbadbc2f3a4b5e24d5043c6ff6",
+    "workingTreeStatus": "Dirty; contiene los cambios propios de firma, reportes QA generados y temporales ajenos preservados; solo se prepararán rutas revisadas."
+  }
+}

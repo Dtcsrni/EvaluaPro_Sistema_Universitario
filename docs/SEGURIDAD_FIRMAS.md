@@ -9,7 +9,7 @@ EvaluaPro mantiene cuatro dominios de firma separados porque autentican datos di
 | JWT de licencia | Emitir y verificar licencias | `LICENCIA_JWT_*` | `signing:doctor --profile=license` |
 | Authenticode | Identificar el editor de bundles y binarios Windows | `EVALUAPRO_SIGN_CERT_*` | `signing:doctor --profile=release` |
 
-Las claves no deben intercambiarse ni reutilizarse entre dominios. El legado HS256 puede compartir o heredar `JWT_SECRETO` en desarrollo; `signing:doctor --profile=license` lo advierte y rechaza esa configuración en producción. El QR OMR necesita su keyring para verificar lotes históricos; Authenticode depende de la confianza Windows y del certificado público distribuido. Un JWT de sesión no reemplaza ninguna de esas pruebas.
+Las claves no deben intercambiarse ni reutilizarse entre dominios. El legado HS256 puede compartir o heredar `JWT_SECRETO` en desarrollo; en producción, el emisor rechaza nuevas licencias HS256 si falta una clave propia o coincide con la de sesión. La verificación de tokens históricos conserva la política `LICENCIA_JWT_PERMITIR_LEGACY_HS256`. `signing:doctor --profile=license` detecta la configuración compartida. El QR OMR necesita su keyring para verificar lotes históricos; Authenticode depende de la confianza Windows y del certificado público distribuido. Un JWT de sesión no reemplaza ninguna de esas pruebas.
 
 ## Revisión local
 
