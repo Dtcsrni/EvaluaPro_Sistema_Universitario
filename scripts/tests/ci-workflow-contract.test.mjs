@@ -1142,9 +1142,9 @@ test('el publicador de docs valida el parche antes de aplicarlo y reindexarlo', 
   const autogen = fs.readFileSync(path.join(workflowDir, 'autogen-docs.yml'), 'utf8');
   const publisher = autogen.slice(autogen.indexOf('- name: Commit y push si hay cambios'));
   assert.ok(publisher.length < autogen.length, 'debe existir el paso de publicación');
-  assert.match(publisher, /git apply --check docs-autogen\\.patch/);
-  assert.match(publisher, /git apply docs-autogen\\.patch/);
-  assert.doesNotMatch(publisher, /git apply\\s+--index/);
+  assert.match(publisher, /git apply --check docs-autogen\.patch/);
+  assert.match(publisher, /git apply docs-autogen\.patch/);
+  assert.doesNotMatch(publisher, /git apply\s+--index/);
 
   const applyIndex = publisher.indexOf('git apply docs-autogen.patch');
   const stageIndex = publisher.indexOf('git add docs', applyIndex);
