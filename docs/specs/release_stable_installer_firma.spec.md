@@ -1,8 +1,8 @@
 ---
 id: SPEC-RELEASE-STABLE-INSTALLER-FIRMA
 titulo: Gate estable exige instaladores firmados
-version: 1.5.0
-fecha: 2026-10-28
+version: 1.6.0
+fecha: 2026-12-04
 autor: Codex / Agente IA
 modulo: release
 estado: approved
@@ -35,6 +35,7 @@ Una promocion estable para usuarios finales de Windows no debe aprobarse si los 
 - **REQ-019:** La firma de release debe ser local y no contactar un servicio TSA externo. El workflow debe activar `EVALUAPRO_SIGN_LOCAL_ONLY=1` y el script debe fallar si recibe una URL TSA para un release. Al no usar sello de tiempo, la vigencia de validación de la firma queda limitada por la vigencia del certificado firmante.
 - **REQ-020:** El release debe incluir el certificado público del firmante, su SHA-256 y una guía de confianza manual. No debe instalar confianza automáticamente en el equipo destino; la guía debe advertir que SmartScreen puede mostrar alertas, App Control puede bloquear la ejecución y, sin TSA, la firma deja de validar al vencer el certificado.
 - **REQ-021:** `npm run installer:release:prepare` debe ser el único comando operativo para construir y firmar el paquete `docente-local`: compila el Hub y exige firma Authenticode local. El firmador regenera hashes/manifiesto después de firmar, por lo que el flujo no debe invocar el generador de hashes por separado. Rechaza TSA externo y, ante cualquier fallo, se detiene con el código original sin dejar un artefacto presentado como producción.
+- **REQ-022:** El campo `signed` del manifest debe confirmar que la firma Authenticode del artefacto se verificó criptográficamente con el certificado público exacto del release, incluso cuando Windows informa una cadena autofirmada no confiable. La detección de raíz no confiable debe usar estados estructurados de cadena, no texto localizado. La confianza del almacén del usuario es un estado separado: una firma ausente, alterada, expirada o de otro certificado debe seguir siendo `signed=false`/No-Go, sin instalar confianza en el equipo.
 
 ## Criterios de Aceptación
 - **AC-001 (REQ-001):** Un manifest con exactamente `docente-local` y artefactos con cadena Authenticode confiable permite aprobar el check de instalador; la inclusión de otro flavor produce No-Go.
@@ -58,6 +59,7 @@ Una promocion estable para usuarios finales de Windows no debe aprobarse si los 
 - **AC-019 (REQ-019):** El workflow configura firma local explícita; un release falla ante URL TSA o falta de modo local, y el script no aplica un TSA externo por defecto. La documentación informa que la validación sin sello de tiempo depende de que el certificado firmante siga vigente.
 - **AC-020 (REQ-020):** El borrador del release incluye CER, sidecar SHA-256 y `FIRMA-LEEME.md`; las E2E de borrador y asset público verifican el certificado y solo agregan confianza temporal a `CurrentUser\Root` del runner efímero, con limpieza posterior. La guía no afirma confianza automática ni cambia políticas del host.
 - **AC-021 (REQ-021):** Una prueba de contrato comprueba el orden build → firma local, que el flujo no duplica la generación de hashes y que el firmador los regenera al terminar; también verifica el rechazo ante TSA o fallo de firma. La guía documenta el comando único y conserva los subcomandos técnicos para diagnóstico.
+- **AC-022 (REQ-022):** La regeneración posterior a firma pasa el CER esperado al verificador Authenticode existente; acepta solo `Valid` o una cadena de un elemento cuyo único estado sea `UntrustedRoot`, con thumbprint coincidente, y mantiene No-Go para firma ausente/alterada/certificado distinto u otros estados de cadena. Ningún verificador modifica almacenes de certificados.
 
 ## Procedimiento operativo
 
@@ -92,3 +94,4 @@ Una promocion estable para usuarios finales de Windows no debe aprobarse si los 
 | REQ-019 | Firma local de release sin servicio TSA externo | scripts/tests/installer-hub-contract.test.mjs | En validación CI |
 | REQ-020 | Publicación y confianza manual explícita de la autofirma, sin alterar App Control | scripts/tests/installer-hub-contract.test.mjs; scripts/tests/ci-workflow-contract.test.mjs | En validación CI |
 | REQ-021 | Un comando opera build y firma local sin retirar verificaciones | scripts/tests/installer-release-prepare.test.mjs | En validación local |
+| REQ-022 | El manifest registra firma verificada contra el CER exacto y clasifica la raíz no confiable sin texto localizado | scripts/tests/installer-hub-contract.test.mjs | TDD rojo reproducido; focal 2/2 y simulación sobre EXE/CER reales con `signed=true`; CI del SHA corregido pendiente |

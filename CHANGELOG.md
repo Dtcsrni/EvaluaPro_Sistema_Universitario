@@ -5,6 +5,7 @@ Este archivo sigue el formato "Keep a Changelog" (alto nivel) y SemVer.
 ## [Unreleased]
 
 ### Fixed
+- El manifest de release ahora verifica Authenticode con el certificado público exacto tras firmar; distingue una raíz autofirmada no confiable de una firma inválida sin alterar almacenes de certificados.
 - El manifiesto creado por el helper nativo ahora marca `runtime-env.mjs` como crítico y agrega `native-process-log.mjs` desde 1.2.32, igual que el generador PowerShell.
 - El log nativo se degrada de forma segura ante `ENOSPC`; el payload exige todas las importaciones del supervisor y registra un ID/commit de build consistente entre instalación, Hub y API.
 - Unifica la revisión previa de JWT de sesión, HMAC OMR, JWT de licencia y Authenticode con `signing:doctor`, sin compartir ni rotar claves.

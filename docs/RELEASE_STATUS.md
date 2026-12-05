@@ -1,5 +1,16 @@
 # Estado de releases
 
+## Revalidación del candidato 1.2.33: 2026-12-04
+
+- GitHub sigue publicando `hub-v1.2.32` desde el commit `915e7dd8ded072f3bdb4eaa3b0f0ede84018cbc7` ([release vigente](https://github.com/Dtcsrni/EvaluaPro_Sistema_Universitario/releases/latest)). GitHub reporta `main` en `cfd89bae2331d0472632369df64fd9dd63d3baf9`; el checkout local valida versiones alineadas en `1.2.33` con `npm run version:check`.
+- El instalador candidato de `1.2.33` del run `47458082956` terminó el build, pero no publicó la release. En el artefacto, el manifest decía `signed=false` aunque el EXE contiene Authenticode: el generador solo aceptaba `Status=Valid`, mientras el verificador del runner permite la firma criptográficamente íntegra con raíz autofirmada no confiable.
+- Corrección local pendiente de integrar: el firmador pasa el CER exacto al regenerador del manifest y el verificador acepta únicamente `Valid` o una cadena de un solo elemento cuyo único estado sea `UntrustedRoot` y cuyo thumbprint coincida con el certificado fijado. No importa certificados ni cambia la confianza del sistema. El TDD produjo rojo antes del arreglo; el test focal pasó 2/2 y la simulación de regeneración con el EXE/CER reales produjo `signed=true`.
+- La prueba `version:check` quedó verde para `1.2.33`. Lint, typecheck, TDD enforcement y los tests focales del doctor de firma pasaron en la verificación local previa. El contrato completo del instalador no quedó verde: fallaron únicamente la prueba de descarga por loopback bloqueado en sandbox y el test de ACL temporal, descritos en la traza de esa ejecución. El arreglo todavía no pasó CI para su SHA ni produjo un nuevo artefacto.
+- El checkout de trabajo `41776c7ab17f60ffda54a4152ef8dfc8e6f1eb79` y `main` están divergidos (`ahead_by=3`, `behind_by=1`); hay que reconciliarlos y revisar el diff antes de publicar. No se hizo commit de la corrección ni se promovió el candidato.
+- No pude verificar la instalación efectiva en esta sesión: el entorno redirige `LOCALAPPDATA` al sandbox, los GET locales a API/UI/broker fallaron y no se leyó el manifiesto de instalación. No se inició ni reinició EvaluaPro. Por tanto, la versión instalada actual sigue sin confirmarse aquí.
+- La prueba real de Classroom tampoco quedó confirmada para este SHA. No se hicieron OAuth, lecturas externas de Classroom ni escrituras/importaciones en esta sesión.
+- La firma del EXE usa un certificado autofirmado que Windows no tiene como confiable en el perfil actual. No se instaló confianza ni se ejecutó el instalador; la promoción estable queda **No-Go** hasta validar un artefacto corregido en CI, completar los gates de release y la prueba local autorizada con una firma confiable para el usuario.
+
 ## Estado vigente verificado: 2026-12-04
 
 - GitHub Releases publica `hub-v1.2.32` desde `main` SHA `915e7dd8ded072f3bdb4eaa3b0f0ede84018cbc7` (2026-12-04 17:01 UTC). Incluye el instalador `docente-local`, checksum SHA-256, manifiesto y certificado público de firma.

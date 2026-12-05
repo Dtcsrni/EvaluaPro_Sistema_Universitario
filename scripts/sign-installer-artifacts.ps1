@@ -407,6 +407,9 @@ try {
   if (-not [string]::IsNullOrWhiteSpace($releaseFlavorId)) { $hashArgs += @('-FlavorId', $releaseFlavorId) }
   $releaseCommit = [string]$env:EVALUAPRO_RELEASE_COMMIT
   if (-not [string]::IsNullOrWhiteSpace($releaseCommit)) { $hashArgs += @('-CommitSha', $releaseCommit) }
+  if (-not [string]::IsNullOrWhiteSpace($releaseCertificatePath)) {
+    $hashArgs += @('-SigningCertificatePath', $releaseCertificatePath)
+  }
   $hashProcess = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList $hashArgs -NoNewWindow -Wait -PassThru
   if ($hashProcess.ExitCode -ne 0) {
     throw "Fallo regeneracion de hashes/manifest post-firma (exit=$($hashProcess.ExitCode))."

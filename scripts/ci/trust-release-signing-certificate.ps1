@@ -15,8 +15,8 @@ $ErrorActionPreference = 'Stop'
 $hasTarget = -not [string]::IsNullOrWhiteSpace($TargetPath)
 $hasCertificate = -not [string]::IsNullOrWhiteSpace($CertificatePath)
 if (-not $hasTarget -and -not $hasCertificate) { throw 'Indique TargetPath, CertificatePath o ambos.' }
-if ($env:GITHUB_ACTIONS -ne 'true') {
-  throw 'La instalación temporal de confianza se limita a runners efímeros de GitHub Actions.'
+if (-not [string]::IsNullOrWhiteSpace($OutputDir) -and $env:GITHUB_ACTIONS -ne 'true') {
+  throw 'La generación del paquete público de confianza se limita a runners efímeros de GitHub Actions.'
 }
 
 function Invoke-AuthenticodeSignatureBounded {
@@ -110,6 +110,25 @@ if ($thumbprint -notmatch '^[0-9A-F]{40}$') { throw 'Thumbprint SHA-1 del certif
 $isSelfSigned = [string]$certificate.Subject -eq [string]$certificate.Issuer
 $mode = if ($isSelfSigned) { 'autofirma: requiere confianza manual por el usuario' } else { 'certificado con cadena de confianza de Windows' }
 
+function Test-OnlyUntrustedSelfSignedRoot {
+  param([Parameter(Mandatory = $true)][System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate)
+
+  $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
+  try {
+    $null = $chain.Build($Certificate)
+    $statuses = @($chain.ChainStatus | ForEach-Object { $_.Status })
+    if ($chain.ChainElements.Count -ne 1 -or $statuses.Count -ne 1 -or $statuses[0] -ne [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::UntrustedRoot) {
+      return $false
+    }
+    $rootThumbprint = ([string]$chain.ChainElements[0].Certificate.Thumbprint -replace '\s', '').ToUpperInvariant()
+    return $rootThumbprint -eq $thumbprint
+  } catch {
+    return $false
+  } finally {
+    $chain.Dispose()
+  }
+}
+
 if (-not $isSelfSigned -and -not $certificate.Verify()) {
   throw 'El certificado no es autofirmado y su cadena no es confiable en el runner; no se añadirá una CA desconocida.'
 }
@@ -122,18 +141,18 @@ if ($hasTarget) {
   $signatureThumbprint = ([string]$signature.Thumbprint -replace '\s', '').ToUpperInvariant()
   $expectedThumbprint = ([string]$certificate.Thumbprint -replace '\s', '').ToUpperInvariant()
   $expectedUntrustedSelfSignedChain = $isSelfSigned -and
-    $signatureStatus -eq 'UnknownError' -and
-    [string]$signature.StatusMessage -match '(?i)terminated in a root certificate which is not trusted by the trust provider'
-  $acceptedStatuses = if ($isSelfSigned) { @('Valid', 'NotTrusted') } else { @('Valid') }
-  # Windows may surface an untrusted self-signed root as UnknownError instead
-  # of NotTrusted. Accept only that precise chain message with the pinned signer.
+    $signatureStatus -in @('NotTrusted', 'UnknownError') -and
+    (Test-OnlyUntrustedSelfSignedRoot -Certificate $certificate)
+  $acceptedStatuses = @('Valid')
+  # StatusMessage is localized. Accept an untrusted-root status only when the
+  # chain has exactly the pinned self-signed certificate and no other error.
   if ($signatureStatus -notin $acceptedStatuses -and -not $expectedUntrustedSelfSignedChain) {
     throw "La firma Authenticode no es válida o no es verificable (Status=$signatureStatus). $($signature.StatusMessage)"
   }
   if ([string]::IsNullOrWhiteSpace($signatureThumbprint) -or $signatureThumbprint -ne $expectedThumbprint) {
     throw 'El certificado firmante no coincide con el certificado esperado.'
   }
-  if ($isSelfSigned -and $signatureStatus -eq 'NotTrusted') {
+  if ($expectedUntrustedSelfSignedChain) {
     Write-Host 'Firma y certificado esperado verificados; Windows aún requiere confianza manual para este firmante autofirmado.'
   }
 }
