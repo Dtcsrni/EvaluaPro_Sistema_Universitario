@@ -157,6 +157,13 @@ export function emitirTokenLicencia(payload: { licenciaId: string; tenantId: str
       expiresIn: '90d'
     });
   }
+  if (configuracion.entorno === 'production' && configuracion.licenciaJwtSecreto === configuracion.jwtSecreto) {
+    throw new ErrorAplicacion(
+      'LICENCIA_CRIPTO_CONFIG_INVALIDA',
+      'La firma HS256 de licencias requiere una clave independiente de la sesión',
+      500
+    );
+  }
   return jwt.sign(body, configuracion.licenciaJwtSecreto, {
     algorithm: 'HS256',
     issuer: LICENCIA_ISSUER,

@@ -1,5 +1,23 @@
 # Estado de releases
 
+## Revalidación vigente: 2026-12-05
+
+- Se ejecutó la pasada local ampliada sobre `dd00afaa050f0abbadbc2f3a4b5e24d5043c6ff6` más los cambios del worktree: `lint`, `typecheck`, `test:frontend:ci` (112 archivos/968 pruebas), `test:coverage:ci` (backend 77/77 lotes y 434 casos, portal 11/11 archivos y 32 casos, frontend 79.16% de líneas), `perf:check` (4 presupuestos) y `perf:check:business` (6 presupuestos) terminaron en exit 0. También pasaron SDD, enforcement TDD, docs, contrato de pipeline y trazabilidad. El snapshot de cobertura requirió excluir solo mediante configuración Git efímera el checkout redundante `.tmp/release-src-b0c5/`; ese checkout no se borró ni modificó.
+- `test:backend:ci` y `test:portal:ci` no se repitieron tras cobertura: ambos consumen la misma selección de pruebas; el runner backend reutiliza `buildCoveragePlan()` y portal cobertura ejecuta `vitest run --coverage`. Esto verifica todos los casos con instrumentación, pero la ejecución backend sin cobertura no se declara como gate independiente pasado.
+- Los primeros intentos de cobertura y rendimiento bajo sandbox terminaron antes de medir por `EACCES` en loopback. Las pasadas completas se ejecutaron localmente con loopback habilitado; los reportes de rendimiento se generaron en `reports/perf/` y se verificaron sin leer la configuración instalada.
+- **No-Go se mantiene:** estos resultados provienen de un árbol de trabajo sucio y no sustituyen CI/instalador del SHA final. Classroom sigue desconectado y el token carece de `classroom:conectar`; no se han generado artefactos QA limpios ni rollback readiness para el candidato exacto. No se publicó ni se incrementó versión.
+
+- GitHub publica `hub-v1.2.32` desde `915e7dd8ded072f3bdb4eaa3b0f0ede84018cbc7`. `main` está en `dd00afaa050f0abbadbc2f3a4b5e24d5043c6ff6` y declara `1.2.33`.
+- La instalación docente local reporta `1.2.33` en app, Hub y `GET /api/version`; API, UI y broker responden HTTP 200. Su manifiesto marca `sourceDirty=true` y build commit `b0c5f6489da4a2590065bc795f0d600eee8c534c`, por lo que no acredita un payload limpio e idéntico a `main`. `npm run version:check` confirma las proyecciones del checkout en `1.2.33`.
+- En `dd00afaa`, CI Checks (`47556379508`) y CodeQL (`47556379509`) terminaron en `success`. En CI Checks, los jobs Core Frontend y Core Backend/Portal se omitieron por selección de cambios; no hay ejecución `CI Installer Windows` para ese SHA.
+- La evidencia de `reports/qa/latest/manifest.json` pertenece a `92fa108c28e0e3fb62e71bae0c8d9d93d9f0f9bd`, no al candidato `dd00afaa`. No existe `docs/release/evidencias/1.2.33`, `reports/release/stable-gate/1.2.33` ni `dist/installer/EvaluaPro-release-manifest.json` en este checkout.
+- El cliente API local autentica con 10 permisos; le falta `classroom:conectar`. El estado Classroom es `conectado=false`, `identidadCoincidente=false`. La solicitud de ampliación expiró; no se creó otra y no se leyeron cursos ni calificaciones.
+- `signing:doctor --profile=all` en el entorno instalado confirma JWT de sesión y HMAC OMR; señala que licencias no tienen clave independiente y que Authenticode no está configurado en esa instalación. El cambio de producción que bloquea nuevas licencias HS256 con clave compartida está en una rama local y aún no forma parte del runtime instalado.
+- Se retiró el único respaldo anterior de acceso directo (2.8 KB, 30 de noviembre) y se conservó intacto el respaldo completo más reciente (820 MB, 2 de diciembre).
+- **Decisión: No-Go para `1.2.33`.** Faltan QA y artefacto de instalador ligados al SHA exacto, E2E real Classroom y procedencia limpia de la instalación. No se publicó otra release ni se incrementó versión.
+
+Siguiente paso: resolver en la UI local el alcance `classroom:conectar` que falta, ejecutar E2E Classroom de solo lectura y generar QA, manifiesto del instalador firmado y rollback readiness para el SHA final. Reinstalar el candidato limpio cuando exista y publicar solo si todos los gates quedan verdes.
+
 ## Revalidación del candidato 1.2.33: 2026-12-04
 
 - GitHub sigue publicando `hub-v1.2.32` desde el commit `915e7dd8ded072f3bdb4eaa3b0f0ede84018cbc7` ([release vigente](https://github.com/Dtcsrni/EvaluaPro_Sistema_Universitario/releases/latest)). GitHub reporta `main` en `cfd89bae2331d0472632369df64fd9dd63d3baf9`; el checkout local valida versiones alineadas en `1.2.33` con `npm run version:check`.

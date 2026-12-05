@@ -4,11 +4,57 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import process from 'node:process';
 import { evaluateSignatureReadiness, loadSignatureEnvironment } from '../signing/signature-doctor.mjs';
 
 const sessionSecret = 'session-secret-DO-NOT-PRINT-00000000000000000000000000000000';
 const omrSecret = 'omr-secret-DO-NOT-PRINT-00000000000000000000000000000000';
 const licenseSecret = 'license-secret-DO-NOT-PRINT-00000000000000000000000000000000';
+const allDomainIds = ['session.jwt', 'omr.qr-hmac', 'license.jwt', 'installer.authenticode'];
+
+function allDomainEnv() {
+  return {
+    NODE_ENV: 'production',
+    JWT_SECRETO: sessionSecret,
+    OMR_QR_HMAC_KEY_ID: 'qr-h1-v2',
+    OMR_QR_HMAC_SECRET: omrSecret,
+    LICENCIA_JWT_KID_ACTIVO: 'license-v1',
+    LICENCIA_JWT_LLAVE_PRIVADA_PEM: 'private-key-DO-NOT-PRINT',
+    LICENCIA_JWT_LLAVE_PUBLICA_PEM: 'public-key-DO-NOT-PRINT',
+    EVALUAPRO_SIGN_CERT_THUMBPRINT: 'thumbprint-DO-NOT-PRINT',
+    EVALUAPRO_SIGN_LOCAL_ONLY: '1'
+  };
+}
+
+test('el perfil all valida los cuatro dominios con un solo informe y no revela secretos', () => {
+  const report = evaluateSignatureReadiness(allDomainEnv(), { profile: 'all' });
+
+  assert.equal(report.ok, true);
+  assert.deepEqual(report.checks.map((check) => check.id), allDomainIds);
+  assert.deepEqual(report.checks.map((check) => check.status), ['ok', 'ok', 'ok', 'ok']);
+  const serialized = JSON.stringify(report);
+  for (const secret of [sessionSecret, omrSecret, licenseSecret, 'private-key-DO-NOT-PRINT', 'thumbprint-DO-NOT-PRINT']) {
+    assert.equal(serialized.includes(secret), false);
+  }
+});
+
+test('el perfil all falla si falta la configuración principal de cualquiera de los cuatro dominios', () => {
+  const requiredVariables = [
+    ['session.jwt', 'JWT_SECRETO'],
+    ['omr.qr-hmac', 'OMR_QR_HMAC_SECRET'],
+    ['license.jwt', 'LICENCIA_JWT_LLAVE_PRIVADA_PEM'],
+    ['installer.authenticode', 'EVALUAPRO_SIGN_CERT_THUMBPRINT']
+  ];
+
+  for (const [domainId, variable] of requiredVariables) {
+    const env = allDomainEnv();
+    delete env[variable];
+    const report = evaluateSignatureReadiness(env, { profile: 'all' });
+
+    assert.equal(report.ok, false, `${domainId} debe ser requerido en all`);
+    assert.equal(report.checks.find((check) => check.id === domainId).status, 'fail');
+  }
+});
 
 test('un perfil local acepta JWT y keyring OMR sin mostrar secretos', () => {
   const report = evaluateSignatureReadiness({
@@ -134,16 +180,18 @@ test('perfiles desconocidos se rechazan sin interpolar argumentos en el error', 
   assert.doesNotMatch(String(error), /release-secret-value/);
 });
 
-test('la salida real del CLI tampoco incluye valores del archivo de entorno', () => {
+test('el CLI all inspecciona los cuatro dominios sin revelar valores del archivo de entorno', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-signing-cli-'));
   const envPath = path.join(dir, '.env');
   const scriptPath = path.resolve('scripts/signing/signature-doctor.mjs');
   try {
-    fs.writeFileSync(envPath, `NODE_ENV=production\nJWT_SECRETO=${sessionSecret}\nOMR_QR_HMAC_KEY_ID=qr-v1\nOMR_QR_HMAC_SECRET=${omrSecret}\n`, 'utf8');
-    const result = spawnSync(process.execPath, [scriptPath, '--profile=local', `--env-file=${envPath}`], { encoding: 'utf8' });
+    const envText = `${Object.entries(allDomainEnv()).map(([name, value]) => `${name}=${value}`).join('\n')}\n`;
+    fs.writeFileSync(envPath, envText, 'utf8');
+    const result = spawnSync(process.execPath, [scriptPath, '--profile=all', `--env-file=${envPath}`], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /session\.jwt/);
-    assert.match(result.stdout, /omr\.qr-hmac/);
+    const report = JSON.parse(result.stdout.trim().split(/\r?\n/).at(-1));
+    assert.deepEqual(report.checks.map((check) => check.id), allDomainIds);
+    assert.deepEqual(report.checks.map((check) => check.status), ['ok', 'ok', 'ok', 'ok']);
     assert.doesNotMatch(`${result.stdout}\n${result.stderr}`, /DO-NOT-PRINT|session-secret|omr-secret/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

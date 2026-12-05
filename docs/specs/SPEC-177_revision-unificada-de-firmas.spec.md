@@ -1,11 +1,11 @@
 ---
 id: SPEC-177
 titulo: Revisión unificada y segura de firmas
-version: 1.0.1
-fecha: 2026-12-04
+version: 1.1.0
+fecha: 2026-12-05
 autor: Codex
 modulo: seguridad_firmas
-estado: implemented
+estado: approved
 ---
 
 # SPEC-177: Revisión unificada y segura de firmas
@@ -21,6 +21,7 @@ EvaluaPro usa cuatro dominios criptográficos operativamente distintos: JWT de s
 - **REQ-003:** La revisión detecta ausencia/configuración insuficiente de JWT de sesión, keyId/secreto/keyring OMR, claves de firma/verificación de licencias y credencial Authenticode más requisitos de firma local para release.
 - **REQ-004:** La salida contiene estados, nombres de variables y acciones; nunca valores, tamaños, fragmentos, hashes ni material de clave. Los errores de configuración no deben incorporar valores secretos.
 - **REQ-005:** Se conservan los contratos criptográficos actuales. El diagnóstico distingue configuración presente de firma efectivamente verificada; `installer:release:prepare` y las verificaciones existentes siguen siendo la autoridad de firma del artefacto.
+- **REQ-006:** `--profile=all` es la ruta operativa única para revisar los cuatro dominios; reporta cada dominio requerido en orden estable y falla si cualquiera está incompleto, sin combinar claves ni algoritmos.
 
 ## Criterios de Aceptación
 
@@ -29,12 +30,14 @@ EvaluaPro usa cuatro dominios criptográficos operativamente distintos: JWT de s
 - **AC-003 (REQ-003):** Pruebas cubren sesión, keyring OMR, licencias RS256/HS256 y requisitos Authenticode de release, incluidos casos incompletos/malformados.
 - **AC-004 (REQ-004):** Un secreto centinela no aparece en JSON, texto, errores ni salida de proceso.
 - **AC-005 (REQ-005):** No se añade código que firme/verifique tokens o artefactos ni se cambia ningún algoritmo o clave.
+- **AC-006 (REQ-006):** Una prueba local ejecuta el CLI `--profile=all`, verifica que reporte los cuatro dominios en orden y que falle por separado si falta la configuración principal de cualquiera; la salida no contiene valores secretos.
 
 ## Matriz de Trazabilidad
 
 | ID Requisito | Descripción del Caso | Archivo de Test Vinculado | Estado |
 | --- | --- | --- | --- |
-| REQ-001, REQ-002 | Selección de perfil y precedencia del archivo de entorno | `scripts/tests/signature-doctor.test.mjs` | Local 9/9 verde; CI pendiente |
-| REQ-003 | Estado de los cuatro dominios y casos incompletos | `scripts/tests/signature-doctor.test.mjs` | Local 9/9 verde; CI pendiente |
-| REQ-004 | Redacción de salida y errores sin material secreto | `scripts/tests/signature-doctor.test.mjs` | Local 9/9 verde; CI pendiente |
-| REQ-005 | Solo diagnóstico; no muta ni sustituye el firmador/verificador real | `scripts/tests/signature-doctor.test.mjs` | Local 9/9 verde; CI pendiente |
+| REQ-001, REQ-002 | Selección de perfil y precedencia del archivo de entorno | `scripts/tests/signature-doctor.test.mjs` | Local 11/11 verde; CI pendiente |
+| REQ-003 | Estado de los cuatro dominios y casos incompletos | `scripts/tests/signature-doctor.test.mjs` | Local 11/11 verde; CI pendiente |
+| REQ-004 | Redacción de salida y errores sin material secreto | `scripts/tests/signature-doctor.test.mjs` | Local 11/11 verde; CI pendiente |
+| REQ-005 | Solo diagnóstico; no muta ni sustituye el firmador/verificador real | `scripts/tests/signature-doctor.test.mjs` | Local 11/11 verde; CI pendiente |
+| REQ-006 | Perfil único de los cuatro dominios y cierre ante configuración faltante | `scripts/tests/signature-doctor.test.mjs` | Local 11/11 verde; CI pendiente |
