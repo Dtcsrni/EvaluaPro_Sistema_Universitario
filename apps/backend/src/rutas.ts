@@ -51,7 +51,7 @@ export function crearRouterApi() {
       omr: info.omr,
       build: {
         id: obtenerBuildIdRuntime(),
-        commit: String(process.env.GITHUB_SHA || '').trim() || 'local',
+        commit: String(process.env.EVALUAPRO_BUILD_COMMIT || process.env.GITHUB_SHA || '').trim() || 'local',
         generatedAt: info.system.generatedAt
       }
     });

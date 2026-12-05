@@ -1,7 +1,7 @@
 ---
 id: SPEC-172
 titulo: Persistencia de logs nativos resiliente y acotada
-version: 1.0.1
+version: 1.0.4
 fecha: 2026-12-04
 autor: Codex
 modulo: runtime_docente_local
@@ -41,6 +41,21 @@ datos sensibles. La retención rotativa acota los archivos por proceso.
 - **REQ-005:** `close()` espera y vacía todas las escrituras aceptadas antes de
   iniciar el cierre. Una vez iniciado, rechaza silenciosamente nuevas escrituras
   y las llamadas repetidas a `close()` esperan la misma finalización.
+- **REQ-006:** El payload `docente-local` incluye cada importación local estática
+  necesaria por `start-docente-native.mjs`; el extractor, la verificación
+  posinstalación, ambos productores del manifiesto instalado (helper C# y
+  generador PowerShell) y la E2E comprueban que dichos archivos existen como
+  archivos críticos. `scripts/native-process-log.mjs` se registra desde 1.2.32.
+- **REQ-007:** Los payloads `docente-local` desde 1.2.33 conservan identidad de
+  compilación coordinada (`version`, `id` y `commit`) en `config/build-info.json`.
+  El manifiesto instalado valida y expone esos valores, y el supervisor transmite
+  el commit a `/api/version`. En compilaciones locales, el commit fuente y el
+  estado `dirty` quedan explícitos; no se presenta `local` como SHA verificable.
+- **REQ-008:** La verificación de un payload legado exige solo archivos que
+  formaban parte de esa versión. `scripts/native-process-log.mjs` es obligatorio
+  desde 1.2.32; `config/build-info.json` sigue siendo obligatorio desde 1.2.33.
+  El instalador y la E2E de actualización conservan compatibilidad con el MSI
+  oficial 1.2.3 y mantienen los requisitos completos para el candidato actual.
 
 ## Criterios de Aceptación
 
@@ -60,6 +75,15 @@ datos sensibles. La retención rotativa acota los archivos por proceso.
 6. Si `close()` se invoca inmediatamente después de `write()`, el contenido
    aceptado queda persistido antes de resolver; una escritura posterior al inicio
    del cierre no se agrega y los cierres repetidos no terminan antes del drenado.
+7. El contrato local verifica que payload, verificación posinstalación,
+   generador PowerShell y helper C# declaran las importaciones locales del
+   supervisor como críticas, respetando el umbral 1.2.32 de
+   `native-process-log.mjs`; la E2E confirma el manifiesto instalado real.
+8. El extractor y la verificación posinstalación rechazan un payload 1.2.33+
+   sin `build-info.json`, con versión/id incoherentes o sin un commit fuente
+   identificable; la E2E coteja versión e ID con la compilación desplegada.
+9. La validación acepta el baseline 1.2.3 sin `native-process-log.mjs`, y
+   rechaza el mismo payload incompleto cuando su versión es 1.2.32 o posterior.
 
 ## Matriz de Trazabilidad
 
@@ -67,3 +91,6 @@ datos sensibles. La retención rotativa acota los archivos por proceso.
 | --- | --- | --- | --- |
 | REQ-001, REQ-002, REQ-004, REQ-005 | Falla ENOSPC en escritura/recorte, degradación única, forwarding stdout/stderr, vaciado de cola y cierre idempotente | `scripts/tests/native-process-log.test.mjs` | Local 9/9 verde; CI pendiente |
 | REQ-003 | Rotación, retención, logs heredados, bloque mayor al límite y corte UTF-8 seguro | `scripts/tests/native-process-log.test.mjs` | Local 9/9 verde; CI pendiente |
+| REQ-006 | Cierre de importaciones locales del supervisor en staging, extracción, verificación y ambos productores del manifiesto instalado | `scripts/tests/installer-hub-contract.test.mjs`, `scripts/tests/installer-hub-e2e-docente.ps1` | Contrato local 217/217 verde; la E2E CI previa reprodujo la omisión en C#, ya corregida; repetir E2E Windows pendiente |
+| REQ-007 | Proveniencia de compilación coherente entre payload, manifiesto y API de versión | `scripts/tests/installer-hub-contract.test.mjs`, `apps/backend/tests/salud.test.ts`, `scripts/tests/installer-hub-e2e-docente.ps1` | Contrato local 1/1, salud 7/7 y parse PowerShell 6/6; Windows E2E real pendiente |
+| REQ-008 | Compatibilidad con baseline 1.2.3 y requisitos versionados de archivos nuevos | `scripts/tests/installer-hub-contract.test.mjs`, `scripts/tests/installer-hub-e2e-docente.ps1` | Regresión local verde; CI Windows pendiente |

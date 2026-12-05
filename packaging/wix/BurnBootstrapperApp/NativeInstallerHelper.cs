@@ -658,12 +658,16 @@ internal static class NativeInstallerHelper
 
     private static object CreateInstallationManifest(string root, string version, string nodeVersion)
     {
-        var criticalPaths = new[]
+        var criticalPaths = new List<string>
         {
             "EvaluaPro.exe", "apps/backend/dist/index.js", "apps/backend/dist/prisma/schema.sql",
-            "runtime/node/node.exe", "scripts/start-docente-native.mjs", "scripts/prepare-docente-sqlite.mjs",
-            "config/update-config.json"
+            "runtime/node/node.exe", "scripts/start-docente-native.mjs", "scripts/runtime-env.mjs",
+            "scripts/prepare-docente-sqlite.mjs", "config/update-config.json"
         };
+        var appVersion = Version.Parse(version);
+        if (appVersion >= new Version(1, 2, 32)) criticalPaths.Add("scripts/native-process-log.mjs");
+        var hasBuildIdentity = appVersion >= new Version(1, 2, 33);
+        if (hasBuildIdentity) criticalPaths.Add("config/build-info.json");
         var criticalFiles = criticalPaths.Select(relative =>
         {
             var full = ResolveTransactionEntry(root, relative);
@@ -676,12 +680,14 @@ internal static class NativeInstallerHelper
             }
             return new { path = relative.Replace('\\', '/'), exists, sha256 };
         }).ToArray();
+        var build = hasBuildIdentity ? ReadBuildIdentity(root, version) : null;
         return new
         {
             schemaVersion = 1,
             app = new { name = "EvaluaPro", version },
             installation = new { root = root, installed = true, port = 4519, flavor = "docente-local", installedAtUtc = DateTimeOffset.UtcNow.ToString("O") },
             runtime = new { embeddedNode = new { present = true, path = "runtime/node/node.exe", version = nodeVersion } },
+            build,
             criticalFiles,
             update = new { channel = "stable", owner = "Dtcsrni", repo = "EvaluaPro_Sistema_Universitario" }
         };
@@ -699,6 +705,37 @@ internal static class NativeInstallerHelper
             throw new InvalidDataException("El manifiesto no coincide con la versión verificada del runtime Node.");
         if (!Version.TryParse(root.GetProperty("app").GetProperty("version").GetString(), out _))
             throw new InvalidDataException("El manifiesto no declara una versión válida.");
+        var appVersion = Version.Parse(root.GetProperty("app").GetProperty("version").GetString()!);
+        if (appVersion >= new Version(1, 2, 33))
+        {
+            var build = root.GetProperty("build");
+            var buildVersion = build.GetProperty("version").GetString();
+            var buildId = build.GetProperty("id").GetString() ?? string.Empty;
+            var commit = build.GetProperty("commit").GetString() ?? string.Empty;
+            if (buildVersion != appVersion.ToString(3) || !Regex.IsMatch(buildId, "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                throw new InvalidDataException("El manifiesto no conserva una identidad de build válida.");
+            if (!Regex.IsMatch(commit, "^([0-9a-f]{40}|unversioned)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                throw new InvalidDataException("El manifiesto no conserva un commit fuente válido.");
+        }
+    }
+
+    private static object ReadBuildIdentity(string root, string expectedVersion)
+    {
+        var path = Path.Combine(root, "config", "build-info.json");
+        if (!File.Exists(path)) throw new InvalidDataException("Falta config/build-info.json en el payload docente.");
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        var build = document.RootElement;
+        var version = build.GetProperty("version").GetString() ?? string.Empty;
+        var id = build.GetProperty("id").GetString() ?? string.Empty;
+        var commit = build.GetProperty("commit").GetString() ?? string.Empty;
+        var sourceDirty = build.GetProperty("sourceDirty").GetBoolean();
+        var builtAtUtc = build.GetProperty("builtAtUtc").GetString() ?? string.Empty;
+        if (build.GetProperty("schemaVersion").GetInt32() != 1 || version != expectedVersion ||
+            !Regex.IsMatch(id, "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ||
+            !Regex.IsMatch(commit, "^([0-9a-f]{40}|unversioned)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ||
+            !DateTimeOffset.TryParse(builtAtUtc, out _))
+            throw new InvalidDataException("config/build-info.json contiene una identidad incompleta o incoherente.");
+        return new { version, id, commit, sourceDirty, builtAtUtc };
     }
 
     private static void ExtractArchiveSafely(string archivePath, string stageRoot)

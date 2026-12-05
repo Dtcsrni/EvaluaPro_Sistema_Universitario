@@ -106,6 +106,7 @@ function Invoke-EvaluaProPayloadPromotion {
     }
     if ($payloadVersion -ge [version]'1.2.32') {
       $requiredPayloadFiles += @(
+        'scripts\native-process-log.mjs',
         'scripts\api\evaluapro-client.mjs',
         'scripts\api\credential-store.windows.mjs',
         'scripts\api\credential-manager.ps1',
@@ -113,6 +114,9 @@ function Invoke-EvaluaProPayloadPromotion {
         'scripts\api\sesion-local-auth.mjs',
         'scripts\api\sesion-local-permissions.mjs'
       )
+    }
+    if ($payloadVersion -ge [version]'1.2.33') {
+      $requiredPayloadFiles += 'config\build-info.json'
     }
     foreach ($relativePath in $requiredPayloadFiles) {
       if (-not (Test-Path -LiteralPath (Join-Path $payloadStage $relativePath) -PathType Leaf)) {

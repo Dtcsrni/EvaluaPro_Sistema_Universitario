@@ -19,6 +19,11 @@ El doctor es de solo lectura. Para revisar el archivo que usa una instalación:
 npm run signing:doctor -- --profile=local --env-file="C:\ruta\EvaluaPro\.env"
 ```
 
+Para una vista única de los cuatro dominios usa `npm run signing:doctor -- --profile=all`;
+`--profile=local`, `license` y `release` sirven para revisar solo la parte que
+se está preparando. La unificación reduce los pasos de diagnóstico, mientras
+cada dominio conserva sus propias claves, algoritmos y verificaciones.
+
 Para revisar un archivo de entorno de licencias o la preparación de firma de release, usa `--profile=license` o `--profile=release`. `--profile=all` requiere configuración presente para los cuatro dominios. Si se omite `--env-file`, inspecciona únicamente el entorno del proceso.
 
 La salida muestra estados y nombres de configuración, nunca secretos, contraseñas, PEM, PFX ni contenido del keyring. Un resultado `OK` confirma presencia y consistencia de configuración; no prueba que un token o ejecutable concreto tenga una firma válida.

@@ -1,6 +1,15 @@
 {
   "schemaVersion": 1,
   "baselineVersion": "1.2.32",
-  "currentVersion": "1.2.32",
-  "decisions": []
+  "currentVersion": "1.2.33",
+  "decisions": [
+    {
+      "fromVersion": "1.2.32",
+      "toVersion": "1.2.33",
+      "impact": "patch",
+      "specId": "SPEC-172",
+      "reason": "Corrige el arranque docente tras ENOSPC y exige empaquetar todas las importaciones locales del runtime.",
+      "recordedAt": "2026-12-04T20:41:40.964Z"
+    }
+  ]
 }

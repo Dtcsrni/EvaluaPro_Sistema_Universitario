@@ -110,15 +110,25 @@ function Invoke-PostInstallVerification {
     }
 
     if ([string]$Flavor.flavorId -eq 'docente-local') {
+      $installedVersion = [version]'0.0.0'
+      try {
+        $installedPackage = Get-Content -LiteralPath (Join-Path $effectiveDir 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+        $installedVersion = [version]::Parse([string]$installedPackage.version)
+      } catch {
+        $issues += "No se pudo validar la versión instalada del payload docente: $($_.Exception.Message)"
+      }
       $requiredFiles = @(
         (Join-Path $effectiveDir 'package.json'),
         (Join-Path $effectiveDir 'EvaluaPro.exe'),
         (Join-Path $effectiveDir 'scripts\start-docente-native.mjs'),
+        (Join-Path $effectiveDir 'scripts\runtime-env.mjs'),
         (Join-Path $effectiveDir 'scripts\launcher-dashboard.mjs'),
         (Join-Path $effectiveDir 'runtime\node\node.exe'),
         (Join-Path $effectiveDir 'config\shortcuts-manifest.json'),
         (Join-Path $effectiveDir 'logs\installation.manifest.json')
       )
+      if ($installedVersion -ge [version]'1.2.32') { $requiredFiles += (Join-Path $effectiveDir 'scripts\native-process-log.mjs') }
+      if ($installedVersion -ge [version]'1.2.33') { $requiredFiles += (Join-Path $effectiveDir 'config\build-info.json') }
     } else {
       $requiredFiles = @(
         (Join-Path $effectiveDir 'package.json'),
@@ -133,6 +143,23 @@ function Invoke-PostInstallVerification {
     foreach ($file in $requiredFiles) {
       if (-not (Test-Path $file)) {
         $issues += "No se encontro archivo requerido: $file"
+      }
+    }
+
+    if ([string]$Flavor.flavorId -eq 'docente-local' -and $installedVersion -ge [version]'1.2.33') {
+      try {
+        $buildInfo = Get-Content -LiteralPath (Join-Path $effectiveDir 'config\build-info.json') -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+        $manifest = Get-Content -LiteralPath (Join-Path $effectiveDir 'logs\installation.manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+        $buildId = [guid]::Empty
+        $validId = [guid]::TryParse([string]$buildInfo.id, [ref]$buildId) -and [string]$buildInfo.id -match '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        $validCommit = ([string]$buildInfo.commit -match '^[a-f0-9]{40}$') -or ([string]$buildInfo.commit -eq 'unversioned')
+        if (-not $validId -or -not $validCommit -or [string]$buildInfo.version -ne $installedPackage.version -or
+            [string]$manifest.build.version -ne [string]$buildInfo.version -or [string]$manifest.build.id -ne [string]$buildInfo.id -or
+            [string]$manifest.build.commit -ne [string]$buildInfo.commit) {
+          $issues += 'La identidad de build no coincide entre package.json, config/build-info.json y installation.manifest.json.'
+        }
+      } catch {
+        $issues += "No se pudo validar la identidad de build instalada: $($_.Exception.Message)"
       }
     }
 

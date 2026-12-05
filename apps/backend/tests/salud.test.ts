@@ -6,7 +6,7 @@
  */
 // Pruebas del endpoint de salud.
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { crearApp } from '../src/app.js';
 
 describe('salud', () => {
@@ -91,6 +91,18 @@ describe('salud', () => {
         })
       })
     );
+  });
+
+  it('expone el commit de build instalado antes que el SHA del proceso', async () => {
+    const commit = 'a'.repeat(40);
+    vi.stubEnv('EVALUAPRO_BUILD_COMMIT', commit);
+    try {
+      const app = crearApp();
+      const res = await request(app).get('/api/version').expect(200);
+      expect(res.body.build.commit).toBe(commit);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('expone version-info con repositorio y tecnologías', async () => {

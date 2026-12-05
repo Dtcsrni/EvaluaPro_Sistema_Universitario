@@ -5,6 +5,9 @@ Este archivo sigue el formato "Keep a Changelog" (alto nivel) y SemVer.
 ## [Unreleased]
 
 ### Fixed
+- El manifiesto creado por el helper nativo ahora marca `runtime-env.mjs` como crítico y agrega `native-process-log.mjs` desde 1.2.32, igual que el generador PowerShell.
+- El log nativo se degrada de forma segura ante `ENOSPC`; el payload exige todas las importaciones del supervisor y registra un ID/commit de build consistente entre instalación, Hub y API.
+- Unifica la revisión previa de JWT de sesión, HMAC OMR, JWT de licencia y Authenticode con `signing:doctor`, sin compartir ni rotar claves.
 - El runtime local usa el `.env` instalado como fuente de verdad; Classroom Desktop usa PKCE sin transmitir `GOOGLE_CLASSROOM_CLIENT_SECRET`, incluso si existe un valor heredado.
 - Cuando Google devuelve `client_secret_missing`, el diagnóstico no recomienda configurar o rotar secretos y conserva el vínculo OAuth existente.
 - Los launchers local y de worktree eliminan un client secret Classroom Desktop heredado cuando el `.env` instalado lo omite, y resuelven el flavor desde la configuración instalada.

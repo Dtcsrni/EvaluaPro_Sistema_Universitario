@@ -5,6 +5,7 @@
  * que overrides vacíos oculten valores efectivos del archivo `.env`.
  */
 import fs from 'node:fs';
+import path from 'node:path';
 import process from 'node:process';
 
 const CLAVES_CLASSROOM_RUNTIME = [
@@ -24,6 +25,32 @@ const CLAVES_OMR_RUNTIME = [
   'OMR_QR_RECOVERY_SECRETS_JSON'
 ];
 const CLAVES_SEGURIDAD_RUNTIME = ['JWT_SECRETO', ...CLAVES_OMR_RUNTIME];
+
+export function leerBuildInfoInstalado(rootDir, { existsSync = fs.existsSync, readFileSync = fs.readFileSync } = {}) {
+  const buildInfoPath = path.join(rootDir, 'config', 'build-info.json');
+  if (!existsSync(buildInfoPath)) return null;
+  try {
+    const buildInfo = JSON.parse(readFileSync(buildInfoPath, 'utf8'));
+    const packageInfo = JSON.parse(readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+    const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(buildInfo.id ?? ''));
+    const validCommit = /^[0-9a-f]{40}$/i.test(String(buildInfo.commit ?? '')) || buildInfo.commit === 'unversioned';
+    const validTimestamp = typeof buildInfo.builtAtUtc === 'string' && Number.isFinite(Date.parse(buildInfo.builtAtUtc));
+    if (buildInfo.schemaVersion !== 1 || typeof packageInfo.version !== 'string' || buildInfo.version !== packageInfo.version ||
+        !validId || !validCommit || typeof buildInfo.sourceDirty !== 'boolean' || !validTimestamp) {
+      throw new Error('metadata incoherente');
+    }
+    return {
+      schemaVersion: 1,
+      version: buildInfo.version,
+      id: String(buildInfo.id).toLowerCase(),
+      commit: String(buildInfo.commit).toLowerCase(),
+      sourceDirty: buildInfo.sourceDirty,
+      builtAtUtc: buildInfo.builtAtUtc
+    };
+  } catch {
+    throw new Error('La identidad de compilación instalada no coincide con el paquete.');
+  }
+}
 
 export function obtenerClavesEnvAutoritativas({ nodeEnv, flavor } = {}) {
   if (String(nodeEnv || '').trim() !== 'production' || String(flavor || '').trim().toLowerCase() !== 'docente-local') {
