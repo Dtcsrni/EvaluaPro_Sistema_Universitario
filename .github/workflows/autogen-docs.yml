@@ -86,7 +86,9 @@ jobs:
             echo "Ref destino no es una rama valida: $TARGET_BRANCH" >&2
             exit 1
           fi
-          git apply --index docs-autogen.patch
+          git apply --check docs-autogen.patch
+          git apply docs-autogen.patch
+          git add docs
           if git diff --cached --quiet; then
             echo "El parche generado no contiene cambios aplicables." >&2
             exit 1
