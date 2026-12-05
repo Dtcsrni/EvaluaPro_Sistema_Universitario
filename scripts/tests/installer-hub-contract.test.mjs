@@ -3085,11 +3085,18 @@ test('helper conserva compatibilidad con payloads previos y exige migraciones de
 test('manifiesto y post-instalacion versionan los archivos agregados al payload nativo', () => {
   const postInstallVerifier = fs.readFileSync(path.join(root, 'scripts', 'installer-burn', 'modules', 'PostInstallVerifier.psm1'), 'utf8');
   const installationManifest = fs.readFileSync(path.join(root, 'scripts', 'generate-installation-manifest.ps1'), 'utf8');
+  const nativeInstallerHelper = fs.readFileSync(path.join(root, 'packaging', 'wix', 'BurnBootstrapperApp', 'NativeInstallerHelper.cs'), 'utf8');
+  const nativeManifestGenerator = nativeInstallerHelper.slice(
+    nativeInstallerHelper.indexOf('private static object CreateInstallationManifest'),
+    nativeInstallerHelper.indexOf('private static void ValidateInstallationManifest')
+  );
 
   assert.match(postInstallVerifier, /\$installedVersion -ge \[version\]'1\.2\.32'[\s\S]{0,120}native-process-log\.mjs/);
   assert.match(installationManifest, /\[version\]::Parse\(\$pkgVersion\) -ge \[version\]'1\.2\.32'[\s\S]{0,100}native-process-log\.mjs/);
   assert.match(postInstallVerifier, /\$installedVersion -ge \[version\]'1\.2\.33'[\s\S]{0,100}build-info\.json/);
   assert.match(installationManifest, /\[version\]::Parse\(\$pkgVersion\) -ge \[version\]'1\.2\.33'[\s\S]{0,160}build-info\.json/);
+  assert.ok(nativeManifestGenerator.includes('"scripts/runtime-env.mjs"'), 'El manifiesto nativo debe declarar runtime-env como crítico.');
+  assert.match(nativeManifestGenerator, /appVersion >= new Version\(1, 2, 32\)[\s\S]{0,140}criticalPaths\.Add\("scripts\/native-process-log\.mjs"\)/);
 });
 
 test('blindaje de licencia exige DPAPI local machine e integridad MAC', () => {

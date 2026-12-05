@@ -661,10 +661,12 @@ internal static class NativeInstallerHelper
         var criticalPaths = new List<string>
         {
             "EvaluaPro.exe", "apps/backend/dist/index.js", "apps/backend/dist/prisma/schema.sql",
-            "runtime/node/node.exe", "scripts/start-docente-native.mjs", "scripts/prepare-docente-sqlite.mjs",
-            "config/update-config.json"
+            "runtime/node/node.exe", "scripts/start-docente-native.mjs", "scripts/runtime-env.mjs",
+            "scripts/prepare-docente-sqlite.mjs", "config/update-config.json"
         };
-        var hasBuildIdentity = Version.Parse(version) >= new Version(1, 2, 33);
+        var appVersion = Version.Parse(version);
+        if (appVersion >= new Version(1, 2, 32)) criticalPaths.Add("scripts/native-process-log.mjs");
+        var hasBuildIdentity = appVersion >= new Version(1, 2, 33);
         if (hasBuildIdentity) criticalPaths.Add("config/build-info.json");
         var criticalFiles = criticalPaths.Select(relative =>
         {
