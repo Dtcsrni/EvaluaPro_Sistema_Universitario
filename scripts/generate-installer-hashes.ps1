@@ -9,7 +9,8 @@ param(
   [string]$Channel = 'stable',
   [string]$ReleaseBaseUrl = '',
   [string]$FlavorId = '',
-  [string]$CommitSha = ''
+  [string]$CommitSha = '',
+  [string]$SigningCertificatePath = ''
 )
 
 Set-StrictMode -Version Latest
@@ -236,5 +237,6 @@ if ($AppVersion) { $manifestParams.AppVersion = $AppVersion }
 if ($ReleaseBaseUrl) { $manifestParams.ReleaseBaseUrl = $ReleaseBaseUrl }
 if ($requestedFlavorId) { $manifestParams.FlavorId = $requestedFlavorId }
 if ($CommitSha) { $manifestParams.CommitSha = $CommitSha }
+if ($SigningCertificatePath) { $manifestParams.SigningCertificatePath = $SigningCertificatePath }
 
 & $manifestScript @manifestParams

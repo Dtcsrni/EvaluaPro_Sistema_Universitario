@@ -3336,6 +3336,20 @@ test('script de release manifest incluye contrato extendido de build/deployment/
   assert.doesNotMatch(script, /\$null\s+-ne\s+\$signature\.SignerCertificate[\s\S]{0,160}\$status\s+-ne\s+'NotSigned'/);
 });
 
+test('el manifest post-firma verifica contra el certificado exacto aunque Windows no confíe en la autofirma', () => {
+  const manifest = fs.readFileSync(path.join(root, 'scripts', 'generate-installer-release-manifest.ps1'), 'utf8');
+  const hashes = fs.readFileSync(path.join(root, 'scripts', 'generate-installer-hashes.ps1'), 'utf8');
+  const signer = fs.readFileSync(path.join(root, 'scripts', 'sign-installer-artifacts.ps1'), 'utf8');
+
+  assert.match(manifest, /\[string\]\$SigningCertificatePath/);
+  assert.match(manifest, /trust-release-signing-certificate\.ps1/);
+  assert.match(manifest, /-CertificatePath\s+\$SigningCertificatePath/);
+  assert.match(manifest, /Test-ArtifactSigned\s+-Path\s+\$artifactPath\s+-CertificatePath\s+\$SigningCertificatePath/);
+  assert.match(hashes, /\[string\]\$SigningCertificatePath/);
+  assert.match(hashes, /manifestParams\.SigningCertificatePath\s*=\s*\$SigningCertificatePath/);
+  assert.match(signer, /'-SigningCertificatePath',\s*\$releaseCertificatePath/);
+});
+
 test('firma de release valida integridad y certificado firmante sin modificar almacenes', () => {
   const script = fs.readFileSync(path.join(root, 'scripts', 'sign-installer-artifacts.ps1'), 'utf8');
   const helper = fs.readFileSync(path.join(root, 'scripts', 'ci', 'trust-release-signing-certificate.ps1'), 'utf8');
@@ -3350,7 +3364,9 @@ test('firma de release valida integridad y certificado firmante sin modificar al
   assert.match(helper, /Get-AuthenticodeSignature -FilePath \$targetPath -ErrorAction Stop/);
   assert.match(helper, /Write-Host '\[trust\] Verificación Authenticode y del certificado esperado/);
   assert.match(helper, /\$signatureStatus -notin \$acceptedStatuses -and -not \$expectedUntrustedSelfSignedChain/);
-  assert.match(helper, /@\('Valid', 'NotTrusted'\)/);
+  assert.match(helper, /function Test-OnlyUntrustedSelfSignedRoot/);
+  assert.match(helper, /X509ChainStatusFlags\]::UntrustedRoot/);
+  assert.doesNotMatch(helper, /StatusMessage\s+-match/);
   assert.match(helper, /\$signatureThumbprint -ne \$expectedThumbprint/);
   assert.doesNotMatch(helper, /StoreName\]::Root[\s\S]{0,180}StoreLocation\]::CurrentUser/);
   assert.match(helper, /GITHUB_ACTIONS/);

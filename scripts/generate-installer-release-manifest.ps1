@@ -10,7 +10,8 @@ param(
   [string]$DeploymentTarget = '',
   [string]$ReleaseBaseUrl = '',
   [string]$FlavorId = '',
-  [string]$CommitSha = ''
+  [string]$CommitSha = '',
+  [string]$SigningCertificatePath = ''
 )
 
 Set-StrictMode -Version Latest
@@ -38,10 +39,25 @@ function Get-Sha256Hex {
 }
 
 function Test-ArtifactSigned {
-  param([Parameter(Mandatory = $true)][string]$Path)
+  param(
+    [Parameter(Mandatory = $true)][string]$Path,
+    [string]$CertificatePath = ''
+  )
 
   $extension = [System.IO.Path]::GetExtension($Path)
   if ($extension -and $extension.Equals('.json', [System.StringComparison]::OrdinalIgnoreCase)) {
+    return $true
+  }
+
+  if (-not [string]::IsNullOrWhiteSpace($CertificatePath)) {
+    if (-not (Test-Path -LiteralPath $CertificatePath -PathType Leaf)) {
+      throw 'No existe el certificado público esperado para verificar la firma Authenticode.'
+    }
+    $trustHelper = Join-Path $root 'scripts\ci\trust-release-signing-certificate.ps1'
+    if (-not (Test-Path -LiteralPath $trustHelper -PathType Leaf)) {
+      throw 'Falta el verificador Authenticode del certificado esperado.'
+    }
+    & $trustHelper -TargetPath $Path -CertificatePath $CertificatePath | Out-Null
     return $true
   }
 
@@ -278,7 +294,7 @@ foreach ($artifactDescriptor in $allArtifacts) {
     path = ($relativePath -replace '\\', '/')
     sha256 = $sha256
     crc32 = $crc32
-    signed = (Test-ArtifactSigned -Path $artifactPath)
+    signed = (Test-ArtifactSigned -Path $artifactPath -CertificatePath $SigningCertificatePath)
   }
   $artifacts += $entry
   $artifactIndex[$name] = $entry

@@ -1,0 +1,182 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "release-signature-fix-2026-12-05",
+  "status": "final",
+  "generatedAt": "2026-12-05T02:25:48.454Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "unknown",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "unknown",
+    "channel": "unknown"
+  },
+  "request": {
+    "summary": "Continúa la estabilización local de EvaluaPro, simplifica los cuatro dominios de firma y prepara la release estable."
+  },
+  "objective": "Corregir verificación de firma del manifest y avanzar hasta release estable e instalación local alineada.",
+  "scope": [
+    "Diagnóstico unificado de JWT de sesión, HMAC OMR, JWT de licencia y Authenticode, manteniendo claves separadas.",
+    "Fix de regeneración post-firma y contrato del instalador.",
+    "Verificación local de versión, runtime y Classroom de solo lectura."
+  ],
+  "constraints": [
+    "No revelar ni copiar secretos.",
+    "No importar certificados ni ejecutar el instalador autofirmado.",
+    "No escribir datos académicos, importar evidencias ni cambiar Classroom.",
+    "Preservar artefactos ajenos del worktree."
+  ],
+  "actions": [
+    {
+      "type": "implementation",
+      "summary": "PR #354 en rama reconciliada con main; manifest valida CER exacto y UntrustedRoot estructurado.",
+      "timestamp": "2026-12-05T02:25:48.453Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Contrato local instalador 218 aprobadas, 13 omitidas, 0 fallidas; focal 2/2; docs check y SDD verdes.",
+      "timestamp": "2026-12-05T02:25:48.453Z",
+      "status": "ok"
+    },
+    {
+      "type": "runtime",
+      "summary": "Instalación 1.2.32 alineada en config, API y bundle web; servicios 200; preflight autenticado con 10 scopes.",
+      "timestamp": "2026-12-05T02:25:48.453Z",
+      "status": "ok"
+    },
+    {
+      "type": "blocker",
+      "summary": "Classroom está desconectado; CI Installer Windows sigue en curso; release 1.2.33 y certificado no instalados.",
+      "timestamp": "2026-12-05T02:25:48.453Z",
+      "status": "pending"
+    }
+  ],
+  "files": {
+    "read": [
+      "docs/SEGURIDAD_FIRMAS.md",
+      "docs/specs/release_stable_installer_firma.spec.md",
+      "docs/RELEASE_STATUS.md",
+      "scripts/generate-installer-release-manifest.ps1",
+      "scripts/ci/trust-release-signing-certificate.ps1"
+    ],
+    "changed": [
+      "CHANGELOG.md",
+      "docs/RELEASE_STATUS.md",
+      "docs/SEGURIDAD_FIRMAS.md",
+      "docs/specs/release_stable_installer_firma.spec.md",
+      "scripts/ci/trust-release-signing-certificate.ps1",
+      "scripts/generate-installer-hashes.ps1",
+      "scripts/generate-installer-release-manifest.ps1",
+      "scripts/sign-installer-artifacts.ps1",
+      "scripts/tests/installer-hub-contract.test.mjs",
+      "docs/handoff/sesiones/2026-12-05/release-signature-fix-2026-12-05.json",
+      "docs/handoff/sesiones/2026-12-05/release-signature-fix-2026-12-05.md"
+    ],
+    "artifacts": []
+  },
+  "commands": [
+    {
+      "name": "installer_hub_contract",
+      "command": "npm run test:installer-hub:contract",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 21746,
+      "resultSummary": "218 aprobadas, 13 omitidas, 0 fallidas.",
+      "timestamp": "2026-12-05T02:25:48.454Z"
+    },
+    {
+      "name": "installer_signing_focused",
+      "command": "node --test --test-name-pattern=\"el manifest post-firma verifica contra el certificado exacto|firma de release valida integridad\" scripts/tests/installer-hub-contract.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 89,
+      "resultSummary": "2/2 pruebas focales aprobadas.",
+      "timestamp": "2026-12-05T02:25:48.454Z"
+    },
+    {
+      "name": "version_check",
+      "command": "npm run version:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Versiones del checkout alineadas: 1.2.33; duración no capturada.",
+      "timestamp": "2026-12-05T02:25:48.454Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "[docs] ok; duración no capturada.",
+      "timestamp": "2026-12-05T02:25:48.454Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Auditoría exitosa; duración no capturada.",
+      "timestamp": "2026-12-05T02:25:48.454Z"
+    },
+    {
+      "name": "traceability_tests",
+      "command": "npm run test:ia:traceability",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 114,
+      "resultSummary": "7/7 pruebas aprobadas.",
+      "timestamp": "2026-12-05T02:25:48.454Z"
+    },
+    {
+      "name": "handoff_tests",
+      "command": "npm run test:ia:handoff",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 110,
+      "resultSummary": "11/11 pruebas aprobadas.",
+      "timestamp": "2026-12-05T02:25:48.454Z"
+    },
+    {
+      "name": "local_api_read_preflight",
+      "command": "EvaluaproClient.preflight(comprobarClassroom=true, permisos de lectura ya autorizados)",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "API 1.2.32, authenticated=true, permisos satisfechos; Classroom conectado=false.",
+      "timestamp": "2026-12-05T02:25:48.454Z"
+    },
+    {
+      "name": "local_runtime_gets",
+      "command": "GET /api/version, /api/salud/live, UI / y broker /api/status",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "API, UI y broker HTTP 200; UI bundle contiene 1.2.32.",
+      "timestamp": "2026-12-05T02:25:48.454Z"
+    }
+  ],
+  "decisions": [
+    "Unificar diagnóstico, no claves/algoritmos entre los cuatro dominios.",
+    "Mantener versión 1.2.33 ya declarada; no promover antes de todos los gates."
+  ],
+  "assumptions": [],
+  "risks": [
+    "PR #354 CI Installer Windows aún pendiente; el artefacto corregido no se ha generado.",
+    "Classroom conectado=false; no se puede realizar E2E real.",
+    "Certificado autofirmado no confiable localmente; no se modificó almacén."
+  ],
+  "nextStep": "Terminar CI de PR #354; integrar solo con gates verdes; generar artefacto para SHA de main; completar Classroom de solo lectura tras recuperar conexión y verificar/instalar release con firma confiable.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\classroom-e2e-92fa108c\\EvaluaPro",
+    "branch": "codex/fix-installer-runtime-payload-20261204",
+    "commit": "abe050365c6180fca42e659a28c722c08d99fa22",
+    "workingTreeStatus": "Cambios ajenos de QA, .tmp y spa.traineddata preservados sin stage."
+  }
+}
