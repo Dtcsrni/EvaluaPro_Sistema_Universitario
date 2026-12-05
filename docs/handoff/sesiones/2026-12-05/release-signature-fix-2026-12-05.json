@@ -1,0 +1,153 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "release-signature-fix-2026-12-05",
+  "status": "final",
+  "generatedAt": "2026-12-05T02:15:29.665Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "unknown",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "unknown",
+    "channel": "unknown"
+  },
+  "request": {
+    "summary": "Continúa la estabilización de EvaluaPro, simplifica los cuatro dominios de firma y prepara la instalación local y release estable."
+  },
+  "objective": "Corregir la verificación Authenticode del manifest y avanzar hasta publicar e instalar una release estable alineada.",
+  "scope": [
+    "Unificar diagnóstico de JWT sesión, HMAC OMR, JWT licencia y Authenticode sin compartir claves.",
+    "Corregir verificación post-firma del manifest contra el certificado exacto.",
+    "Validar source version, release actual, worktree y runtime local."
+  ],
+  "constraints": [
+    "No revelar ni copiar secretos.",
+    "No importar certificados ni ejecutar instalador autofirmado sin decisión aplicable.",
+    "Preservar cambios ajenos, reportes, .tmp y spa.traineddata.",
+    "No escribir notas ni Classroom."
+  ],
+  "actions": [
+    {
+      "type": "analysis",
+      "summary": "Confirmada release pública 1.2.32, source 1.2.33 y divergencia de historia; árbol local reconciliado con main.",
+      "timestamp": "2026-12-05T02:15:29.664Z",
+      "status": "ok"
+    },
+    {
+      "type": "implementation",
+      "summary": "Manifest ahora verifica la firma con el CER exacto y clasifica UntrustedRoot mediante estados estructurados; no modifica confianza Windows.",
+      "timestamp": "2026-12-05T02:15:29.664Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Pruebas focales 2/2, docs, SDD, trazabilidad y handoff verdes; build candidato simulado produjo signed=true con EXE/CER reales.",
+      "timestamp": "2026-12-05T02:15:29.664Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "GET de API/UI/broker y lectura del manifiesto instalado no disponibles desde el entorno sandbox; instalación y E2E Classroom sin verificar.",
+      "timestamp": "2026-12-05T02:15:29.664Z",
+      "status": "falla"
+    }
+  ],
+  "files": {
+    "read": [
+      "docs/SEGURIDAD_FIRMAS.md",
+      "docs/specs/release_stable_installer_firma.spec.md",
+      "docs/RELEASE_STATUS.md",
+      "scripts/generate-installer-release-manifest.ps1",
+      "scripts/ci/trust-release-signing-certificate.ps1"
+    ],
+    "changed": [
+      "CHANGELOG.md",
+      "docs/RELEASE_STATUS.md",
+      "docs/SEGURIDAD_FIRMAS.md",
+      "docs/specs/release_stable_installer_firma.spec.md",
+      "scripts/ci/trust-release-signing-certificate.ps1",
+      "scripts/generate-installer-hashes.ps1",
+      "scripts/generate-installer-release-manifest.ps1",
+      "scripts/sign-installer-artifacts.ps1",
+      "scripts/tests/installer-hub-contract.test.mjs"
+    ],
+    "artifacts": []
+  },
+  "commands": [
+    {
+      "name": "version_check",
+      "command": "npm run version:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Versiones alineadas: 1.2.33; duración no capturada.",
+      "timestamp": "2026-12-05T02:15:29.665Z"
+    },
+    {
+      "name": "installer_signing_focused",
+      "command": "node --test --test-name-pattern=\"el manifest post-firma verifica contra el certificado exacto|firma de release valida integridad\" scripts/tests/installer-hub-contract.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 89,
+      "resultSummary": "2/2 pruebas focales aprobadas.",
+      "timestamp": "2026-12-05T02:15:29.665Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "[docs] ok; duración no capturada.",
+      "timestamp": "2026-12-05T02:15:29.665Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Auditoría exitosa; duración no capturada.",
+      "timestamp": "2026-12-05T02:15:29.665Z"
+    },
+    {
+      "name": "test_ia_traceability",
+      "command": "npm run test:ia:traceability",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 114,
+      "resultSummary": "7/7 pruebas aprobadas.",
+      "timestamp": "2026-12-05T02:15:29.665Z"
+    },
+    {
+      "name": "test_ia_handoff",
+      "command": "npm run test:ia:handoff",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 110,
+      "resultSummary": "11/11 pruebas aprobadas.",
+      "timestamp": "2026-12-05T02:15:29.665Z"
+    }
+  ],
+  "decisions": [
+    "Conservar claves, algoritmos y validadores independientes; unificar solo el diagnóstico operativo.",
+    "No subir versión: candidate 1.2.33 ya está alineado y su publicación no está validada."
+  ],
+  "assumptions": [],
+  "risks": [
+    "Falta push/CI para el SHA corregido y no hay nuevo instalador con manifest correcto.",
+    "Certificado autofirmado no confiable localmente; no se instaló en almacenes.",
+    "No se confirmó versión instalada ni prueba Classroom real."
+  ],
+  "nextStep": "Push de la rama reconciliada; validar CI y release en el SHA exacto; luego comprobar firma/trust, ejecutar instalación local y verificar versión/build de API/UI.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\classroom-e2e-92fa108c\\EvaluaPro",
+    "branch": "codex/fix-installer-runtime-payload-20261204",
+    "commit": "09605522",
+    "workingTreeStatus": "Cambios ajenos en reports/qa/latest, .tmp, spa.traineddata y handoff anterior preservados sin stage."
+  }
+}
