@@ -105,7 +105,7 @@
 ```
 
 ## Siguiente paso recomendado
-- QA debe validar el SHA ce28317d aislado; después continuar los gates de estabilidad y verificar paquete, respaldo y versión instalada antes de promover.
+- QA debe validar el código OMR del candidato 2f0cbb16 sobre main 8d839698; después completar gates de estabilidad, respaldo y paquete exacto antes de promover.
 
 ## Artefactos generados
 - docs/handoff/sesiones/2026-12-06/omr-job-close-20261206.json
@@ -116,3 +116,15 @@
 ## Completitud semantica
 - isComplete: true
 - Sin pendientes semanticos.
+
+## Revalidacion sobre main vigente - 2026-12-06
+
+- main actual: 8d83969829d7dea501c01a36c97db932c03f6724, versión alineada 1.2.34; el candidato OMR quedó en 2f0cbb16 y su handoff/traza en la rama codex/omr-job-close-20261206.
+- Se regeneró la huella tras el rebase. omr:fingerprint:check y version:check pasaron.
+- Pruebas del candidato rebasado: política 13/13; integración crítica 2/2 (cierre repetido y bloqueo de páginas faltantes), 16 casos omitidos por filtro.
+- La integración completa 18/18 pasó en el precursor ce28317d; no se repitió sobre el SHA rebasado porque el commit de main solo añadió promoción de candidato/versionado, sin tocar OMR.
+- Último runtime local consultado en este hilo: API/UI/Hub 200; API 1.2.33, build b0c5f648. La release pública observada sigue hub-v1.2.32 (SHA 915e7dd8). El candidato actual no está instalado ni publicado.
+- Sigue No-Go para release estable y autocalificación global: faltan gates de candidato exacto, respaldo restaurado y validación gold/blind real.
+
+- Verificación posterior de trazabilidad: ci:policy:audit, docs:check y handoff validate terminaron en exit 0.
+- Runtime leído con GET local: API live/version/version-info, UI y Hub respondieron 200. La API reportó 1.2.33, commit b0c5f648 y buildId 47e8582d; no reinicié servicios.
