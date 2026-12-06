@@ -12,6 +12,18 @@ const qrValido = 'QR:examen:pagina:1';
 const identidadCompleta = [1, 2, 3, 4, 5];
 
 describe('clasificación de autocalificación en jobs OMR', () => {
+  it('acepta una página sin reactivos verificada sin hacerla calificable ni pedir revisión', () => {
+    const pagina = convertirResultadoAPagina('folio', 1, {
+      resultado: { ...metricasConfiables, qrTexto: qrValido, respuestasDetectadas: [] }
+    }, undefined, false, [], [], true, qrValido);
+
+    expect(pagina.scanStatus).toBe('accepted');
+    expect(pagina.autoGradable).toBe(false);
+    expect(pagina.manualReviewRequired).toBe(false);
+    expect(pagina.responses).toEqual([]);
+    expect(pagina.exceptions.some(({ code }) => code === 'OMR_RESPUESTA_REQUIERE_REVISION')).toBe(false);
+  });
+
   it.each(['ambigua', 'doble_marca', 'tachada'] as const)(
     'requiere revisión humana para una respuesta %s aunque pasen los controles globales',
     (estadoRespuesta) => {
@@ -114,6 +126,28 @@ describe('clasificación de autocalificación en jobs OMR', () => {
     expect(pagina.exceptions.some(({ code }) => code === 'OMR_TEMPLATE_EXPERIMENTAL')).toBe(true);
   });
 
+
+
+  it.each([
+    { descripcion: 'QR discrepante', qrTexto: 'QR:otro-examen:pagina:1', identidadVerificada: true, revisionForzada: false, respuestasDetectadas: [] },
+    { descripcion: 'identidad no verificada', qrTexto: qrValido, identidadVerificada: false, revisionForzada: false, respuestasDetectadas: [] },
+    { descripcion: 'revisión manual forzada', qrTexto: qrValido, identidadVerificada: true, revisionForzada: true, respuestasDetectadas: [] },
+    {
+      descripcion: 'respuesta inesperada',
+      qrTexto: qrValido,
+      identidadVerificada: true,
+      revisionForzada: false,
+      respuestasDetectadas: [{ numeroPregunta: 1, opcion: 'A', confianza: 0.99, estadoRespuesta: 'respondida' }]
+    }
+  ])('no exime de revisión una página vacía cuando $descripcion', ({ qrTexto, identidadVerificada, revisionForzada, respuestasDetectadas }) => {
+    const pagina = convertirResultadoAPagina('folio', 1, {
+      resultado: { ...metricasConfiables, qrTexto, respuestasDetectadas }
+    }, undefined, revisionForzada, [], [], identidadVerificada, qrValido);
+
+    expect(pagina.scanStatus).toBe('needs_review');
+    expect(pagina.autoGradable).toBe(false);
+    expect(pagina.manualReviewRequired).toBe(true);
+  });
   it('deja en revisión una página con pregunta faltante o QR distinto al esperado', () => {
     const pagina = convertirResultadoAPagina('folio', 1, {
       resultado: {

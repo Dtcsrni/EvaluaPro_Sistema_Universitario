@@ -17,6 +17,7 @@ import { proyectarRespuestaParaRevisionOmr, type RespuestaRevisionOmr } from './
 import { resolverPaginaCapturableOmr } from './paginasCapturablesOmr.js';
 import { evaluarAutoCalificableOmr, respuestasCubrenReactivosEsperadosOmr, proyectarEvidenciaRespuestaAutoCalificacionOmr, type EvidenciaRespuestaAutoCalificacionOmr } from './politicaAutoCalificacionOmr.js';
 import { calificarGrupoIngestaOmr, type ResultadoAutoCalificacionOmr } from './controladorIngestaPdfOmr.js';
+import { evaluarCierreJobOmr } from './politicaCierreJobOmr.js';
 
 type CapturaOmr = { nombreArchivo?: string; imagenBase64: string };
 type TipoFuenteOmr = 'image_batch' | 'camera_capture' | 'pdf';
@@ -187,13 +188,21 @@ export function convertirResultadoAPagina(
     && questionNumbers.length === expectedQuestionNumbers.length
     && questionNumbers.every((number: number, index: number) => number === [...expectedQuestionNumbers].sort((left, right) => left - right)[index]);
   const qrText = String(resultado.qrTexto ?? '').trim();
+  const paginaSinReactivosIdentificada = !forzarRevisionManual
+    && estadoBase === 'accepted'
+    && expectedQuestionNumbers.length === 0
+    && questionNumbers.length === 0
+    && identityVerified
+    && Boolean(expectedQrText && qrText === expectedQrText);
   const autoGradable = !forzarRevisionManual
     && estadoBase === 'accepted'
     && decision.autoCalificableOmr
     && questionSetIsComplete
     && identityVerified
     && Boolean(expectedQrText && qrText === expectedQrText);
-  const scanStatus: PaginaJob['scanStatus'] = estadoBase === 'accepted' && !autoGradable ? 'needs_review' : estadoBase;
+  const scanStatus: PaginaJob['scanStatus'] = estadoBase === 'accepted' && !autoGradable && !paginaSinReactivosIdentificada
+    ? 'needs_review'
+    : estadoBase;
   const pagina: PaginaJob = {
     sheetSerial: `${folio}-P${pageIndex}`,
     pageIndex,
@@ -201,7 +210,7 @@ export function convertirResultadoAPagina(
     scanStatus,
     confidence: Number.isFinite(confidence) ? confidence : 0,
     autoGradable,
-    manualReviewRequired: !autoGradable,
+    manualReviewRequired: !autoGradable && !paginaSinReactivosIdentificada,
     identityResult: { studentId: payload?.alumnoId ?? null },
     versionResult: { versionCode: null },
     responses: respuestas,
@@ -226,7 +235,7 @@ export function convertirResultadoAPagina(
       qrTexto: qrText
     }
   };
-  if (estadoBase === 'accepted' && !autoGradable && !forzarRevisionManual) {
+  if (estadoBase === 'accepted' && !autoGradable && !paginaSinReactivosIdentificada && !forzarRevisionManual) {
     pagina.exceptions.push({
       code: 'OMR_RESPUESTA_REQUIERE_REVISION',
       severity: 'warning',
@@ -567,6 +576,7 @@ export async function crearJobOmr(req: SolicitudDocente, res: Response) {
 export async function resolverHojaOmr(req: SolicitudDocente, res: Response) {
   const docenteId = obtenerDocenteId(req);
   const job = await obtenerJob(docenteId, String(req.params.jobId || '').trim());
+  if (job.estado !== 'completed') throw new ErrorAplicacion('OMR_JOB_NO_RESOLUBLE', 'Solo se pueden resolver jobs OMR completados y aún abiertos.', 409);
   const body = req.body as { resolutionReason: string; finalIdentity?: Record<string, unknown>; finalResponses?: Array<{ numeroPregunta: number; opcion: string | null }>; overrides?: Record<string, unknown> };
   const metadata = parseJsonSafe<JobMetadata>(job.metadata, { version: 1, assessmentId: '', folio: '', sourceType: 'image_batch', pages: [], errors: [], reviewResolutions: [] });
   const sheetSerial = String(req.params.sheetSerial || '').trim();
@@ -575,8 +585,32 @@ export async function resolverHojaOmr(req: SolicitudDocente, res: Response) {
   if (pagina.scanStatus === 'ignored' || pagina.pageType === 'reverso-vacio') {
     throw new ErrorAplicacion('OMR_REVERSO_VACIO', 'El reverso vacío no contiene respuestas calificables', 409);
   }
-  const identity = String(body.finalIdentity?.studentId ?? '').trim();
-  if (body.finalIdentity) pagina.identityResult = { ...(pagina.identityResult ?? {}), ...(identity ? { studentId: identity } : {}) };
+  const examen = await prisma.examenGenerado.findFirst({
+    where: { id: metadata.assessmentId, docenteId },
+    select: { id: true, alumnoId: true, mapaOmr: true }
+  });
+  if (!examen) throw new ErrorAplicacion('EXAMEN_NO_ENCONTRADO', 'Examen generado no encontrado', 404);
+  if (!examen.alumnoId) {
+    throw new ErrorAplicacion('OMR_IDENTIDAD_NO_VERIFICADA', 'Vincula el examen con un alumno canónico antes de resolver sus respuestas.', 409);
+  }
+  const identityProposed = String(body.finalIdentity?.studentId ?? pagina.identityResult?.studentId ?? '').trim();
+  if (identityProposed !== examen.alumnoId || (pagina.identityResult?.studentId && pagina.identityResult.studentId !== examen.alumnoId)) {
+    throw new ErrorAplicacion('OMR_IDENTIDAD_DISCREPANTE', 'La identidad de la hoja no coincide con el alumno vinculado al examen.', 409);
+  }
+  const mapaOmr = parseJsonSafe<any>(examen.mapaOmr, null);
+  const paginaEsperada = Array.isArray(mapaOmr?.paginas)
+    ? mapaOmr.paginas.find((item: any) => Number(item.numeroPagina) === pagina.pageIndex && item.tipoPagina !== 'reverso-vacio')
+    : undefined;
+  const preguntasEsperadas = Array.isArray(paginaEsperada?.preguntas)
+    ? paginaEsperada.preguntas.map((item: any) => Number(item.numeroPregunta))
+    : [];
+  if (!preguntasEsperadas.length || new Set(preguntasEsperadas).size !== preguntasEsperadas.length) {
+    throw new ErrorAplicacion('OMR_MAPA_PREGUNTAS_INVALIDO', 'El mapa del examen no contiene reactivos únicos para esta página.', 409);
+  }
+  if (Array.isArray(body.finalResponses) && !respuestasCubrenReactivosEsperadosOmr(body.finalResponses, preguntasEsperadas)) {
+    throw new ErrorAplicacion('OMR_REVISION_PREGUNTAS_INCOMPLETA', 'La resolución debe incluir exactamente una respuesta por cada reactivo esperado de la página.', 422);
+  }
+  pagina.identityResult = { ...(pagina.identityResult ?? {}), studentId: identityProposed };
   if (Array.isArray(body.finalResponses)) {
     pagina.responses = body.finalResponses.map((item) => {
       const detectada = pagina.responses.find((respuesta) => respuesta.numeroPregunta === item.numeroPregunta);
@@ -584,16 +618,22 @@ export async function resolverHojaOmr(req: SolicitudDocente, res: Response) {
         ...(detectada ?? proyectarRespuestaParaRevisionOmr({ numeroPregunta: item.numeroPregunta, opcion: null })),
         opcion: item.opcion,
         opcionDetectada: detectada?.opcionDetectada ?? detectada?.opcion ?? null,
-        estadoRespuesta: 'manual_review'
+        estadoRespuesta: 'manual_review',
+        tipoMarcaManual: item.opcion === null ? 'blank' : 'valid',
+        selectedOptions: item.opcion === null ? [] : [item.opcion as 'A' | 'B' | 'C' | 'D' | 'E']
       };
     });
   }
   if (body.overrides && typeof body.overrides.versionCode === 'string') pagina.versionResult = { versionCode: body.overrides.versionCode.trim().toUpperCase() || null };
   pagina.scanStatus = 'accepted';
   pagina.manualReviewRequired = false;
-  pagina.autoGradable = true;
+  if (Array.isArray(body.finalResponses)) pagina.autoGradable = false;
   pagina.exceptions = [];
-  metadata.reviewResolutions = [...metadata.reviewResolutions, { sheetSerial, resolvedAt: new Date().toISOString(), resolutionReason: body.resolutionReason }];
+  metadata.reviewResolutions = [...metadata.reviewResolutions, {
+    sheetSerial,
+    resolvedAt: new Date().toISOString(),
+    resolutionReason: body.resolutionReason
+  }];
   const actualizado = await prisma.omrScanJob.update({ where: { id: job.id }, data: { metadata: JSON.stringify(metadata) } });
   res.json({ job: toPublicJob(actualizado) });
 }
@@ -601,7 +641,53 @@ export async function resolverHojaOmr(req: SolicitudDocente, res: Response) {
 export async function finalizarJobOmr(req: SolicitudDocente, res: Response) {
   const docenteId = obtenerDocenteId(req);
   const job = await obtenerJob(docenteId, String(req.params.jobId || '').trim());
+  if (job.estado === 'finalized') return res.json({ job: toPublicJob(job) });
+  if (job.estado !== 'completed') throw new ErrorAplicacion('OMR_JOB_NO_LISTO_PARA_FINALIZAR', 'El job debe completarse antes de finalizarlo.', 409);
   const metadata = parseJsonSafe<JobMetadata>(job.metadata, { version: 1, assessmentId: '', folio: '', sourceType: 'image_batch', pages: [], errors: [], reviewResolutions: [] });
+  const examen = await prisma.examenGenerado.findFirst({
+    where: { id: metadata.assessmentId, docenteId },
+    select: { id: true, alumnoId: true, periodoId: true, mapaOmr: true }
+  });
+  if (!examen) throw new ErrorAplicacion('EXAMEN_NO_ENCONTRADO', 'Examen generado no encontrado', 404);
+  if (!examen.alumnoId) {
+    throw new ErrorAplicacion('OMR_IDENTIDAD_NO_VERIFICADA', 'Vincula el examen con un alumno canónico antes de finalizar el job.', 409);
+  }
+  const alumno = await prisma.alumno.findFirst({
+    where: {
+      id: examen.alumnoId,
+      ...(examen.periodoId ? { periodoId: examen.periodoId } : {}),
+      periodo: { docenteId }
+    },
+    select: { id: true }
+  });
+  if (!alumno) throw new ErrorAplicacion('OMR_IDENTIDAD_NO_VERIFICADA', 'El alumno vinculado no pertenece al periodo y docente del examen.', 409);
+  const mapaOmr = parseJsonSafe<any>(examen.mapaOmr, null);
+  const expectedPages = Array.isArray(mapaOmr?.paginas)
+    ? mapaOmr.paginas
+        .filter((page: any) => page.tipoPagina !== 'reverso-vacio')
+        .map((page: any) => ({
+          numeroPagina: Number(page.numeroPagina),
+          tipoPagina: page.tipoPagina,
+          preguntas: Array.isArray(page.preguntas)
+            ? page.preguntas.map((question: any) => ({ numeroPregunta: Number(question.numeroPregunta) }))
+            : []
+        }))
+    : [];
+  const decisionCierre = evaluarCierreJobOmr({
+    expectedPages,
+    pages: metadata.pages,
+    errors: metadata.errors,
+    reviewResolutions: metadata.reviewResolutions,
+    expectedStudentId: examen.alumnoId
+  });
+  if (!decisionCierre.canFinalize) {
+    throw new ErrorAplicacion(
+      'OMR_JOB_PENDIENTE_REVISION',
+      'El job conserva páginas o respuestas pendientes, incompletas o discrepantes; resuelve cada caso antes de finalizar.',
+      409,
+      { reasonCodes: decisionCierre.reasonCodes }
+    );
+  }
   metadata.finalizedAt = new Date().toISOString();
   const actualizado = await prisma.omrScanJob.update({ where: { id: job.id }, data: { estado: 'finalized', completadoEn: new Date(), metadata: JSON.stringify(metadata) } });
   res.json({ job: toPublicJob(actualizado) });
