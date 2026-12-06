@@ -44,3 +44,15 @@ test('evaluation matrix covers every skill, including close negative controls', 
   assert.ok(fixture.some(c => c.mode === 'explicita'));
   assert.ok(fixture.some(c => c.mode === 'implicita'));
 });
+
+test('AGENTS, catálogo y skills versionadas quedan enlazados sin rutas huérfanas', () => {
+  const agents = readFileSync(resolve(repo, 'AGENTS.md'), 'utf8');
+  assert.ok(agents.includes('(docs/IA_SKILLS_MCP_POLICY.md#catálogo-de-skills-de-xadiva-pro)'));
+  const policy = readFileSync(resolve(repo, 'docs/IA_SKILLS_MCP_POLICY.md'), 'utf8');
+  assert.match(policy, /^## Catálogo de skills de Xadiva Pro$/m);
+  const listed = [...policy.matchAll(/\(\.\.\/\.agents\/skills\/([a-z0-9-]+)\/SKILL\.md\)/g)].map(m => m[1]);
+  assert.deepEqual(listed.sort(), [...entryNames].sort(), 'cada skill propia aparece una sola vez en el catálogo');
+  for (const match of agents.matchAll(/\(\.agents\/skills\/([a-z0-9-]+)\/SKILL\.md\)/g)) {
+    assert.ok(entryNames.includes(match[1]), `enlace roto en AGENTS: ${match[1]}`);
+  }
+});

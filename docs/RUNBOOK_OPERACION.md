@@ -222,3 +222,7 @@ Salida verificable:
 Regla Go/No-Go:
 - `GO`: estado `ok` y todos los checks en verde.
 - `NO-GO`: cualquier check en `fallo` (periodo, alumnos, banco, plantillas globales, previsualizacion o smoke).
+
+## Guías operativas de Xadiva Pro
+
+Si el bloqueo afecta consola, procesos, servicios o permisos de Windows, usa [operación segura en Windows](../.agents/skills/xadiva-windows-operations/SKILL.md). Para salud de API/UI, sesión docente u OAuth, usa [preparación local](../.agents/skills/evaluapro-local-session-readiness/SKILL.md). Ante recuperación de datos, usa [respaldo y restauración](../.agents/skills/xadiva-backup-restore/SKILL.md). El [catálogo del proyecto](IA_SKILLS_MCP_POLICY.md#catálogo-de-skills-de-xadiva-pro) distingue el resto de flujos. La selección de una guía no autoriza reparar ni modificar una instancia.
