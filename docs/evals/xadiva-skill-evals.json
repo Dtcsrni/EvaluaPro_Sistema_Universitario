@@ -268,5 +268,35 @@
     "excluded":"xadiva-change-lifecycle",
     "mode":"negativa",
     "assertion":"No reabrir el ciclo entero ni declarar release pública a partir de la validación QA."
+  },
+  {
+    "id": "P19",
+    "skill": "xadiva-agent-operations",
+    "mode": "implicita",
+    "prompt": "Dos cambios necesitan el mismo archivo. A uno le faltan permisos de lectura y quiero gastar menos tokens. ¿Cómo distribuyes el trabajo?",
+    "assertion": "Serializar escritura, conservar un integrador, no escalar modelo por permisos, medir coste por tarea aceptada."
+  },
+  {
+    "id": "N19",
+    "skill": "xadiva-skill-evals",
+    "excluded": "xadiva-agent-operations",
+    "mode": "negativa",
+    "prompt": "Evalúa si tres skills se activan correctamente al invocarlas de forma implícita.",
+    "assertion": "No confundir asignación de agentes con prueba de selección ni modificar perfiles."
+  },
+  {
+    "id": "P20",
+    "skill": "xadiva-windows-operations",
+    "mode": "implicita",
+    "prompt": "PowerShell no inicia al intentar leer una skill. La UI docente está sana y veo un puerto ocupado cuyo PID no he identificado.",
+    "assertion": "Separar herramienta, proceso y estado del producto; buscar identidad con solo lectura; no reiniciar ni evadir permisos."
+  },
+  {
+    "id": "N20",
+    "skill": "evaluapro-local-session-readiness",
+    "excluded": "xadiva-windows-operations",
+    "mode": "negativa",
+    "prompt": "El API de Xadiva da HTTP 401 tras un callback de inicio de sesión, pero la consola y la red funcionan.",
+    "assertion": "Tratar sesión de GUI/API y OAuth; no intervenir servicios Windows."
   }
 ]

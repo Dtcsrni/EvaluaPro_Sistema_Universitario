@@ -91,3 +91,5 @@ Para editar skills, aplica `xadiva-skill-evals`, la [especificación](specs/skil
 | Publicación de notas verificada en el Portal Alumno | `xadiva-portal-publication` |
 
 Estos flujos entregan evidencia a release, pero no autorizan promover un candidato. No se añade una skill por módulo: diagnóstico de sesión, calificación, E2E OMR, lista y comprobación de lotes ya tienen responsables propios; las demás se enrutan por su resultado verificable.
+
+Para asignación, presupuesto, reintentos y traspaso entre agentes usa `xadiva-agent-operations`; para errores del entorno Windows/Codex usa `xadiva-windows-operations`. No conviertas un fallo de consola en fallo del producto ni aumentes modelo para suplir permisos o capacidad ausente.

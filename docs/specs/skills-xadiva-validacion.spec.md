@@ -60,3 +60,9 @@ Evidencia de la ampliación: Codex detectó las 17 skills del proyecto sin error
 Se incorpora xadiva-change-lifecycle como router para un cambio de varias etapas desde la spec hasta la entrega, sin duplicar el flujo de release. Total: 18 skills y 36 escenarios definidos.
 
 Prueba de uso en cuatro sesiones aisladas Codex Luna low con datos ficticios: carga explícita por app-server y respuesta conforme para respaldo y publicación con timeout; los dos casos implícitos identificaron consulta y rediseño, pero Windows no permitió la lectura local de la skill. Son 2 usos efectivos explícitos y 2 selecciones orientativas no validadas. No se probaron 36 sesiones ni un ahorro de tokens. No se toca la instalación docente ni se consolidan perfiles globales hasta verificar este límite.
+
+## Operación diaria del agente y Windows
+
+20 skills y 40 escenarios definidos. `xadiva-agent-operations` cubre la organización de ejecución y coste; `xadiva-skill-evals` mide activación. `xadiva-windows-operations` identifica la capa del fallo (runner, permisos, host o producto) y aporta diagnóstico seguro de solo lectura; no sustituye el flujo de sesión ni el instalador. Una decisión sobre modelo o una hipótesis de proceso no concede permisos ni autoriza cambios del sistema.
+
+Evidencia: Codex detectó 20 manifiestos sin errores; 25 comprobaciones focalizadas, docs y SDD estricto aprobados. Dos casos ficticios con selección explícita confirmaron decisiones esperadas: no paralelizar una escritura compartida ni usar modelo más caro por permisos, y no confundir runner bloqueado con fallo de aplicación. En Windows, una sonda de solo lectura verificó el PID de un listener efímero propio de QA. Nada de esto demuestra activación implícita o reparación del runtime en producción.
