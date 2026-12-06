@@ -1,0 +1,260 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "omr-job-close-20261206",
+  "status": "final",
+  "generatedAt": "2026-12-06T19:54:15.209Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "unknown",
+    "channel": "unknown"
+  },
+  "request": {
+    "summary": "Continuar la estabilización local y bloquear el cierre de jobs OMR incompletos antes de autocalificar."
+  },
+  "objective": "Evitar que un job OMR finalice con páginas, identidad o respuestas pendientes; mantener cerrada la autocalificación global hasta validar evidencia gold/blind real.",
+  "scope": [
+    "Validar mapa OMR completo, presencia única de cada página y cobertura exacta de reactivos.",
+    "Exigir identidad canónica vinculada al examen y al periodo del docente.",
+    "Permitir una página esperada sin reactivos solo si está presente, aceptada e identificada y el mapa global contiene reactivos.",
+    "Verificar idempotencia del cierre y ausencia de nuevas calificaciones."
+  ],
+  "constraints": [
+    "Las pruebas usan SQLite temporal y datos sintéticos; no tocar instalación docente ni notas reales.",
+    "No relajar umbrales ni abrir el gate global de autocalificación.",
+    "No ejecutar escrituras en Classroom ni publicar una release."
+  ],
+  "actions": [
+    {
+      "type": "validation",
+      "summary": "Ejecucion de omr_fingerprint_write",
+      "timestamp": "2026-12-06T19:54:15.209Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de omr_fingerprint_check",
+      "timestamp": "2026-12-06T19:54:15.209Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de omr_close_policy_unit",
+      "timestamp": "2026-12-06T19:54:15.209Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de omr_jobs_integration",
+      "timestamp": "2026-12-06T19:54:15.209Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de backend_typecheck",
+      "timestamp": "2026-12-06T19:54:15.209Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de targeted_eslint",
+      "timestamp": "2026-12-06T19:54:15.209Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de sdd_audit",
+      "timestamp": "2026-12-06T19:54:15.209Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de tdd_enforcement",
+      "timestamp": "2026-12-06T19:54:15.209Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de docs_check",
+      "timestamp": "2026-12-06T19:54:15.209Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de pipeline_contract",
+      "timestamp": "2026-12-06T19:54:15.209Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de version_check",
+      "timestamp": "2026-12-06T19:54:15.209Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de traceability_contract",
+      "timestamp": "2026-12-06T19:54:15.209Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "apps/backend/src/modulos/modulo_escaneo_omr/controladorJobsOmr.ts",
+      "apps/backend/src/modulos/modulo_escaneo_omr/politicaCierreJobOmr.ts",
+      "apps/backend/tests/integracion/omrJobsWorkflow.test.ts",
+      "docs/specs/SPEC-182_catalogo_decisiones_y_cierre_seguro_omr.spec.md",
+      "docs/POLITICA_SDD.md",
+      "docs/POLITICA_TDD.md"
+    ],
+    "changed": [
+      "apps/backend/src/modulos/modulo_escaneo_omr/controladorJobsOmr.ts",
+      "apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts",
+      "apps/backend/src/modulos/modulo_escaneo_omr/politicaCierreJobOmr.ts",
+      "apps/backend/tests/omr.job-finalization.policy.test.ts",
+      "apps/backend/tests/integracion/omrJobsWorkflow.test.ts",
+      "docs/specs/SPEC-182_catalogo_decisiones_y_cierre_seguro_omr.spec.md"
+    ],
+    "artifacts": [
+      "docs/handoff/sesiones/2026-12-06/omr-job-close-20261206.json",
+      "docs/handoff/sesiones/2026-12-06/omr-job-close-20261206.md",
+      "docs/handoff/sesiones/2026-12-06/omr-job-close-20261206.handoff.json",
+      "apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts"
+    ]
+  },
+  "commands": [
+    {
+      "name": "omr_fingerprint_write",
+      "command": "npm -C apps/backend run omr:fingerprint:write",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Exit 0; duración no capturada.",
+      "timestamp": "2026-12-06T19:54:15.209Z"
+    },
+    {
+      "name": "omr_fingerprint_check",
+      "command": "npm -C apps/backend run omr:fingerprint:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Exit 0; huella consistente con fuentes del candidato.",
+      "timestamp": "2026-12-06T19:54:15.209Z"
+    },
+    {
+      "name": "omr_close_policy_unit",
+      "command": "npm -C apps/backend run test -- tests/omr.job-finalization.policy.test.ts --reporter=dot",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Vitest: 13/13 pruebas; duración total del comando no capturada.",
+      "timestamp": "2026-12-06T19:54:15.209Z"
+    },
+    {
+      "name": "omr_jobs_integration",
+      "command": "npm -C apps/backend run test -- tests/integracion/omrJobsWorkflow.test.ts --reporter=dot",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 403540,
+      "resultSummary": "18/18 pruebas pasan en SQLite temporal; Vitest reportó 403.54 s.",
+      "timestamp": "2026-12-06T19:54:15.209Z"
+    },
+    {
+      "name": "backend_typecheck",
+      "command": "npm -C apps/backend run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Exit 0; generación Prisma v7.10.1; duración no capturada.",
+      "timestamp": "2026-12-06T19:54:15.209Z"
+    },
+    {
+      "name": "targeted_eslint",
+      "command": "npx eslint apps/backend/src/modulos/modulo_escaneo_omr/controladorJobsOmr.ts apps/backend/src/modulos/modulo_escaneo_omr/politicaCierreJobOmr.ts apps/backend/tests/omr.job-finalization.policy.test.ts apps/backend/tests/integracion/omrJobsWorkflow.test.ts --max-warnings=0",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Exit 0; duración no capturada.",
+      "timestamp": "2026-12-06T19:54:15.209Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Auditoría de especificaciones exitosa; duración no capturada.",
+      "timestamp": "2026-12-06T19:54:15.209Z"
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "8/8 tests del contrato y 2/2 exclusiones activas verificadas; duración no capturada.",
+      "timestamp": "2026-12-06T19:54:15.209Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "[docs] ok; duración no capturada.",
+      "timestamp": "2026-12-06T19:54:15.209Z"
+    },
+    {
+      "name": "pipeline_contract",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "94/94 pruebas del contrato y pipeline contract OK; duración no capturada.",
+      "timestamp": "2026-12-06T19:54:15.209Z"
+    },
+    {
+      "name": "version_check",
+      "command": "npm run version:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Versiones alineadas en 1.2.33; duración no capturada.",
+      "timestamp": "2026-12-06T19:54:15.209Z"
+    },
+    {
+      "name": "traceability_contract",
+      "command": "npm run test:ia:traceability",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "11 pruebas de contrato de trazabilidad; duración no capturada.",
+      "timestamp": "2026-12-06T19:54:15.209Z"
+    }
+  ],
+  "decisions": [
+    "El endpoint de cierre rechaza páginas faltantes, duplicadas, extra o fuera del mapa y respuestas ambiguas o incompletas.",
+    "La resolución humana debe cubrir exactamente los reactivos de la página y conservar motivo.",
+    "La huella OMR se regenera desde los fuentes vigentes."
+  ],
+  "assumptions": [
+    "El resultado de esta integración valida el endpoint local con fixtures sintéticos, no exactitud en lotes reales."
+  ],
+  "risks": [
+    "No hay evidencia gold/blind real de este candidato; la autocalificación global sigue bloqueada.",
+    "El commit no se instaló en Tezkatli ni se publicó en GitHub."
+  ],
+  "nextStep": "QA debe validar el SHA ce28317d aislado; después continuar los gates de estabilidad y verificar paquete, respaldo y versión instalada antes de promover.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\omr-job-close-20261206\\EvaluaPro",
+    "branch": "codex/omr-job-close-20261206",
+    "commit": "ce28317d",
+    "workingTreeStatus": "?? apps/backend/spa.traineddata"
+  }
+}
