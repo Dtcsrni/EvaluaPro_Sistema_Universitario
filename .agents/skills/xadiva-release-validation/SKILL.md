@@ -10,3 +10,5 @@ Lee el runbook, `docs/INSTALLER_HUB.md`, SPEC-160 y SPEC-163 y el workflow vigen
 2. Selecciona gates por cambios sin quitar obligatorios; divide pruebas largas por fronteras reales y registra progreso/log compacto por módulo. Conserva evidencia y primer fallo, no tapes flakes con reintentos.
 3. Prueba local los cinco flujos críticos: banco, lote, examen contestado, Classroom de lectura y lista oficial. Escrituras de validación solo sintéticas. Respeta cualquier gate OMR cerrado.
 4. Solo con respaldo restaurado y alcance de instalación, valida el candidato en el equipo local. Solo después de comprobarlo se promueve ese mismo EXE según alcance de publicación; verifica descarga. No retires releases antiguas que soporten CI o rollback hasta probar reemplazo y recuperación. Reporta build, pasos aprobados y bloqueos, no un porcentaje inventado.
+
+Para crear/restaurar el respaldo deriva a `xadiva-backup-restore`; para corregir o dividir los E2E transversales, a `xadiva-local-e2e`. Release consume sus evidencias, no sustituye esos flujos.

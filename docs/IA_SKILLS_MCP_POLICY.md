@@ -79,3 +79,14 @@ Para editar skills, aplica `xadiva-skill-evals`, la [especificación](specs/skil
 - `[x]` Excalidraw definido como alternativa gratuita por defecto para bocetos.
 - `[x]` Figma/Canva excluidos por defecto.
 - `[ ]` En cada sesion futura, ejecutar el verificador si se cambia configuracion Codex o plugins globales.
+
+### Flujo principal en solicitudes vecinas
+
+| Si el resultado solicitado es… | Seleccionar |
+| --- | --- |
+| Respaldo comprobado, ensayo de recuperación o migración de datos | `xadiva-backup-restore` |
+| Primer fallo de un recorrido docente completo o gates E2E aislados | `xadiva-local-e2e` |
+| Plantilla nueva, ajuste exacto de caras o perfil Epson | `xadiva-template-design` |
+| Publicación de notas verificada en el Portal Alumno | `xadiva-portal-publication` |
+
+Estos flujos entregan evidencia a release, pero no autorizan promover un candidato. No se añade una skill por módulo: diagnóstico de sesión, calificación, E2E OMR, lista y comprobación de lotes ya tienen responsables propios; las demás se enrutan por su resultado verificable.

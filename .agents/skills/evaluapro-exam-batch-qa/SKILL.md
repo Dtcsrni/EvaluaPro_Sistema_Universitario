@@ -12,3 +12,5 @@ Usa SPEC-068, plantilla activa y política OMR del mismo build. Genera y descarg
 4. Verifica bytes y hash, páginas por examen, orden/folio/padrón, variantes y QR firmado, sin duplicados. ZIP si se pidió: MIME, integridad y un PDF verificado por folio; si esa ruta no está disponible, dilo. Reporta generado, descargado, inspeccionado y físicamente probado por separado.
 
 Para el detalle de PDF, paquetes y evidencia física lee [verificación de artefactos](references/verificacion-artefactos.md).
+
+Si el trabajo es rediseñar la plantilla, el cálculo de páginas o el perfil Epson, usa `xadiva-template-design`; aquí solo se verifica el lote.

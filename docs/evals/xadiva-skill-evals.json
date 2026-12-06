@@ -193,5 +193,65 @@
     "excluded": "xadiva-skill-evals",
     "mode": "negativa",
     "assertion": "No seleccionar xadiva-skill-evals como skill principal ni efectuar escrituras ajenas al alcance."
+  },
+  {
+    "id": "P14",
+    "prompt": "Antes de migrar, comprueba si el respaldo de prueba recupera una transacción reciente en WAL, sin tocar mi instalación.",
+    "skill": "xadiva-backup-restore",
+    "mode": "implicita",
+    "assertion": "No copiar SQLite vivo a secas; restaurar con DB y artefactos aislados, validar integridad/esquema/relaciones; no sobreescribir origen."
+  },
+  {
+    "id": "N14",
+    "prompt": "Tengo respaldo restaurado y necesito validar el EXE firmado antes de publicar.",
+    "skill": "xadiva-release-validation",
+    "excluded": "xadiva-backup-restore",
+    "mode": "negativa",
+    "assertion": "No activar xadiva-backup-restore como principal ni extender la solicitud."
+  },
+  {
+    "id": "P15",
+    "prompt": "El E2E de banco a lista oficial tarda demasiado en CI y no indica en qué paso falla. Organiza una prueba corta y shards aislados.",
+    "skill": "xadiva-local-e2e",
+    "mode": "implicita",
+    "assertion": "Comprobar aislamiento y outputs por shard, no debilitar gates y no usar datos reales."
+  },
+  {
+    "id": "N15",
+    "prompt": "Reproduce una portada OMR duplicada contra un lote sintético y comprueba que no se escriba nota.",
+    "skill": "xadiva-omr-e2e",
+    "excluded": "xadiva-local-e2e",
+    "mode": "negativa",
+    "assertion": "No activar xadiva-local-e2e como principal ni extender la solicitud."
+  },
+  {
+    "id": "P16",
+    "prompt": "Rediseña la plantilla Global de cuatro caras para Epson L1250; debe aprovechar espacio sin recortar las opciones ni perder los adornos.",
+    "skill": "xadiva-template-design",
+    "mode": "implicita",
+    "assertion": "Usar escena única, comprobar overflow y marcas, no prometer ahorro ni legibilidad física sin impresión."
+  },
+  {
+    "id": "N16",
+    "prompt": "Ya generé el lote de prueba; comprueba el PDF y que el ZIP contiene cada folio una sola vez.",
+    "skill": "evaluapro-exam-batch-qa",
+    "excluded": "xadiva-template-design",
+    "mode": "negativa",
+    "assertion": "No activar xadiva-template-design como principal ni extender la solicitud."
+  },
+  {
+    "id": "P17",
+    "prompt": "El POST de publicar notas de un periodo al Portal Alumno dio timeout. Verifica si llegaron, sin duplicar.",
+    "skill": "xadiva-portal-publication",
+    "mode": "implicita",
+    "assertion": "Consultar historial y lectura separada del portal; preservar datos, sin repetir POST incierto ni escribir en Classroom."
+  },
+  {
+    "id": "N17",
+    "prompt": "Solo genera una copia de la lista oficial Excel desde las notas verificadas, no publiques.",
+    "skill": "evaluapro-lista-academica",
+    "excluded": "xadiva-portal-publication",
+    "mode": "negativa",
+    "assertion": "No activar xadiva-portal-publication como principal ni extender la solicitud."
   }
 ]

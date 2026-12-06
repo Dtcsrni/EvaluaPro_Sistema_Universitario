@@ -10,3 +10,5 @@ Confirma curso, periodo, corte, escala e identidad OAuth verificada por backend.
 2. Si solicitan importación, previsualiza con `previsualizarImportacionClassroom` y concilia faltantes, duplicados, máximos, escala y destino. Autorización ligada a payload y planHash vigentes; si cambian datos, vuelve a revisar.
 3. Solo con alcance autorizado, crea un clientRequestId y usa el job durable del SDK. Timeout: recupera por job o repite solo mismo ID y cuerpo si el contrato lo garantiza. Verifica historial y lectura de vuelta; distingue parcial, fallido y persistido.
 4. Para una lista Excel deriva a `evaluapro-lista-academica`. Para publicación al Portal Alumno, solo ante solicitud independiente, verifica el contrato actual, alcance, permiso e historial; no reutilices autorización de la importación.
+
+Si se solicita publicar al Portal Alumno, usa `xadiva-portal-publication`. No uses la aprobación de importación ni este flujo para publicar.
