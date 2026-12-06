@@ -1,5 +1,7 @@
 # AGENTS.md - Sistema EvaluaPro
 
+Aplica la [política de ingeniería asistida por IA](docs/POLITICA_INGENIERIA_IA_DORA.md) para aceptar cambios con evidencia y medir el costo total, sin reducir los gates vigentes.
+
 Guia breve y permanente para agentes que trabajan en este repositorio. Las politicas
 detalladas viven en los documentos enlazados; no duplicarlas aqui.
 
@@ -44,12 +46,12 @@ Docker, WSL, credenciales o integraciones.
 
 ## Flujo de exámenes
 
-- Para tareas que abarquen diseño y generación, usar `.agents/skills/evaluapro-exam-workflow/SKILL.md` como router.
-- Para abrir la UI local o iniciar sesión mediante navegador, usar `.agents/skills/evaluapro-local-session-readiness/SKILL.md` y verificar salud de API/UI antes de abrir o recargar.
-- Para consultar historial, folios, lotes o confirmar existencia/estado de un examen, usar `.agents/skills/evaluapro-exam-query/SKILL.md`.
-- Para revisar hojas contestadas o calcular/persistir una calificación OMR, usar `.agents/skills/evaluapro-exam-grading/SKILL.md` junto con el contrato API y las guardas de autorización de este archivo.
-- Cargar la skill de etapa pertinente: `evaluapro-topic-blueprint` para evidencia/temas; `evaluapro-reactivo-review` para autoría, importación y revisión; `evaluapro-exam-batch-qa` para plantilla, lote, recuperación y verificación imprimible.
-- Las skills orientan el proceso, pero no amplían la solicitud ni sustituyen contratos, permisos, specs aprobadas o evidencia observada.
+### Selección de skills de Xadiva Pro
+
+- El [catálogo de skills de Xadiva Pro](docs/IA_SKILLS_MCP_POLICY.md#catálogo-de-skills-de-xadiva-pro) es la referencia única: enlaza los manifiestos versionados de ingeniería, agentes, Windows, release y operación docente. Elige la skill del resultado, no todas las que mencionen el módulo; abre solo las etapas especializadas necesarias.
+- Para cambios de varias etapas empieza por [ciclo de cambio](.agents/skills/xadiva-change-lifecycle/SKILL.md). Para repartir trabajo o resolver solapamientos entre agentes, [operación de agentes](.agents/skills/xadiva-agent-operations/SKILL.md). Para distinguir fallos del ejecutor Windows de fallos de Xadiva, [operación de Windows](.agents/skills/xadiva-windows-operations/SKILL.md).
+- Antes de abrir o recargar la UI docente verifica salud API/UI según [preparación local](.agents/skills/evaluapro-local-session-readiness/SKILL.md). Diferencia preparar un examen, consultar su historial, calificar hojas y probar OMR en QA; el catálogo las enruta por separado.
+- Usa la copia del proyecto. Una skill no amplía los permisos ni sustituye contratos, specs aprobadas o evidencia. Detección, carga y ejecución son verificaciones distintas; si no se pudo leer, decláralo.
 
 ## Automatización docente por API
 

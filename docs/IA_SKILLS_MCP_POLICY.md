@@ -1,5 +1,7 @@
 # Politica de Skills y MCP para EvaluaPro
 
+Aplica la [política de ingeniería asistida por IA](POLITICA_INGENIERIA_IA_DORA.md) para aceptar cambios con evidencia y medir el costo total, sin reducir los gates vigentes.
+
 Guia operativa para seleccionar skills, plugins y MCP en sesiones de agentes sobre EvaluaPro.
 
 ## Objetivo
@@ -53,23 +55,41 @@ Usar solo cuando el alcance lo pida:
 - Caveman:
   - `npm run ai:caveman:status -- --json`
 
-## Skills repo-local para generación de exámenes
+## Catálogo de skills de Xadiva Pro
 
-`AGENTS.md` enruta el trabajo de exámenes a estas skills versionadas bajo `.agents/skills/`:
+Elige **una skill primaria** por resultado esperado. Abre etapas especializadas y referencias solo cuando correspondan; no cargues toda la tabla. Usa la copia versionada en el checkout de trabajo frente a homónimas del perfil. Si la selección automática no está confirmada, solicita la skill explícitamente mediante el mecanismo permitido o sigue el runbook aplicable; si la lectura está bloqueada, no afirmes que la skill se cargó ni intentes evadir la restricción.
 
-- `evaluapro-local-session-readiness`: verifica API/UI y recupera la sesión local antes de abrir el navegador.
-- `evaluapro-exam-workflow`: coordina etapas y gates de punta a punta.
-- `evaluapro-exam-query`: consulta lotes, folios, estados y artefactos con evidencia de EvaluaPro y sin escrituras.
-- `evaluapro-exam-grading`: revisa lectura OMR y calificación según examen, variante y clave; persiste solo mediante el flujo autorizado.
-- `evaluapro-topic-blueprint`: deriva temas y ponderación desde evidencia del curso.
-- `evaluapro-reactivo-review`: crea/revisa reactivos automáticos con clave, distractores, procedencia y tema único.
-- `evaluapro-exam-batch-qa`: congela blueprint, genera/recupera lote y comprueba PDF, descarga y límites de impresión.
+| Resultado solicitado | Skill |
+| --- | --- |
+| Coordinar un cambio desde la especificación hasta construcción y entrega | [`xadiva-change-lifecycle`](../.agents/skills/xadiva-change-lifecycle/SKILL.md) |
+| Asignar trabajo a agentes, modelo/esfuerzo, presupuesto o traspaso | [`xadiva-agent-operations`](../.agents/skills/xadiva-agent-operations/SKILL.md) |
+| Diagnosticar Windows o el ejecutor Codex: procesos, permisos y puertos | [`xadiva-windows-operations`](../.agents/skills/xadiva-windows-operations/SKILL.md) |
+| Comprobar sesión docente, API/UI, localhost u OAuth | [`evaluapro-local-session-readiness`](../.agents/skills/evaluapro-local-session-readiness/SKILL.md) |
+| Crear respaldo, restaurar en QA o ensayar migración de datos | [`xadiva-backup-restore`](../.agents/skills/xadiva-backup-restore/SKILL.md) |
+| Organizar E2E docentes transversales o dividir gates sin perder cobertura | [`xadiva-local-e2e`](../.agents/skills/xadiva-local-e2e/SKILL.md) |
+| Validar el instalador y el orden instalación local → publicación | [`xadiva-release-validation`](../.agents/skills/xadiva-release-validation/SKILL.md) |
+| Auditar selección, calidad y coste de las skills | [`xadiva-skill-evals`](../.agents/skills/xadiva-skill-evals/SKILL.md) |
+| Preparar un examen de principio a fin | [`evaluapro-exam-workflow`](../.agents/skills/evaluapro-exam-workflow/SKILL.md) |
+| Derivar temario y ponderación desde las fuentes del curso | [`evaluapro-topic-blueprint`](../.agents/skills/evaluapro-topic-blueprint/SKILL.md) |
+| Crear, revisar o importar reactivos del banco y verificar la clave | [`evaluapro-reactivo-review`](../.agents/skills/evaluapro-reactivo-review/SKILL.md) |
+| Rediseñar plantilla, paginación o perfil de impresión | [`xadiva-template-design`](../.agents/skills/xadiva-template-design/SKILL.md) |
+| Generar, recuperar o comprobar un lote PDF/ZIP | [`evaluapro-exam-batch-qa`](../.agents/skills/evaluapro-exam-batch-qa/SKILL.md) |
+| Consultar exámenes o lotes sin leer/calificar hojas | [`evaluapro-exam-query`](../.agents/skills/evaluapro-exam-query/SKILL.md) |
+| Revisar o calificar hojas reales con evidencia verificada | [`evaluapro-exam-grading`](../.agents/skills/evaluapro-exam-grading/SKILL.md) |
+| Probar QR/OMR/OCR en lotes sintéticos de punta a punta | [`xadiva-omr-e2e`](../.agents/skills/xadiva-omr-e2e/SKILL.md) |
+| Redactar o adaptar consignas de Google Classroom | [`classroom-activity-adaptation`](../.agents/skills/classroom-activity-adaptation/SKILL.md) |
+| Confrontar o previsualizar importación de evidencias Classroom | [`evaluapro-classroom-grade-audit`](../.agents/skills/evaluapro-classroom-grade-audit/SKILL.md) |
+| Conciliar o exportar listas, componentes y asistencia | [`evaluapro-lista-academica`](../.agents/skills/evaluapro-lista-academica/SKILL.md) |
+| Verificar o publicar resultados en Portal Alumno con autorización | [`xadiva-portal-publication`](../.agents/skills/xadiva-portal-publication/SKILL.md) |
 
-La skill de flujo completo selecciona solo las etapas necesarias; no carga todas por defecto. Cada una respeta EvaluaPro como fuente de verdad y no autoriza mutaciones externas adicionales.
+La preparación, vista previa, pruebas aisladas y documentación **no** autorizan escrituras en datos docentes, impresión, sincronización, instalación ni publicación. No confundas la evidencia sintética con activación del gate OMR real. Conserva las reglas de autorización de `AGENTS.md` y los contratos vigentes.
+
+Para cambios al catálogo o a sus manifiestos consulta la [especificación](specs/skills-xadiva-validacion.spec.md) y la [matriz de escenarios](evals/xadiva-skill-evals.json). `node --test scripts/tests/xadiva-skills.contract.test.mjs` comprueba estructura y enlaces, no invocación real ni ahorro de tokens. Las dependencias fijadas en `skills-lock.json` permanecen fuera de este catálogo.
 
 ## Checklist retomable
+
 - `[x]` Caveman integrado en repo.
-- `[x]` Politica skills/MCP versionada.
-- `[x]` Excalidraw definido como alternativa gratuita por defecto para bocetos.
-- `[x]` Figma/Canva excluidos por defecto.
-- `[ ]` En cada sesion futura, ejecutar el verificador si se cambia configuracion Codex o plugins globales.
+- `[x]` Política skills/MCP versionada.
+- `[x]` Excalidraw definido como alternativa gratuita para bocetos.
+- `[x]` Figma y Canva excluidos por defecto.
+- `[ ]` Verificar el perfil cuando cambie la configuración de Codex o plugins globales.

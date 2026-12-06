@@ -1,5 +1,7 @@
 # Documentación de EvaluaPro
 
+Aplica la [política de ingeniería asistida por IA](POLITICA_INGENIERIA_IA_DORA.md) para aceptar cambios con evidencia y medir el costo total, sin reducir los gates vigentes.
+
 Usa este índice para llegar a la guía correcta. La distribución preparada para otros equipos es **`docente-local` para Windows**. Los contratos y la evidencia técnica no garantizan por sí solos que cada función o integración esté en un asset público.
 
 ## Soy docente y quiero…

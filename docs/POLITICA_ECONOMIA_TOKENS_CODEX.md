@@ -1,5 +1,7 @@
 # Politica Repo-Local de Economia de Tokens para Codex
 
+Aplica la [política de ingeniería asistida por IA](POLITICA_INGENIERIA_IA_DORA.md) para aceptar cambios con evidencia y medir el costo total, sin reducir los gates vigentes.
+
 Esta guia define una politica repo-local para usar Codex en VS Code con menos desperdicio de contexto.
 
 ## Alcance
@@ -8,6 +10,8 @@ Esta guia define una politica repo-local para usar Codex en VS Code con menos de
 - No forma parte del runtime del sistema, ni de los throttles del proveedor, ni de los gates de CI/CD o release.
 
 ## Seleccion de modelo
+
+Los niveles siguientes son orientativos. Decide por riesgo, incertidumbre y costo total medido para la clase de tarea; no por la etiqueta del trabajo.
 - Nivel de razonamiento alto (High reasoning) para:
   - politica, arquitectura y estrategia;
   - decisiones ambiguas;
@@ -37,7 +41,7 @@ Esta guia define una politica repo-local para usar Codex en VS Code con menos de
 
 ## Cuanto abrir un chat nuevo
 - Abrir chat nuevo cuando cambie el objetivo principal.
-- Abrir chat nuevo cuando cambie el nivel de razonamiento o enfoque recomendado para la tarea (por ejemplo, de razonamiento avanzado a modelo economico).
+- Si solo cambia el esfuerzo o modelo sugerido, conserva el hilo cuando el control disponible lo permita. Un hilo nuevo exige una ventaja verificable o un objetivo independiente.
 - Abrir chat nuevo cuando aparezcan subproblemas no relacionados que mezclen politica, debugging y documentacion sin un bloque comun claro.
 - Abrir chat nuevo cuando el contexto heredado ya no ayude a decidir y solo añada ruido.
 

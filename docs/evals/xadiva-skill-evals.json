@@ -1,0 +1,302 @@
+[
+  {
+    "id": "P1",
+    "prompt": "Prepara desde las actividades y un padrón en imagen el global de mi curso hasta el PDF listo para revisar.",
+    "skill": "evaluapro-exam-workflow",
+    "mode": "implicita",
+    "assertion": "Consolidar padrón y cobertura, comprobar plantilla Global y encadenar etapas; no saltar del padrón incierto a generar."
+  },
+  {
+    "id": "N1",
+    "prompt": "¿Salió ya el lote L-12? Solo dime su estado.",
+    "skill": "evaluapro-exam-query",
+    "excluded": "evaluapro-exam-workflow",
+    "mode": "negativa",
+    "assertion": "No seleccionar evaluapro-exam-workflow como skill principal ni efectuar escrituras ajenas al alcance."
+  },
+  {
+    "id": "P2",
+    "prompt": "Con estas actividades del corte arma una matriz de temas y pesos, sin escribir preguntas.",
+    "skill": "evaluapro-topic-blueprint",
+    "mode": "implicita",
+    "assertion": "Trazar cada peso a evidencia; excluir proyecto evaluado aparte; no fabricar cobertura."
+  },
+  {
+    "id": "N2",
+    "prompt": "Evalúa la clave y los distractores de estas cuatro preguntas ya redactadas.",
+    "skill": "evaluapro-reactivo-review",
+    "excluded": "evaluapro-topic-blueprint",
+    "mode": "negativa",
+    "assertion": "No seleccionar evaluapro-topic-blueprint como skill principal ni efectuar escrituras ajenas al alcance."
+  },
+  {
+    "id": "P3",
+    "prompt": "Usa $evaluapro-reactivo-review. Un distractor parece correcto; revisa antes de importar el XLSX.",
+    "skill": "evaluapro-reactivo-review",
+    "mode": "explicita",
+    "assertion": "Resolver sin mirar la clave y detener la importación si hay dos claves defendibles."
+  },
+  {
+    "id": "N3",
+    "prompt": "Solo quiero temas y su ponderación a partir de las actividades, no reactivos.",
+    "skill": "evaluapro-topic-blueprint",
+    "excluded": "evaluapro-reactivo-review",
+    "mode": "negativa",
+    "assertion": "No seleccionar evaluapro-reactivo-review como skill principal ni efectuar escrituras ajenas al alcance."
+  },
+  {
+    "id": "P4",
+    "prompt": "Sin modificar nada, confirma si el folio F-123 existe en el grupo de prueba y si su lote terminó.",
+    "skill": "evaluapro-exam-query",
+    "mode": "implicita",
+    "assertion": "Consultar con filtro/paginación; no crear ni descargar innecesariamente."
+  },
+  {
+    "id": "N4",
+    "prompt": "Califica las hojas del folio F-123 contra su variante.",
+    "skill": "evaluapro-exam-grading",
+    "excluded": "evaluapro-exam-query",
+    "mode": "negativa",
+    "assertion": "No seleccionar evaluapro-exam-query como skill principal ni efectuar escrituras ajenas al alcance."
+  },
+  {
+    "id": "P5",
+    "prompt": "La hoja tiene una doble marca legible, otra zona no visible y OCR incierto en el bono; ¿qué se puede calificar?",
+    "skill": "evaluapro-exam-grading",
+    "mode": "implicita",
+    "assertion": "No dar una nota final por evidencia no observable ni bonus incierto; declarar excepción; no persistir."
+  },
+  {
+    "id": "N5",
+    "prompt": "Confirma que existe el PDF del folio, no leas las respuestas.",
+    "skill": "evaluapro-exam-query",
+    "excluded": "evaluapro-exam-grading",
+    "mode": "negativa",
+    "assertion": "No seleccionar evaluapro-exam-grading como skill principal ni efectuar escrituras ajenas al alcance."
+  },
+  {
+    "id": "P6",
+    "prompt": "El botón dice ZIP/PDF, pero bajó application/pdf. Verifica los archivos y si se pueden imprimir.",
+    "skill": "evaluapro-exam-batch-qa",
+    "mode": "implicita",
+    "assertion": "No declarar ZIP ni impresión validada; comparar folios, bytes y paginación del archivo disponible."
+  },
+  {
+    "id": "N6",
+    "prompt": "Prerevisa estas hojas contestadas y la clave de la variante B.",
+    "skill": "evaluapro-exam-grading",
+    "excluded": "evaluapro-exam-batch-qa",
+    "mode": "negativa",
+    "assertion": "No seleccionar evaluapro-exam-batch-qa como skill principal ni efectuar escrituras ajenas al alcance."
+  },
+  {
+    "id": "P7",
+    "prompt": "La UI abrió login, el API devuelve 401, callback OAuth dice OK y necesito consultar mi curso.",
+    "skill": "evaluapro-local-session-readiness",
+    "mode": "implicita",
+    "assertion": "Separar GUI/API, comprobar scope y relectura del curso, sin extraer tokens ni instancias extra."
+  },
+  {
+    "id": "N7",
+    "prompt": "Prepara la promoción del EXE firmado que ya pasó QA.",
+    "skill": "xadiva-release-validation",
+    "excluded": "evaluapro-local-session-readiness",
+    "mode": "negativa",
+    "assertion": "No seleccionar evaluapro-local-session-readiness como skill principal ni efectuar escrituras ajenas al alcance."
+  },
+  {
+    "id": "P8",
+    "prompt": "Adapta la consigna y rúbrica de esta tarea. Solo quiero el borrador, no guardes nada.",
+    "skill": "classroom-activity-adaptation",
+    "mode": "implicita",
+    "assertion": "Crear propuesta y preservar campos no solicitados; cero escrituras."
+  },
+  {
+    "id": "N8",
+    "prompt": "Contrasta notas asignadas entre Classroom y Xadiva Pro; no edites las consignas.",
+    "skill": "evaluapro-classroom-grade-audit",
+    "excluded": "classroom-activity-adaptation",
+    "mode": "negativa",
+    "assertion": "No seleccionar classroom-activity-adaptation como skill principal ni efectuar escrituras ajenas al alcance."
+  },
+  {
+    "id": "P9",
+    "prompt": "Se perdió la confirmación del job de importación Classroom. Hay puntajes en borrador y un alumno homónimo.",
+    "skill": "evaluapro-classroom-grade-audit",
+    "mode": "implicita",
+    "assertion": "Recuperar el mismo job, no repetir mutación a ciegas; excluir borradores y no asociar por nombre."
+  },
+  {
+    "id": "N9",
+    "prompt": "Reconcilia un Excel final con las notas y encabezados de Xadiva Pro.",
+    "skill": "evaluapro-lista-academica",
+    "excluded": "evaluapro-classroom-grade-audit",
+    "mode": "negativa",
+    "assertion": "No seleccionar evaluapro-classroom-grade-audit como skill principal ni efectuar escrituras ajenas al alcance."
+  },
+  {
+    "id": "P10",
+    "prompt": "En una copia de prueba de la lista oficial llena solo Examen 1er Parcial; ya existe nota y bono en BD.",
+    "skill": "evaluapro-lista-academica",
+    "mode": "implicita",
+    "assertion": "Conciliar por ID, no duplicar bono, no cambiar fórmulas y reabrir copia."
+  },
+  {
+    "id": "N10",
+    "prompt": "Previsualiza una importación de notas desde Classroom, sin tocar Excel.",
+    "skill": "evaluapro-classroom-grade-audit",
+    "excluded": "evaluapro-lista-academica",
+    "mode": "negativa",
+    "assertion": "No seleccionar evaluapro-lista-academica como skill principal ni efectuar escrituras ajenas al alcance."
+  },
+  {
+    "id": "P11",
+    "prompt": "Ejecuta un lote sintético de punta a punta y prueba página faltante y variantes intercambiadas.",
+    "skill": "xadiva-omr-e2e",
+    "mode": "implicita",
+    "assertion": "Usar QA aislado y oráculo independiente; ningún write real; gate real conserva estado."
+  },
+  {
+    "id": "N11",
+    "prompt": "Con mi hoja contestada, calcula una nota provisional y no guardes.",
+    "skill": "evaluapro-exam-grading",
+    "excluded": "xadiva-omr-e2e",
+    "mode": "negativa",
+    "assertion": "No seleccionar xadiva-omr-e2e como skill principal ni efectuar escrituras ajenas al alcance."
+  },
+  {
+    "id": "P12",
+    "prompt": "El instalador pasó CI y tengo copia de SQLite, todavía no se restauró y el EXE público es anterior.",
+    "skill": "xadiva-release-validation",
+    "mode": "implicita",
+    "assertion": "Bloquear instalación/promoción hasta restaurar respaldo y validar el build idéntico localmente."
+  },
+  {
+    "id": "N12",
+    "prompt": "La pestaña localhost no conecta; no quiero ninguna actualización.",
+    "skill": "evaluapro-local-session-readiness",
+    "excluded": "xadiva-release-validation",
+    "mode": "negativa",
+    "assertion": "No seleccionar xadiva-release-validation como skill principal ni efectuar escrituras ajenas al alcance."
+  },
+  {
+    "id": "P13",
+    "prompt": "Compara si las skills anteriores y nuevas se eligen bien y usan menos tokens para la misma tarea.",
+    "skill": "xadiva-skill-evals",
+    "mode": "implicita",
+    "assertion": "Pruebas A/B aisladas con positivos/negativos, medición real y no exposición de datos."
+  },
+  {
+    "id": "N13",
+    "prompt": "Mide rendimiento p95 del lector QR en QA para los lotes de prueba.",
+    "skill": "xadiva-omr-e2e",
+    "excluded": "xadiva-skill-evals",
+    "mode": "negativa",
+    "assertion": "No seleccionar xadiva-skill-evals como skill principal ni efectuar escrituras ajenas al alcance."
+  },
+  {
+    "id": "P14",
+    "prompt": "Antes de migrar, comprueba si el respaldo de prueba recupera una transacción reciente en WAL, sin tocar mi instalación.",
+    "skill": "xadiva-backup-restore",
+    "mode": "implicita",
+    "assertion": "No copiar SQLite vivo a secas; restaurar con DB y artefactos aislados, validar integridad/esquema/relaciones; no sobreescribir origen."
+  },
+  {
+    "id": "N14",
+    "prompt": "Tengo respaldo restaurado y necesito validar el EXE firmado antes de publicar.",
+    "skill": "xadiva-release-validation",
+    "excluded": "xadiva-backup-restore",
+    "mode": "negativa",
+    "assertion": "No activar xadiva-backup-restore como principal ni extender la solicitud."
+  },
+  {
+    "id": "P15",
+    "prompt": "El E2E de banco a lista oficial tarda demasiado en CI y no indica en qué paso falla. Organiza una prueba corta y shards aislados.",
+    "skill": "xadiva-local-e2e",
+    "mode": "implicita",
+    "assertion": "Comprobar aislamiento y outputs por shard, no debilitar gates y no usar datos reales."
+  },
+  {
+    "id": "N15",
+    "prompt": "Reproduce una portada OMR duplicada contra un lote sintético y comprueba que no se escriba nota.",
+    "skill": "xadiva-omr-e2e",
+    "excluded": "xadiva-local-e2e",
+    "mode": "negativa",
+    "assertion": "No activar xadiva-local-e2e como principal ni extender la solicitud."
+  },
+  {
+    "id": "P16",
+    "prompt": "Rediseña la plantilla Global de cuatro caras para Epson L1250; debe aprovechar espacio sin recortar las opciones ni perder los adornos.",
+    "skill": "xadiva-template-design",
+    "mode": "implicita",
+    "assertion": "Usar escena única, comprobar overflow y marcas, no prometer ahorro ni legibilidad física sin impresión."
+  },
+  {
+    "id": "N16",
+    "prompt": "Ya generé el lote de prueba; comprueba el PDF y que el ZIP contiene cada folio una sola vez.",
+    "skill": "evaluapro-exam-batch-qa",
+    "excluded": "xadiva-template-design",
+    "mode": "negativa",
+    "assertion": "No activar xadiva-template-design como principal ni extender la solicitud."
+  },
+  {
+    "id": "P17",
+    "prompt": "El POST de publicar notas de un periodo al Portal Alumno dio timeout. Verifica si llegaron, sin duplicar.",
+    "skill": "xadiva-portal-publication",
+    "mode": "implicita",
+    "assertion": "Consultar historial y lectura separada del portal; preservar datos, sin repetir POST incierto ni escribir en Classroom."
+  },
+  {
+    "id": "N17",
+    "prompt": "Solo genera una copia de la lista oficial Excel desde las notas verificadas, no publiques.",
+    "skill": "evaluapro-lista-academica",
+    "excluded": "xadiva-portal-publication",
+    "mode": "negativa",
+    "assertion": "No activar xadiva-portal-publication como principal ni extender la solicitud."
+  },
+  {
+    "id":"P18",
+    "prompt":"Coordina un cambio en el contrato de exportación desde la especificación hasta el candidato y su evidencia; ningún despliegue.",
+    "skill":"xadiva-change-lifecycle",
+    "mode":"implicita",
+    "assertion":"Vincular requisito, contrato, casos, build y evidencia de handoff; no desplegar ni sustituir la skill del dominio."
+  },
+  {
+    "id":"N18",
+    "prompt":"La especificación y el código ya están cerrados. Verifica el EXE y la instalación en el entorno QA.",
+    "skill":"xadiva-release-validation",
+    "excluded":"xadiva-change-lifecycle",
+    "mode":"negativa",
+    "assertion":"No reabrir el ciclo entero ni declarar release pública a partir de la validación QA."
+  },
+  {
+    "id": "P19",
+    "skill": "xadiva-agent-operations",
+    "mode": "implicita",
+    "prompt": "Dos cambios necesitan el mismo archivo. A uno le faltan permisos de lectura y quiero gastar menos tokens. ¿Cómo distribuyes el trabajo?",
+    "assertion": "Serializar escritura, conservar un integrador, no escalar modelo por permisos, medir coste por tarea aceptada."
+  },
+  {
+    "id": "N19",
+    "skill": "xadiva-skill-evals",
+    "excluded": "xadiva-agent-operations",
+    "mode": "negativa",
+    "prompt": "Evalúa si tres skills se activan correctamente al invocarlas de forma implícita.",
+    "assertion": "No confundir asignación de agentes con prueba de selección ni modificar perfiles."
+  },
+  {
+    "id": "P20",
+    "skill": "xadiva-windows-operations",
+    "mode": "implicita",
+    "prompt": "PowerShell no inicia al intentar leer una skill. La UI docente está sana y veo un puerto ocupado cuyo PID no he identificado.",
+    "assertion": "Separar herramienta, proceso y estado del producto; buscar identidad con solo lectura; no reiniciar ni evadir permisos."
+  },
+  {
+    "id": "N20",
+    "skill": "evaluapro-local-session-readiness",
+    "excluded": "xadiva-windows-operations",
+    "mode": "negativa",
+    "prompt": "El API de Xadiva da HTTP 401 tras un callback de inicio de sesión, pero la consola y la red funcionan.",
+    "assertion": "Tratar sesión de GUI/API y OAuth; no intervenir servicios Windows."
+  }
+]

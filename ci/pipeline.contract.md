@@ -1,5 +1,7 @@
 # Pipeline Contract (Platform Agnostic)
 
+Aplica la [política de ingeniería asistida por IA](../docs/POLITICA_INGENIERIA_IA_DORA.md) para aceptar cambios con evidencia y medir el costo total, sin reducir los gates vigentes.
+
 ## Purpose
 Define a single CI/CD contract that any runner can execute 1:1 (GitHub Actions, GitLab CI, Jenkins, Azure, local orchestrator).
 
