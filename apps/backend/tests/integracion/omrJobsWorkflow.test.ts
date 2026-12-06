@@ -7,7 +7,7 @@ import request from 'supertest';
 import express from 'express';
 import QRCode from 'qrcode';
 import { degrees, PDFDocument, rgb, StandardFonts } from 'pdf-lib';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -351,10 +351,116 @@ describe('workflow OMR por jobs', () => {
     expect(inconsistentCandidate?.answerKeySnapshotVerified).toBe(false);
   }, 300_000);
 
-  it('carga detalle, procesa captura, resuelve hoja, finaliza y aísla por docente', async () => {
+  it('finaliza idempotentemente un job persistido que cubre mapa, respuestas e identidad', async () => {
+    const token = await registrar('omr-jobs-finalize-complete@prueba.test');
+    const auth = { Authorization: `Bearer ${token}` };
+    const escenario = await prepararExamen(auth);
+    const sufijoAlumno = Date.now();
+    const alumno = await request(app)
+      .post('/api/alumnos')
+      .set(auth)
+      .send({
+        periodoId: escenario.periodoId,
+        matricula: `CUH${String(sufijoAlumno % 1_000_000_000).padStart(9, '0')}`,
+        nombreCompleto: 'Alumno OMR finalización completa',
+        correo: `omr-finalize-${sufijoAlumno}@prueba.test`,
+        grupo: 'A'
+      })
+      .expect(201);
+    const alumnoId = String(alumno.body.alumno._id);
+    await prisma.examenGenerado.update({ where: { id: escenario.examenId }, data: { alumnoId } });
+
+    const [examen, periodo] = await Promise.all([
+      prisma.examenGenerado.findUniqueOrThrow({ where: { id: escenario.examenId } }),
+      prisma.periodo.findUniqueOrThrow({ where: { id: escenario.periodoId }, select: { docenteId: true } })
+    ]);
+    const mapaOmr = JSON.parse(String(examen.mapaOmr)) as {
+      paginas: Array<{
+        numeroPagina: number;
+        tipoPagina?: string;
+        preguntas: Array<{ numeroPregunta: number }>;
+      }>;
+    };
+    const paginas = mapaOmr.paginas
+      .filter((pagina) => pagina.tipoPagina !== 'reverso-vacio')
+      .map((pagina) => ({
+        sheetSerial: `${examen.folio}-P${pagina.numeroPagina}`,
+        pageIndex: pagina.numeroPagina,
+        ...(pagina.tipoPagina ? { pageType: pagina.tipoPagina } : {}),
+        scanStatus: 'accepted',
+        confidence: 1,
+        autoGradable: true,
+        manualReviewRequired: false,
+        identityResult: { studentId: alumnoId },
+        responses: pagina.preguntas.map((pregunta) => ({
+          numeroPregunta: pregunta.numeroPregunta,
+          opcion: 'A',
+          estadoRespuesta: 'respondida',
+          flags: []
+        })),
+        exceptions: []
+      }));
+    expect(paginas.length).toBeGreaterThan(0);
+
+    const jobId = randomUUID();
+    await prisma.omrScanJob.create({
+      data: {
+        id: jobId,
+        docenteId: periodo.docenteId,
+        periodoId: escenario.periodoId,
+        plantillaId: escenario.plantillaId,
+        estado: 'completed',
+        totalHojas: paginas.length,
+        procesadas: paginas.length,
+        metadata: JSON.stringify({
+          version: 1,
+          assessmentId: escenario.examenId,
+          folio: examen.folio,
+          sourceType: 'image_batch',
+          pages: paginas,
+          errors: [],
+          reviewResolutions: []
+        })
+      }
+    });
+    const calificacionesAntes = await prisma.calificacion.count({ where: { examenGeneradoId: escenario.examenId } });
+
+    const finalizado = await request(app)
+      .post(`/api/omr/jobs/${jobId}/finalize`)
+      .set(auth)
+      .send({});
+    expect(finalizado.status, JSON.stringify(finalizado.body)).toBe(200);
+    expect(finalizado.body.job).toMatchObject({ jobId, status: 'finalized', pagesTotal: paginas.length });
+    expect(finalizado.body.job.summary.finalizedAt).toEqual(expect.any(String));
+
+    const repetido = await request(app)
+      .post(`/api/omr/jobs/${jobId}/finalize`)
+      .set(auth)
+      .send({})
+      .expect(200);
+    expect(repetido.body.job.status).toBe('finalized');
+    expect(repetido.body.job.summary.finalizedAt).toBe(finalizado.body.job.summary.finalizedAt);
+    expect(await prisma.calificacion.count({ where: { examenGeneradoId: escenario.examenId } })).toBe(calificacionesAntes);
+  }, 300_000);
+
+  it('carga detalle, procesa captura, resuelve una hoja y bloquea el cierre con páginas faltantes', async () => {
     const token = await registrar('omr-jobs-a@prueba.test');
     const auth = { Authorization: `Bearer ${token}` };
     const escenario = await prepararExamen(auth);
+    const sufijoAlumno = Date.now();
+    const alumno = await request(app)
+      .post('/api/alumnos')
+      .set(auth)
+      .send({
+        periodoId: escenario.periodoId,
+        matricula: `CUH${String(sufijoAlumno % 1_000_000_000).padStart(9, '0')}`,
+        nombreCompleto: 'Alumno OMR de prueba',
+        correo: `omr-jobs-${sufijoAlumno}@prueba.test`,
+        grupo: 'A'
+      })
+      .expect(201);
+    const alumnoId = String(alumno.body.alumno._id);
+    await prisma.examenGenerado.update({ where: { id: escenario.examenId }, data: { alumnoId } });
 
     const detalle = await request(app)
       .get(`/api/examenes/generados/${escenario.examenId}`)
@@ -414,6 +520,29 @@ describe('workflow OMR por jobs', () => {
       .set(auth)
       .expect(200);
     expect(recuperado.body.job).toMatchObject({ jobId, status: 'completed', pagesTotal: 1 });
+    const examenOmr = await prisma.examenGenerado.findUniqueOrThrow({ where: { id: escenario.examenId } });
+    const mapaOmr = JSON.parse(String(examenOmr.mapaOmr)) as { paginas: Array<{ numeroPagina: number; preguntas: Array<{ numeroPregunta: number }> }> };
+    const preguntasEsperadas = mapaOmr.paginas.find((pagina) => pagina.numeroPagina === 1)!.preguntas.map((pregunta) => pregunta.numeroPregunta);
+    const cierrePendiente = await request(app)
+      .post(`/api/omr/jobs/${jobId}/finalize`)
+      .set(auth)
+      .send({})
+      .expect(409);
+    expect(cierrePendiente.body.error.codigo).toBe('OMR_JOB_PENDIENTE_REVISION');
+    const resolucionIncompleta = await request(app)
+      .post(`/api/omr/jobs/${jobId}/exceptions/${encodeURIComponent(sheetSerial)}/resolve`)
+      .set(auth)
+      .send({
+        resolutionReason: 'La resolución debe cubrir todos los reactivos de la página.',
+        finalIdentity: { studentId: alumnoId },
+        finalResponses: preguntasEsperadas.slice(0, -1).map((numeroPregunta) => ({ numeroPregunta, opcion: 'A' })),
+        overrides: { versionCode: 'A' }
+      })
+      .expect(422);
+    expect(resolucionIncompleta.body.error.codigo).toBe('OMR_REVISION_PREGUNTAS_INCOMPLETA');
+    const sinMutacion = await request(app).get(`/api/omr/jobs/${jobId}`).set(auth).expect(200);
+    expect(sinMutacion.body.job.status).toBe('completed');
+    expect(sinMutacion.body.job.pages[0].scanStatus).toBe(recuperado.body.job.pages[0].scanStatus);
     const listado = await request(app)
       .get(`/api/omr/jobs?generatedAssessmentId=${encodeURIComponent(escenario.examenId)}&status=completed&limite=1`)
       .set(auth)
@@ -428,13 +557,13 @@ describe('workflow OMR por jobs', () => {
       .set(auth)
       .send({
         resolutionReason: 'Validación manual de la hoja',
-        finalIdentity: { studentId: 'ALUMNO-OMR' },
-        finalResponses: [{ numeroPregunta: 1, opcion: 'A' }],
+        finalIdentity: { studentId: alumnoId },
+        finalResponses: preguntasEsperadas.map((numeroPregunta) => ({ numeroPregunta, opcion: 'A' })),
         overrides: { versionCode: 'A' }
       })
       .expect(200);
     expect(resuelto.body.job.pages[0].scanStatus).toBe('accepted');
-    expect(resuelto.body.job.pages[0].identityResult.studentId).toBe('ALUMNO-OMR');
+    expect(resuelto.body.job.pages[0].identityResult.studentId).toBe(alumnoId);
     expect(resuelto.body.job.pages[0].responses[0]).toMatchObject({
       opcion: 'A',
       estadoRespuesta: 'manual_review',
@@ -446,8 +575,11 @@ describe('workflow OMR por jobs', () => {
       .post(`/api/omr/jobs/${jobId}/finalize`)
       .set(auth)
       .send({})
-      .expect(200);
-    expect(finalizado.body.job.status).toBe('finalized');
+      .expect(409);
+    expect(finalizado.body.error.codigo).toBe('OMR_JOB_PENDIENTE_REVISION');
+    expect(finalizado.body.error.detalles.reasonCodes).toContain('OMR_PAGINA_FALTANTE');
+    const sigueAbierto = await request(app).get(`/api/omr/jobs/${jobId}`).set(auth).expect(200);
+    expect(sigueAbierto.body.job.status).toBe('completed');
 
     const segundoToken = await registrar('omr-jobs-b@prueba.test');
     const listaSegundoDocente = await request(app)
@@ -786,7 +918,7 @@ describe('workflow OMR por jobs', () => {
     for (const examen of examenes) {
       const persistido = await prisma.examenGenerado.findUniqueOrThrow({ where: { id: examen._id }, select: { id: true, paginas: true } });
       const paginas = JSON.parse(String(persistido.paginas ?? '[]')) as Array<Record<string, unknown>>;
-      paginas[0] = { ...paginas[0], qrTexto: 'EXAMEN:ALTERADO:P1:TV4:S:AAAAAAAAAAAAAAAAAAAAAA' };
+      paginas[0] = { ...paginas[0], qrTexto: 'EXAMEN:ALTERADO:P1:O1.1.0:S:AAAAAAAAAAAAAAAAAAAAAA' };
       await prisma.examenGenerado.update({ where: { id: examen._id }, data: { paginas: JSON.stringify(paginas) } });
     }
     const hashConFirmaQrObsoleta = await request(app)
