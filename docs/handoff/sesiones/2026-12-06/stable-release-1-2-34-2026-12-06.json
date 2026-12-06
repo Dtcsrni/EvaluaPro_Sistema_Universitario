@@ -2,7 +2,7 @@
   "traceSchemaVersion": "1.0.0",
   "sessionId": "stable-release-1-2-34-2026-12-06",
   "status": "final",
-  "generatedAt": "2026-12-06T09:36:08.155Z",
+  "generatedAt": "2026-12-06T09:43:46.296Z",
   "validationProfile": "quick",
   "agent": {
     "name": "Codex",
@@ -51,6 +51,12 @@
       "summary": "API, UI y broker locales no respondieron y no tenían listeners; falta instalar y verificar el artefacto exacto.",
       "timestamp": "2026-12-06T09:28:18.228Z",
       "status": "pending"
+    },
+    {
+      "type": "correction",
+      "summary": "El contrato PR detectó que la traza nueva no estaba en la allowlist; se añadieron las dos rutas exactas y la prueba focal pasó.",
+      "timestamp": "2026-12-06T09:42:04.821Z",
+      "status": "ok"
     }
   ],
   "files": {
@@ -65,31 +71,10 @@
       "scripts/api/evaluapro-client.mjs"
     ],
     "changed": [
-      "github/workflows/ci-installer-windows.yml",
-      ".github/workflows/release-stable-gate.yml",
-      "apps/backend/package-lock.json",
-      "apps/backend/package.json",
-      "apps/frontend/package-lock.json",
-      "apps/frontend/package.json",
-      "apps/portal_alumno_cloud/package-lock.json",
-      "apps/portal_alumno_cloud/package.json",
-      "config/app-version.json",
-      "config/hub-version.json",
-      "docs/RELEASE_GATE_STABLE.md",
-      "docs/RELEASE_STATUS.md",
-      "docs/contracts/module-contracts.v2.json",
-      "docs/release/version-history.json",
-      "package-lock.json",
-      "package.json",
-      "scripts/api/openapi.json",
-      "scripts/tests/ci-workflow-contract.test.mjs",
-      "scripts/tests/installer-hub-contract.test.mjs",
-      "scripts/tests/installer-hub-lifecycle-contract.test.mjs",
-      "scripts/tests/installer-upgrade-e2e-contract.test.mjs",
-      "docs/handoff/sesiones/2026-12-06/",
-      "docs/specs/SPEC-180_publicacion_estable_por_evidencia.spec.md",
-      "scripts/release/resolve-stable-evidence-candidate.mjs",
-      "scripts/tests/release-stable-evidence-candidate.test.mjs"
+      ".github/workflows/ci-installer-windows.yml",
+      "docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.json",
+      "docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.md",
+      "scripts/tests/ci-workflow-contract.test.mjs"
     ],
     "artifacts": [
       "docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.json",
@@ -213,6 +198,15 @@
       "durationMs": 1987,
       "resultSummary": "8/8 pruebas y registro de exclusiones pasaron.",
       "timestamp": "2026-12-06T09:36:08.155Z"
+    },
+    {
+      "name": "pr_control_allowlist",
+      "command": "node --test --test-name-pattern=\"la deriva posterior al candidato|un bump de versión en main\" scripts/tests/ci-workflow-contract.test.mjs scripts/tests/release-stable-evidence-candidate.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 269,
+      "resultSummary": "2 pruebas focales pasaron; diff --check limpio.",
+      "timestamp": "2026-12-06T09:42:04.821Z"
     }
   ],
   "decisions": [
@@ -227,7 +221,8 @@
     "No se ha empujado ni ejecutado el workflow en GitHub.",
     "Aún no existe instalador firmado verificable para 1.2.34.",
     "La conexión Classroom y evidencia real ligada al candidato están pendientes.",
-    "No hay listener local para instalar y comprobar la versión candidata."
+    "No hay listener local para instalar y comprobar la versión candidata.",
+    "El primer PR inició el build Windows porque las dos rutas de la traza no estaban permitidas; el workflow usa cancelación por concurrencia al actualizar el PR, cuya aplicación debe verificarse."
   ],
   "nextStep": "Completar traceability/handoff y diff check, crear commit y PR, esperar gates GitHub; luego instalar el artefacto exacto, validar Classroom de lectura en Mercadotecnia, generar evidencia y promover solo si Stable Gate termina en Go.",
   "completion": {
@@ -237,7 +232,7 @@
   "repo": {
     "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\stable-release-1-2-34\\EvaluaPro",
     "branch": "codex/stable-release-1-2-34",
-    "commit": "c1cb4c4f",
-    "workingTreeStatus": "M .github/workflows/ci-installer-windows.yml\n M .github/workflows/release-stable-gate.yml\n M apps/backend/package-lock.json\n M apps/backend/package.json\n M apps/frontend/package-lock.json\n M apps/frontend/package.json\n M apps/portal_alumno_cloud/package-lock.json\n M apps/portal_alumno_cloud/package.json\n M config/app-version.json\n M config/hub-version.json\n M docs/RELEASE_GATE_STABLE.md\n M docs/RELEASE_STATUS.md\n M docs/contracts/module-contracts.v2.json\n M docs/release/version-history.json\n M package-lock.json\n M package.json\n M scripts/api/openapi.json\n M scripts/tests/ci-workflow-contract.test.mjs\n M scripts/tests/installer-hub-contract.test.mjs\n M scripts/tests/installer-hub-lifecycle-contract.test.mjs\n M scripts/tests/installer-upgrade-e2e-contract.test.mjs\n?? docs/specs/SPEC-180_publicacion_estable_por_evidencia.spec.md\n?? scripts/release/resolve-stable-evidence-candidate.mjs\n?? scripts/tests/release-stable-evidence-candidate.test.mjs"
+    "commit": "4c36603a",
+    "workingTreeStatus": "M .github/workflows/ci-installer-windows.yml\n M docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.json\n M docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.md\n M scripts/tests/ci-workflow-contract.test.mjs"
   }
 }

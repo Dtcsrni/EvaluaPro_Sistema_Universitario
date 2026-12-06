@@ -4,7 +4,7 @@
 - sessionId: stable-release-1-2-34-2026-12-06
 - parentSessionId: -
 - status: final
-- generatedAt: 2026-12-06T09:36:08.155Z
+- generatedAt: 2026-12-06T09:43:46.296Z
 - validationProfile: quick
 
 ## Agente
@@ -37,6 +37,7 @@
 - [ok] version: Alineadas las proyecciones a 1.2.34 con version:set y SPEC-179 aprobada. (2026-12-06T09:28:18.228Z)
 - [ok] validation: Pruebas de workflow 265/283 sin fallos; ci:policy:audit, lint, typecheck, TDD/SDD, versionado, pipeline y documentación en verde. (2026-12-06T09:28:18.228Z)
 - [pending] runtime: API, UI y broker locales no respondieron y no tenían listeners; falta instalar y verificar el artefacto exacto. (2026-12-06T09:28:18.228Z)
+- [ok] correction: El contrato PR detectó que la traza nueva no estaba en la allowlist; se añadieron las dos rutas exactas y la prueba focal pasó. (2026-12-06T09:42:04.821Z)
 
 ## Archivos leidos
 - .github/workflows/ci-installer-windows.yml
@@ -49,31 +50,10 @@
 - scripts/api/evaluapro-client.mjs
 
 ## Archivos cambiados
-- github/workflows/ci-installer-windows.yml
-- .github/workflows/release-stable-gate.yml
-- apps/backend/package-lock.json
-- apps/backend/package.json
-- apps/frontend/package-lock.json
-- apps/frontend/package.json
-- apps/portal_alumno_cloud/package-lock.json
-- apps/portal_alumno_cloud/package.json
-- config/app-version.json
-- config/hub-version.json
-- docs/RELEASE_GATE_STABLE.md
-- docs/RELEASE_STATUS.md
-- docs/contracts/module-contracts.v2.json
-- docs/release/version-history.json
-- package-lock.json
-- package.json
-- scripts/api/openapi.json
+- .github/workflows/ci-installer-windows.yml
+- docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.json
+- docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.md
 - scripts/tests/ci-workflow-contract.test.mjs
-- scripts/tests/installer-hub-contract.test.mjs
-- scripts/tests/installer-hub-lifecycle-contract.test.mjs
-- scripts/tests/installer-upgrade-e2e-contract.test.mjs
-- docs/handoff/sesiones/2026-12-06/
-- docs/specs/SPEC-180_publicacion_estable_por_evidencia.spec.md
-- scripts/release/resolve-stable-evidence-candidate.mjs
-- scripts/tests/release-stable-evidence-candidate.test.mjs
 
 ## Validacion ejecutada
 - workflow_contracts: `node --test scripts/tests/release-stable-evidence-candidate.test.mjs scripts/tests/ci-workflow-contract.test.mjs scripts/tests/installer-hub-contract.test.mjs scripts/tests/installer-hub-lifecycle-contract.test.mjs scripts/tests/installer-upgrade-e2e-contract.test.mjs` -> ok (exitCode=0, duracionMs=27791)
@@ -102,6 +82,8 @@
   resultado: Todas las especificaciones, incluida SPEC-180, pasaron la auditoría.
 - tdd_enforcement_final: `npm run test:tdd:enforcement:ci` -> ok (exitCode=0, duracionMs=1987)
   resultado: 8/8 pruebas y registro de exclusiones pasaron.
+- pr_control_allowlist: `node --test --test-name-pattern="la deriva posterior al candidato|un bump de versión en main" scripts/tests/ci-workflow-contract.test.mjs scripts/tests/release-stable-evidence-candidate.test.mjs` -> ok (exitCode=0, duracionMs=269)
+  resultado: 2 pruebas focales pasaron; diff --check limpio.
 
 ## Decisiones
 - Mantener la promoción fail-closed: evidencia real debe apuntar al SHA y al artefacto del build firmado exacto.
@@ -116,33 +98,14 @@
 - Aún no existe instalador firmado verificable para 1.2.34.
 - La conexión Classroom y evidencia real ligada al candidato están pendientes.
 - No hay listener local para instalar y comprobar la versión candidata.
+- El primer PR inició el build Windows porque las dos rutas de la traza no estaban permitidas; el workflow usa cancelación por concurrencia al actualizar el PR, cuya aplicación debe verificarse.
 
 ## Estado del arbol
 ```txt
 M .github/workflows/ci-installer-windows.yml
- M .github/workflows/release-stable-gate.yml
- M apps/backend/package-lock.json
- M apps/backend/package.json
- M apps/frontend/package-lock.json
- M apps/frontend/package.json
- M apps/portal_alumno_cloud/package-lock.json
- M apps/portal_alumno_cloud/package.json
- M config/app-version.json
- M config/hub-version.json
- M docs/RELEASE_GATE_STABLE.md
- M docs/RELEASE_STATUS.md
- M docs/contracts/module-contracts.v2.json
- M docs/release/version-history.json
- M package-lock.json
- M package.json
- M scripts/api/openapi.json
+ M docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.json
+ M docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.md
  M scripts/tests/ci-workflow-contract.test.mjs
- M scripts/tests/installer-hub-contract.test.mjs
- M scripts/tests/installer-hub-lifecycle-contract.test.mjs
- M scripts/tests/installer-upgrade-e2e-contract.test.mjs
-?? docs/specs/SPEC-180_publicacion_estable_por_evidencia.spec.md
-?? scripts/release/resolve-stable-evidence-candidate.mjs
-?? scripts/tests/release-stable-evidence-candidate.test.mjs
 ```
 
 ## Siguiente paso recomendado

@@ -1052,6 +1052,8 @@ test('la deriva posterior al candidato se limita a controles exactos y omite E2E
     'scripts/tests/release-stable-evidence-candidate.test.mjs',
     'scripts/release/resolve-stable-evidence-candidate.mjs',
     'docs/specs/SPEC-180_publicacion_estable_por_evidencia.spec.md',
+    'docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.json',
+    'docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.md',
     'docs/specs/SPEC-122_estabilizacion_release_1_2_8.spec.md',
     'docs/VERSIONADO.md',
     'CHANGELOG.md',
