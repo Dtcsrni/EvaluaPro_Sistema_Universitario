@@ -1,5 +1,7 @@
 # AGENTS.md - Sistema EvaluaPro
 
+Aplica la [política de ingeniería asistida por IA](docs/POLITICA_INGENIERIA_IA_DORA.md) para aceptar cambios con evidencia y medir el costo total, sin reducir los gates vigentes.
+
 Guia breve y permanente para agentes que trabajan en este repositorio. Las politicas
 detalladas viven en los documentos enlazados; no duplicarlas aqui.
 

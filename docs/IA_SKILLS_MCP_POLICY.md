@@ -1,5 +1,7 @@
 # Politica de Skills y MCP para EvaluaPro
 
+Aplica la [política de ingeniería asistida por IA](POLITICA_INGENIERIA_IA_DORA.md) para aceptar cambios con evidencia y medir el costo total, sin reducir los gates vigentes.
+
 Guia operativa para seleccionar skills, plugins y MCP en sesiones de agentes sobre EvaluaPro.
 
 ## Objetivo

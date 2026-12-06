@@ -34,6 +34,7 @@ No editar a mano: los cambios se pisan al regenerar.
 - [OPERATIONAL_SAFE_REBOOT_POLICY.md](OPERATIONAL_SAFE_REBOOT_POLICY.md)
 - [PILOTO_DIA0_CHECKLIST.md](PILOTO_DIA0_CHECKLIST.md) — Checklist Operativo Dia 0 (Piloto Hibrido)
 - [POLITICA_ECONOMIA_TOKENS_CODEX.md](POLITICA_ECONOMIA_TOKENS_CODEX.md) — Politica Repo-Local de Economia de Tokens para Codex
+- [POLITICA_INGENIERIA_IA_DORA.md](POLITICA_INGENIERIA_IA_DORA.md) — Política de ingeniería asistida por IA
 - [POLITICA_OPTIMIZACION_RECURSOS.md](POLITICA_OPTIMIZACION_RECURSOS.md) — POLITICA_OPTIMIZACION_RECURSOS
 - [POLITICA_SDD.md](POLITICA_SDD.md) — Política de Spec-Driven Development (SDD)
 - [POLITICA_TDD.md](POLITICA_TDD.md) — Política de Test-Driven Development (TDD)

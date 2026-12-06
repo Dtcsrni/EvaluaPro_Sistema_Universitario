@@ -5,6 +5,8 @@ description: "Coordina un cambio Xadiva Pro de varias etapas: especificación, d
 
 # Ciclo de un cambio Xadiva Pro
 
+Aplica la [política de ingeniería asistida por IA](../../../docs/POLITICA_INGENIERIA_IA_DORA.md) para aceptar cambios con evidencia y medir el costo total, sin reducir los gates vigentes.
+
 Usa este flujo si el cambio atraviesa etapas o necesita traspaso; para una tarea puntual, elige solo su skill de especialidad. No conviertas una petición de diseño en autorización de construir, instalar o publicar.
 
 1. **Especificar:** fija resultado observable, alcance/no alcance, responsables, interfaces, riesgos, recuperación y casos de aceptación. Usa la spec versionada y el formato SDD vigente; liga requisitos a pruebas. Cuando no hay evidencia de aceptación, conserva el estado de borrador.

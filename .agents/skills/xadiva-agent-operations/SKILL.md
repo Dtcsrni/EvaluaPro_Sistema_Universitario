@@ -5,6 +5,8 @@ description: "Organiza la operación de agentes de IA para Xadiva Pro: asignaci�
 
 # Operación de agentes de Xadiva Pro
 
+Aplica la [política de ingeniería asistida por IA](../../../docs/POLITICA_INGENIERIA_IA_DORA.md) para aceptar cambios con evidencia y medir el costo total, sin reducir los gates vigentes.
+
 Usa esta guía al repartir trabajo, decidir modelo/esfuerzo o retomar una tarea de otro agente. Para el ciclo de un cambio usa `xadiva-change-lifecycle`; para medir si una skill funciona, `xadiva-skill-evals`. No inventes controles de modelo que la interfaz no expone.
 
 1. **Enmarca.** Fija resultado, exclusiones, base/commit, entorno, responsable, prueba de aceptación, acceso mínimo y tope razonable de intentos. Urgentes primero los bloqueos de estabilidad. No paralelices dependencias, recursos compartidos ni una misma zona de escritura. Un integrador; asigna zonas y artefactos sin solapamiento, y no abras más frentes de los que puedas revisar.
