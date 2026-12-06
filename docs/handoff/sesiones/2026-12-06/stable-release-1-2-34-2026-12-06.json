@@ -2,7 +2,7 @@
   "traceSchemaVersion": "1.0.0",
   "sessionId": "stable-release-1-2-34-2026-12-06",
   "status": "final",
-  "generatedAt": "2026-12-06T09:43:46.296Z",
+  "generatedAt": "2026-12-06T10:04:40.251Z",
   "validationProfile": "quick",
   "agent": {
     "name": "Codex",
@@ -57,6 +57,30 @@
       "summary": "El contrato PR detectó que la traza nueva no estaba en la allowlist; se añadieron las dos rutas exactas y la prueba focal pasó.",
       "timestamp": "2026-12-06T09:42:04.821Z",
       "status": "ok"
+    },
+    {
+      "type": "diagnostic",
+      "summary": "Reproducido el fallo CI: huella embebida b0f518b2 no coincide con el hash actual cd0ec0ee después del bump de versión.",
+      "timestamp": "2026-12-06T10:01:34.432Z",
+      "status": "ok"
+    },
+    {
+      "type": "correction",
+      "summary": "Regenerado evaluatorCodeFingerprint.ts con el generador oficial; fingerprint check y política OMR pasan.",
+      "timestamp": "2026-12-06T10:01:34.432Z",
+      "status": "ok"
+    },
+    {
+      "type": "implementation",
+      "summary": "version:set y version:sync regeneran la huella OMR; version:check la valida. Se añadió prueba TDD de CLI.",
+      "timestamp": "2026-12-06T10:01:34.432Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "La auditoría local de políticas quedó verde; el compilador TypeScript directo del portal también pasó. El comando root typecheck conserva el fallo EPERM de Prisma generate.",
+      "timestamp": "2026-12-06T10:03:41.413Z",
+      "status": "ok"
     }
   ],
   "files": {
@@ -68,13 +92,22 @@
       "docs/RELEASE_STATUS.md",
       "docs/POLITICA_SDD.md",
       "scripts/release/resolve-stable-evidence-candidate.mjs",
-      "scripts/api/evaluapro-client.mjs"
+      "scripts/api/evaluapro-client.mjs",
+      "scripts/version-management.mjs",
+      "scripts/tests/version-management.test.mjs",
+      "apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts",
+      "apps/backend/scripts/omr-evaluator-code-hash.mjs",
+      "docs/specs/SPEC-164_cross_spawn_critical_advisory.spec.md",
+      "docs/specs/SPEC-180_publicacion_estable_por_evidencia.spec.md"
     ],
     "changed": [
-      ".github/workflows/ci-installer-windows.yml",
+      "apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts",
       "docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.json",
       "docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.md",
-      "scripts/tests/ci-workflow-contract.test.mjs"
+      "docs/specs/SPEC-180_publicacion_estable_por_evidencia.spec.md",
+      "package.json",
+      "scripts/tests/version-management.test.mjs",
+      "scripts/version-management.mjs"
     ],
     "artifacts": [
       "docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.json",
@@ -207,6 +240,150 @@
       "durationMs": 269,
       "resultSummary": "2 pruebas focales pasaron; diff --check limpio.",
       "timestamp": "2026-12-06T09:42:04.821Z"
+    },
+    {
+      "name": "version_cli_red",
+      "command": "node --test --test-name-pattern=el-CLI-de-version-regenera scripts/tests/version-management.test.mjs",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 1000,
+      "resultSummary": "Fallo esperado TDD: la regresion reprodujo que el CLI no generaba evaluatorCodeFingerprint.ts.",
+      "timestamp": "2026-12-06T10:01:34.432Z"
+    },
+    {
+      "name": "version_omr_policy",
+      "command": "npm run test:version:policy && npm run test:omr:version-policy",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 8500,
+      "resultSummary": "version:check con huella vigente; version management 10/10 y política OMR 9/9.",
+      "timestamp": "2026-12-06T10:01:34.432Z"
+    },
+    {
+      "name": "release_policy_after_fix",
+      "command": "npm run test:release:policy",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 11000,
+      "resultSummary": "La suite local de release/promotion terminó con exit 0; 86 pruebas de promoción pasaron.",
+      "timestamp": "2026-12-06T10:01:34.432Z"
+    },
+    {
+      "name": "sdd_audit_after_fix",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 5000,
+      "resultSummary": "Todas las specs cumplen SDD, incluida la matriz REQ-008 de SPEC-180.",
+      "timestamp": "2026-12-06T10:01:34.432Z"
+    },
+    {
+      "name": "docs_check_after_fix",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1500,
+      "resultSummary": "docs:check OK.",
+      "timestamp": "2026-12-06T10:01:34.432Z"
+    },
+    {
+      "name": "tdd_enforcement_after_fix",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2200,
+      "resultSummary": "8 pruebas de enforcement y deuda de exclusiones de cobertura pasaron.",
+      "timestamp": "2026-12-06T10:01:34.432Z"
+    },
+    {
+      "name": "pipeline_contract_sandbox",
+      "command": "npm run pipeline:contract:check",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 1000,
+      "resultSummary": "Primer intento bajo sandbox: EPERM al crear fixtures temporales; no fue un fallo del contrato.",
+      "timestamp": "2026-12-06T10:01:34.432Z"
+    },
+    {
+      "name": "pipeline_contract_retry",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3700,
+      "resultSummary": "Repetido con acceso local al tmp del worktree: 94/94 pruebas y pipeline contract OK.",
+      "timestamp": "2026-12-06T10:01:34.432Z"
+    },
+    {
+      "name": "lint_sandbox",
+      "command": "npm run lint",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 1000,
+      "resultSummary": "Primer intento: faltaba eslint-plugin-react en el node_modules enlazado del worktree.",
+      "timestamp": "2026-12-06T10:01:34.432Z"
+    },
+    {
+      "name": "lint_retry",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 17500,
+      "resultSummary": "Lint de backend, frontend y portal pasó con junctions temporales a tres plugins ya instalados; junctions retirados tras verificar sus destinos.",
+      "timestamp": "2026-12-06T10:01:34.432Z"
+    },
+    {
+      "name": "typecheck_after_fix",
+      "command": "npm run typecheck",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 8000,
+      "resultSummary": "Backend y frontend avanzaron; portal falló al regenerar Prisma por EPERM unlink en apps/portal_alumno_cloud/src/infraestructura/baseDatos/generado/cliente/client.ts.",
+      "timestamp": "2026-12-06T10:01:34.432Z"
+    },
+    {
+      "name": "regression_cli_green",
+      "command": "node --test --test-name-pattern=el-CLI-de-version-regenera scripts/tests/version-management.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 500,
+      "resultSummary": "Prueba CLI pasó tras integrar regeneración automática para set y sync.",
+      "timestamp": "2026-12-06T10:01:34.432Z"
+    },
+    {
+      "name": "trace_refresh",
+      "command": "generateHandoffReport(sessionId=stable-release-1-2-34-2026-12-06, profile=quick)",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Traza regenerada con el esquema canónico; la verificación completa del envelope se ejecuta aparte.",
+      "timestamp": "2026-12-06T10:01:34.432Z"
+    },
+    {
+      "name": "ci_policy_audit_after_fix",
+      "command": "npm run ci:policy:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 12000,
+      "resultSummary": "Auditoría local integral de pipeline, toolchain, release/versionado, seguridad, SDD, trazabilidad, handoff, Caveman y SDD terminó exit 0.",
+      "timestamp": "2026-12-06T10:03:41.413Z"
+    },
+    {
+      "name": "portal_typecheck_direct",
+      "command": "node ../../node_modules/@typescript/native/bin/tsc --noEmit --project tsconfig.json --pretty false (apps/portal_alumno_cloud)",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 900,
+      "resultSummary": "Compilación TypeScript del portal pasó sin regenerar Prisma Client.",
+      "timestamp": "2026-12-06T10:03:41.413Z"
+    },
+    {
+      "name": "docs_check_after_spec_update",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3900,
+      "resultSummary": "docs:check OK después de actualizar la matriz de SPEC-180.",
+      "timestamp": "2026-12-06T10:03:41.413Z"
     }
   ],
   "decisions": [
@@ -218,13 +395,12 @@
     "La versión local 1.2.33 se observó en la captura; el runtime está detenido al momento del preflight."
   ],
   "risks": [
-    "No se ha empujado ni ejecutado el workflow en GitHub.",
-    "Aún no existe instalador firmado verificable para 1.2.34.",
-    "La conexión Classroom y evidencia real ligada al candidato están pendientes.",
-    "No hay listener local para instalar y comprobar la versión candidata.",
-    "El primer PR inició el build Windows porque las dos rutas de la traza no estaban permitidas; el workflow usa cancelación por concurrencia al actualizar el PR, cuya aplicación debe verificarse."
+    "CI remoto del PR aún debe reejecutarse sobre el SHA corregido; su fallo observado pertenece a la huella obsoleta previa.",
+    "npm run typecheck falló solo en prisma generate del portal por EPERM unlink; backend y frontend completaron sus pasos, y el tsc directo del portal pasó.",
+    "Release No-Go hasta contar con candidato Windows firmado, QA/rollback del SHA exacto, Classroom real de solo lectura ligada al candidato, y verificación de instalación/runtime.",
+    "El runtime local no tenía listeners API 4000, UI 4173 ni broker 4519 en el preflight anterior."
   ],
-  "nextStep": "Completar traceability/handoff y diff check, crear commit y PR, esperar gates GitHub; luego instalar el artefacto exacto, validar Classroom de lectura en Mercadotecnia, generar evidencia y promover solo si Stable Gate termina en Go.",
+  "nextStep": "Verificar diff, hacer commit y push selectivo, revisar CI del nuevo SHA; después promover a main, generar el candidato firmado, instalarlo con respaldo y completar Classroom de solo lectura antes de publicar.",
   "completion": {
     "isComplete": true,
     "pendingFields": []
@@ -232,7 +408,7 @@
   "repo": {
     "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\stable-release-1-2-34\\EvaluaPro",
     "branch": "codex/stable-release-1-2-34",
-    "commit": "4c36603a",
-    "workingTreeStatus": "M .github/workflows/ci-installer-windows.yml\n M docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.json\n M docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.md\n M scripts/tests/ci-workflow-contract.test.mjs"
+    "commit": "3fdfaaa6",
+    "workingTreeStatus": "M apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts\n M docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.json\n M docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.md\n M docs/specs/SPEC-180_publicacion_estable_por_evidencia.spec.md\n M package.json\n M scripts/tests/version-management.test.mjs\n M scripts/version-management.mjs"
   }
 }

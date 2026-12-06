@@ -4,7 +4,7 @@
 - sessionId: stable-release-1-2-34-2026-12-06
 - parentSessionId: -
 - status: final
-- generatedAt: 2026-12-06T09:43:46.296Z
+- generatedAt: 2026-12-06T10:04:40.251Z
 - validationProfile: quick
 
 ## Agente
@@ -38,6 +38,10 @@
 - [ok] validation: Pruebas de workflow 265/283 sin fallos; ci:policy:audit, lint, typecheck, TDD/SDD, versionado, pipeline y documentación en verde. (2026-12-06T09:28:18.228Z)
 - [pending] runtime: API, UI y broker locales no respondieron y no tenían listeners; falta instalar y verificar el artefacto exacto. (2026-12-06T09:28:18.228Z)
 - [ok] correction: El contrato PR detectó que la traza nueva no estaba en la allowlist; se añadieron las dos rutas exactas y la prueba focal pasó. (2026-12-06T09:42:04.821Z)
+- [ok] diagnostic: Reproducido el fallo CI: huella embebida b0f518b2 no coincide con el hash actual cd0ec0ee después del bump de versión. (2026-12-06T10:01:34.432Z)
+- [ok] correction: Regenerado evaluatorCodeFingerprint.ts con el generador oficial; fingerprint check y política OMR pasan. (2026-12-06T10:01:34.432Z)
+- [ok] implementation: version:set y version:sync regeneran la huella OMR; version:check la valida. Se añadió prueba TDD de CLI. (2026-12-06T10:01:34.432Z)
+- [ok] validation: La auditoría local de políticas quedó verde; el compilador TypeScript directo del portal también pasó. El comando root typecheck conserva el fallo EPERM de Prisma generate. (2026-12-06T10:03:41.413Z)
 
 ## Archivos leidos
 - .github/workflows/ci-installer-windows.yml
@@ -48,12 +52,21 @@
 - docs/POLITICA_SDD.md
 - scripts/release/resolve-stable-evidence-candidate.mjs
 - scripts/api/evaluapro-client.mjs
+- scripts/version-management.mjs
+- scripts/tests/version-management.test.mjs
+- apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts
+- apps/backend/scripts/omr-evaluator-code-hash.mjs
+- docs/specs/SPEC-164_cross_spawn_critical_advisory.spec.md
+- docs/specs/SPEC-180_publicacion_estable_por_evidencia.spec.md
 
 ## Archivos cambiados
-- .github/workflows/ci-installer-windows.yml
+- apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts
 - docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.json
 - docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.md
-- scripts/tests/ci-workflow-contract.test.mjs
+- docs/specs/SPEC-180_publicacion_estable_por_evidencia.spec.md
+- package.json
+- scripts/tests/version-management.test.mjs
+- scripts/version-management.mjs
 
 ## Validacion ejecutada
 - workflow_contracts: `node --test scripts/tests/release-stable-evidence-candidate.test.mjs scripts/tests/ci-workflow-contract.test.mjs scripts/tests/installer-hub-contract.test.mjs scripts/tests/installer-hub-lifecycle-contract.test.mjs scripts/tests/installer-upgrade-e2e-contract.test.mjs` -> ok (exitCode=0, duracionMs=27791)
@@ -84,6 +97,38 @@
   resultado: 8/8 pruebas y registro de exclusiones pasaron.
 - pr_control_allowlist: `node --test --test-name-pattern="la deriva posterior al candidato|un bump de versión en main" scripts/tests/ci-workflow-contract.test.mjs scripts/tests/release-stable-evidence-candidate.test.mjs` -> ok (exitCode=0, duracionMs=269)
   resultado: 2 pruebas focales pasaron; diff --check limpio.
+- version_cli_red: `node --test --test-name-pattern=el-CLI-de-version-regenera scripts/tests/version-management.test.mjs` -> falla (exitCode=1, duracionMs=1000)
+  resultado: Fallo esperado TDD: la regresion reprodujo que el CLI no generaba evaluatorCodeFingerprint.ts.
+- version_omr_policy: `npm run test:version:policy && npm run test:omr:version-policy` -> ok (exitCode=0, duracionMs=8500)
+  resultado: version:check con huella vigente; version management 10/10 y política OMR 9/9.
+- release_policy_after_fix: `npm run test:release:policy` -> ok (exitCode=0, duracionMs=11000)
+  resultado: La suite local de release/promotion terminó con exit 0; 86 pruebas de promoción pasaron.
+- sdd_audit_after_fix: `npm run sdd:audit` -> ok (exitCode=0, duracionMs=5000)
+  resultado: Todas las specs cumplen SDD, incluida la matriz REQ-008 de SPEC-180.
+- docs_check_after_fix: `npm run docs:check` -> ok (exitCode=0, duracionMs=1500)
+  resultado: docs:check OK.
+- tdd_enforcement_after_fix: `npm run test:tdd:enforcement:ci` -> ok (exitCode=0, duracionMs=2200)
+  resultado: 8 pruebas de enforcement y deuda de exclusiones de cobertura pasaron.
+- pipeline_contract_sandbox: `npm run pipeline:contract:check` -> falla (exitCode=1, duracionMs=1000)
+  resultado: Primer intento bajo sandbox: EPERM al crear fixtures temporales; no fue un fallo del contrato.
+- pipeline_contract_retry: `npm run pipeline:contract:check` -> ok (exitCode=0, duracionMs=3700)
+  resultado: Repetido con acceso local al tmp del worktree: 94/94 pruebas y pipeline contract OK.
+- lint_sandbox: `npm run lint` -> falla (exitCode=1, duracionMs=1000)
+  resultado: Primer intento: faltaba eslint-plugin-react en el node_modules enlazado del worktree.
+- lint_retry: `npm run lint` -> ok (exitCode=0, duracionMs=17500)
+  resultado: Lint de backend, frontend y portal pasó con junctions temporales a tres plugins ya instalados; junctions retirados tras verificar sus destinos.
+- typecheck_after_fix: `npm run typecheck` -> falla (exitCode=1, duracionMs=8000)
+  resultado: Backend y frontend avanzaron; portal falló al regenerar Prisma por EPERM unlink en apps/portal_alumno_cloud/src/infraestructura/baseDatos/generado/cliente/client.ts.
+- regression_cli_green: `node --test --test-name-pattern=el-CLI-de-version-regenera scripts/tests/version-management.test.mjs` -> ok (exitCode=0, duracionMs=500)
+  resultado: Prueba CLI pasó tras integrar regeneración automática para set y sync.
+- trace_refresh: `generateHandoffReport(sessionId=stable-release-1-2-34-2026-12-06, profile=quick)` -> ok (exitCode=0, duracionMs=0)
+  resultado: Traza regenerada con el esquema canónico; la verificación completa del envelope se ejecuta aparte.
+- ci_policy_audit_after_fix: `npm run ci:policy:audit` -> ok (exitCode=0, duracionMs=12000)
+  resultado: Auditoría local integral de pipeline, toolchain, release/versionado, seguridad, SDD, trazabilidad, handoff, Caveman y SDD terminó exit 0.
+- portal_typecheck_direct: `node ../../node_modules/@typescript/native/bin/tsc --noEmit --project tsconfig.json --pretty false (apps/portal_alumno_cloud)` -> ok (exitCode=0, duracionMs=900)
+  resultado: Compilación TypeScript del portal pasó sin regenerar Prisma Client.
+- docs_check_after_spec_update: `npm run docs:check` -> ok (exitCode=0, duracionMs=3900)
+  resultado: docs:check OK después de actualizar la matriz de SPEC-180.
 
 ## Decisiones
 - Mantener la promoción fail-closed: evidencia real debe apuntar al SHA y al artefacto del build firmado exacto.
@@ -94,22 +139,24 @@
 - La versión local 1.2.33 se observó en la captura; el runtime está detenido al momento del preflight.
 
 ## Riesgos abiertos
-- No se ha empujado ni ejecutado el workflow en GitHub.
-- Aún no existe instalador firmado verificable para 1.2.34.
-- La conexión Classroom y evidencia real ligada al candidato están pendientes.
-- No hay listener local para instalar y comprobar la versión candidata.
-- El primer PR inició el build Windows porque las dos rutas de la traza no estaban permitidas; el workflow usa cancelación por concurrencia al actualizar el PR, cuya aplicación debe verificarse.
+- CI remoto del PR aún debe reejecutarse sobre el SHA corregido; su fallo observado pertenece a la huella obsoleta previa.
+- npm run typecheck falló solo en prisma generate del portal por EPERM unlink; backend y frontend completaron sus pasos, y el tsc directo del portal pasó.
+- Release No-Go hasta contar con candidato Windows firmado, QA/rollback del SHA exacto, Classroom real de solo lectura ligada al candidato, y verificación de instalación/runtime.
+- El runtime local no tenía listeners API 4000, UI 4173 ni broker 4519 en el preflight anterior.
 
 ## Estado del arbol
 ```txt
-M .github/workflows/ci-installer-windows.yml
+M apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts
  M docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.json
  M docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.md
- M scripts/tests/ci-workflow-contract.test.mjs
+ M docs/specs/SPEC-180_publicacion_estable_por_evidencia.spec.md
+ M package.json
+ M scripts/tests/version-management.test.mjs
+ M scripts/version-management.mjs
 ```
 
 ## Siguiente paso recomendado
-- Completar traceability/handoff y diff check, crear commit y PR, esperar gates GitHub; luego instalar el artefacto exacto, validar Classroom de lectura en Mercadotecnia, generar evidencia y promover solo si Stable Gate termina en Go.
+- Verificar diff, hacer commit y push selectivo, revisar CI del nuevo SHA; después promover a main, generar el candidato firmado, instalarlo con respaldo y completar Classroom de solo lectura antes de publicar.
 
 ## Artefactos generados
 - docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.json

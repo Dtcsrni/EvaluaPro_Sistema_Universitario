@@ -80,7 +80,7 @@
     "test:wix:policy": "node --test scripts/tests/wix-version-policy.test.mjs",
     "test:wix:bundle": "node --test scripts/tests/wix-bundle-build.test.mjs",
     "test:ruleset:policy": "node --test scripts/tests/ruleset-main.test.mjs",
-    "version:check": "node scripts/version-management.mjs check",
+    "version:check": "npm -C apps/backend run omr:fingerprint:check && node scripts/version-management.mjs check",
     "version:sync": "node scripts/version-management.mjs sync",
     "version:set": "node scripts/version-management.mjs set",
     "test:version:policy": "npm run version:check && node --test scripts/tests/version-management.test.mjs scripts/tests/build-identity.test.mjs",

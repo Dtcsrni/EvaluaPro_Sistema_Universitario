@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 
@@ -249,20 +250,36 @@ async function writeJsonBatch(entries) {
   }
 }
 
+function regenerarHuellaOmr(root) {
+  const generator = path.join(root, 'apps/backend/scripts/omr-evaluator-code-hash.mjs');
+  const result = spawnSync(process.execPath, [generator, '--write'], {
+    cwd: root,
+    encoding: 'utf8'
+  });
+  if (result.error || result.status !== 0) {
+    const detail = result.error?.message || result.stderr?.trim() || `exit ${result.status}`;
+    throw new Error(`No se pudo regenerar la huella OMR después de sincronizar versiones: ${detail}.`);
+  }
+}
+
 async function main() {
   const [command, requestedVersion] = process.argv.slice(2);
   const args = process.argv.slice(2);
+  const root = process.cwd();
   const option = (name) => args.find((value) => value.startsWith(`--${name}=`))?.slice(name.length + 3);
   if (command === 'check') {
     process.stdout.write(`Versiones alineadas: ${await verificarVersiones()}\n`);
   } else if (command === 'sync' && !requestedVersion) {
-    process.stdout.write(`Destinos sincronizados desde package.json: ${await aplicarVersion()}\n`);
+    const version = await aplicarVersion(root);
+    regenerarHuellaOmr(root);
+    process.stdout.write(`Destinos sincronizados desde package.json: ${version}\n`);
   } else if (command === 'set' && requestedVersion) {
-    const version = await aplicarVersion(process.cwd(), requestedVersion, {
+    const version = await aplicarVersion(root, requestedVersion, {
       impact: option('impact'),
       specId: option('spec'),
       reason: option('reason')
     });
+    regenerarHuellaOmr(root);
     process.stdout.write(`Candidata de versión alineada: ${version}\n`);
   } else {
     throw new Error('Uso: node scripts/version-management.mjs check | sync | set MAJOR.MINOR.PATCH[-alpha|beta|rc.N] --impact=major|minor|patch|prerelease|promotion --spec=SPEC-NNN --reason="justificación"');
