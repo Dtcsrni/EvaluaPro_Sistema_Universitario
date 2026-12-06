@@ -516,7 +516,7 @@ test('upgrade E2E verifica keyring OMR instalado sin exponer secretos', () => {
 });
 
 test('CI descarga y verifica el baseline v1.2.3 oficial y lo pasa al runner upgrade', () => {
-  assert.match(workflow, /- name: Determinar si aplica upgrade desde v1\.2\.3\s+id: upgrade_gate\s+if: github\.event_name == 'pull_request' \|\| startsWith\(github\.ref, 'refs\/tags\/hub-v'\) \|\| github\.event_name == 'workflow_dispatch'/);
+  assert.match(workflow, /- name: Determinar si aplica upgrade desde v1\.2\.3\s+id: upgrade_gate\s+if: github\.event_name == 'pull_request' \|\| startsWith\(github\.ref, 'refs\/tags\/hub-v'\) \|\| github\.event_name == 'workflow_dispatch' \|\| \(github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'\)/);
   assert.match(workflow, /releases\/download\/v1\.2\.3\/' \+ \$baselineName/);
   assert.match(workflow, /\$baselineName = 'EvaluaPro-InstallerHub-docente-local-v1\.2\.3\.exe'/);
   assert.match(workflow, /\$baselineVersion = \[version\]'1\.2\.3'/);
@@ -705,7 +705,7 @@ test('la E2E completa del borrador instala WiX para extraer el baseline', () => 
 });
 
 test('las PR ejecutan y conservan la E2E GUI real del Installer Hub y la descarga PDF en Edge', () => {
-  const pullRequestGate = /github\.event_name\s*==\s*'pull_request'\s*\|\|\s*startsWith\(github\.ref,\s*'refs\/tags\/hub-v'\)\s*\|\|\s*github\.event_name\s*==\s*'workflow_dispatch'/;
+  const pullRequestGate = /github\.event_name\s*==\s*'pull_request'\s*\|\|\s*startsWith\(github\.ref,\s*'refs\/tags\/hub-v'\)\s*\|\|\s*github\.event_name\s*==\s*'workflow_dispatch'\s*\|\|\s*\(github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'\)/;
   for (const stepName of [
     'Instalar Chromium para la E2E docente completa',
     'Instalar Microsoft Edge para validar el PDF en GUI',
@@ -759,6 +759,6 @@ test('el build candidato y QA caben en la ventana del gate estable previo a publ
   assert.ok(tagAttempts * 30 / 60 >= releaseWindow, 'tag guard debe esperar build/E2E y publicación');
   assert.ok(tagTimeout >= tagAttempts * 30 / 60 + 10, 'timeout del tag guard debe incluir margen');
   assert.ok(stableTimeout >= installerBuildTimeout + 90, 'gate estable debe dejar margen para build candidato y QA completa');
-  assert.match(stableGate, /run-id:\s*\$\{\{ inputs\.candidate_run_id \}\}/);
+  assert.match(stableGate, /run-id:\s*\$\{\{ steps\.candidate\.outputs\.installer_run_id \}\}/);
   assert.doesNotMatch(stableGate.slice(0, stableGate.indexOf('validate-stable-promotion.mjs')), /gh release download/);
 });

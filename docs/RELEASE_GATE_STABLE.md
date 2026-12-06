@@ -17,7 +17,9 @@ Se promueve a estable solo si se cumplen todos:
 Si falla cualquier punto: **No-Go**.
 
 Automatizacion bloqueante:
-- workflow `.github/workflows/release-stable-gate.yml` (`workflow_dispatch`).
+- `.github/workflows/ci-installer-windows.yml` genera, ante un push aplicable a `main`, un candidato firmado y su E2E completa ligados al SHA del push. Ese evento conserva el artefacto inmutable y no crea tags ni publica releases.
+- Un push a `main` que añade `docs/release/evidencias/<version>/classroom-e2e-real.json` activa `.github/workflows/release-stable-gate.yml`. El gate toma el SHA de `manifest.json`, exige un único `CI Installer Windows` exitoso de tipo `push` en `main` para ese SHA y un único artefacto vigente `installer-windows`; cualquier ausencia o ambigüedad produce No-Go.
+- Después de Go, el gate solicita la publicación reutilizando el `run_id` y el artefacto ya validados. El flujo no recompila el candidato. `workflow_dispatch` permanece disponible como alternativa con SHA y `run_id` explícitos.
 - script orquestador: `npm run release:validate:stable -- --version=<version>`.
 
 ## QA automatizada obligatoria

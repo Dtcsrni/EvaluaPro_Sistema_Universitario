@@ -1,7 +1,7 @@
 {
   "name": "evaluapro",
   "description": "Plataforma para evaluación universitaria: generación de exámenes en PDF, vinculación por QR, calificación asistida (OMR) y operación docente local nativa.",
-  "version": "1.2.33",
+  "version": "1.2.34",
   "author": {
     "name": "I.S.C. Erick Renato Vega Ceron",
     "email": "armsystechno@gmail.com"
@@ -84,7 +84,7 @@
     "version:sync": "node scripts/version-management.mjs sync",
     "version:set": "node scripts/version-management.mjs set",
     "test:version:policy": "npm run version:check && node --test scripts/tests/version-management.test.mjs scripts/tests/build-identity.test.mjs",
-    "test:release:policy": "npm run test:version:policy && node --test scripts/tests/release-ci-candidate.test.mjs scripts/tests/release-evidence-contract.test.mjs scripts/tests/release-stable-promotion.test.mjs scripts/tests/installer-release-manifest.test.mjs scripts/tests/installer-release-prepare.test.mjs scripts/tests/release-beta-promotion.test.mjs scripts/tests/plan-beta-cleanup.test.mjs scripts/tests/classroom-e2e-evidence.test.mjs scripts/tests/classroom-doctor.test.mjs scripts/tests/release-generated-architecture.test.mjs",
+    "test:release:policy": "npm run test:version:policy && node --test scripts/tests/release-ci-candidate.test.mjs scripts/tests/release-evidence-contract.test.mjs scripts/tests/release-stable-promotion.test.mjs scripts/tests/installer-release-manifest.test.mjs scripts/tests/installer-release-prepare.test.mjs scripts/tests/release-beta-promotion.test.mjs scripts/tests/plan-beta-cleanup.test.mjs scripts/tests/classroom-e2e-evidence.test.mjs scripts/tests/classroom-doctor.test.mjs scripts/tests/release-stable-evidence-candidate.test.mjs scripts/tests/release-generated-architecture.test.mjs",
     "test:security:policy": "node --test scripts/tests/security-workflow-policy.test.mjs scripts/tests/signature-doctor.test.mjs",
     "test:signing:doctor": "node --test scripts/tests/signature-doctor.test.mjs",
     "test:ia:traceability": "node --test scripts/tests/ia-traceability.test.mjs",
