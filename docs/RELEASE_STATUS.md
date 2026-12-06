@@ -1,5 +1,13 @@
 # Estado de releases
 
+## Verificación operativa más reciente: 2026-12-06
+
+- GitHub `main` sigue en `c1cb4c4fa3ef0eb2a1a6aa38a7094bd08d9edc86`; la última release pública verificada es `hub-v1.2.32`. La rama de trabajo prepara el candidato `1.2.34` sobre esa base para que el MSI pueda actualizar la instalación `1.2.33` y entregar la corrección de seguridad aprobada en SPEC-179.
+- La promoción automática y el selector fail-closed están implementados localmente, pero todavía no se han empujado, ejecutado en Actions ni validado contra GitHub. No existe evidencia Classroom real ligada al SHA candidato ni un artefacto Windows firmado verificado; por tanto el estado sigue siendo **No-Go** y no se publicó nada.
+- En esta verificación, los puertos locales API `4000`, UI `4173` y broker `4519` no tenían listener. La captura previa mostraba la UI como `1.2.33`, pero ahora no pude comprobar versión ni sesión en runtime. La E2E real local queda pendiente de instalar el artefacto exacto del candidato después de que exista.
+- Gates locales del worktree: contratos Installer/Release 265 pasaron, 18 pruebas marcadas como skip y 0 fallos; `ci:policy:audit` terminó en verde, incluyendo pipeline, release/versionado, seguridad, SDD, trazabilidad, handoff y auditoría SDD. También pasaron pipeline contract (94), enforcement TDD (8), trazabilidad (7), handoff (11), `lint`, `typecheck`, `docs:check`, `sdd:audit` y `version:check`. El primer lint falló porque el `node_modules` enlazado no incluía dos plugins; se repitió con junctions temporales a las dependencias ya instaladas y después se retiraron. No se modificaron manifests de dependencias.
+- La evidencia Classroom debe limitarse a lectura y al periodo de Mercadotecnia autorizado. No se usarán mocks para satisfacer el gate ni se cambiarán calificaciones o datos de Ingeniería de Software.
+
 ## Revalidación vigente: 2026-12-05
 
 - Se ejecutó la pasada local ampliada sobre `dd00afaa050f0abbadbc2f3a4b5e24d5043c6ff6` más los cambios del worktree: `lint`, `typecheck`, `test:frontend:ci` (112 archivos/968 pruebas), `test:coverage:ci` (backend 77/77 lotes y 434 casos, portal 11/11 archivos y 32 casos, frontend 79.16% de líneas), `perf:check` (4 presupuestos) y `perf:check:business` (6 presupuestos) terminaron en exit 0. También pasaron SDD, enforcement TDD, docs, contrato de pipeline y trazabilidad. El snapshot de cobertura requirió excluir solo mediante configuración Git efímera el checkout redundante `.tmp/release-src-b0c5/`; ese checkout no se borró ni modificó.

@@ -296,7 +296,9 @@ test('gate estable valida CI Checks y el instalador sobre el SHA candidato, sin 
   assert.match(workflow, /--installer-run-id=\$INSTALLER_RUN_ID/);
   assert.match(workflow, /--branch=main/);
   assert.doesNotMatch(workflow, /required-streak|ci-green|CI_STREAK/i);
-  assert.doesNotMatch(workflow, /needs\.stable_gate\.outputs\.installer_run_id/);
+  const publishIndex = workflow.indexOf('  publish_after_go:');
+  assert.doesNotMatch(workflow.slice(0, publishIndex), /needs\.stable_gate\.outputs\.installer_run_id/);
+  assert.match(workflow.slice(publishIndex), /inputs\[candidate_run_id\]=\$CANDIDATE_RUN_ID/);
 });
 
 test('gate estable cubre el SHA candidato y usa evidencia Classroom versionada', () => {
@@ -404,7 +406,7 @@ test('CI reutiliza evidencia de instalador solo cuando SHA, versión y digest co
   assert.match(build, /id: candidate_digest/);
   assert.match(reuse, /git merge-base --is-ancestor/);
   assert.match(reuse, /CANDIDATE_RUN_ID/);
-  assert.match(reuse, /\.event == \"workflow_dispatch\" and \.head_branch == \"main\"/);
+  assert.match(reuse, /\(\.event == \"workflow_dispatch\" or \.event == \"push\"\) and \.head_branch == \"main\"/);
   assert.match(reuse, /\.event == \"push\" and \.head_branch == \$tag/);
   assert.match(reuse, /\.name == \"CI Installer Windows\"/);
   assert.match(reuse, /E2E completa sobre el bundle docente que se publicará/);
@@ -739,10 +741,10 @@ test('release stable gate consume build inmutable y delega E2E única más valid
   const manifestCheckEnd = workflow.indexOf('\n      - name:', manifestCheckStart + 1);
   const manifestCheck = workflow.slice(manifestCheckStart, manifestCheckEnd);
 
-  assert.match(workflow, /source_sha:[\s\S]*?required: true/);
-  assert.match(workflow, /candidate_run_id:[\s\S]*?required: true/);
+  assert.match(workflow, /source_sha:[\s\S]*?required: false/);
+  assert.match(workflow, /candidate_run_id:[\s\S]*?required: false/);
   assert.match(workflow, /dispatch_release_after_gate:[\s\S]*?default: false[\s\S]*?type: boolean/);
-  assert.match(workflow, /run-id:\s*\$\{\{ inputs\.candidate_run_id \}\}/);
+  assert.match(workflow, /run-id:\s*\$\{\{ steps\.candidate\.outputs\.installer_run_id \}\}/);
   assert.ok(downloadIndex >= 0, 'release stable gate debe descargar el artefacto del run candidato');
   assert.ok(manifestIndex > downloadIndex, 'release stable gate debe revisar el manifiesto descargado');
   assert.ok(validateIndex > manifestIndex, 'release stable gate debe validar despues de descargar el manifest');
@@ -752,7 +754,8 @@ test('release stable gate consume build inmutable y delega E2E única más valid
   assert.doesNotMatch(manifestCheck, /JSON\.parse\(fs\.readFileSync/);
   assert.ok(publishIndex > validateIndex, 'el pipeline de publicación solo se despacha despues del gate');
   assert.doesNotMatch(workflow.slice(0, validateIndex), /gh release download|releases\/tags\/v/);
-  assert.match(workflow, /if: needs\.stable_gate\.result == 'success' && inputs\.dispatch_release_after_gate == true/);
+  assert.match(workflow, /if: needs\.stable_gate\.result == 'success' && \(github\.event_name == 'push' \|\| inputs\.dispatch_release_after_gate == true\)/);
+  assert.match(workflow, /inputs\[candidate_run_id\]=\$CANDIDATE_RUN_ID/);
   assert.match(workflow, /inputs\[source_sha\]=\$SOURCE_SHA/);
   assert.match(workflow, /inputs\[release_tag\]=\$TAG/);
   assert.match(workflow, /return_run_details=true/);
@@ -816,7 +819,7 @@ test('release stable gate aísla la preparación visual y ubica la primera etapa
   assert.match(workflow.slice(finalCleanIndex, qaIndex), /assert-candidate-clean\.mjs 'guard final previo a QA completa'/);
   assert.ok(validateIndex > qaIndex, 'el gate debe validar despues de generar QA del SHA actual');
   assert.doesNotMatch(preparation, /--retries|retry:|timeout-minutes:/i, 'la preparación no debe añadir retries ni elevar timeouts');
-  assert.match(workflow, /ref:\s*\$\{\{ inputs\.source_sha \}\}[\s\S]*?path: candidate/);
+  assert.match(workflow, /ref:\s*\$\{\{ steps\.resolve_candidate\.outputs\.source_sha \}\}[\s\S]*?path: candidate/);
   assert.match(workflow, /git rev-parse origin\/main/);
   assert.match(workflow, /git merge-base --is-ancestor/);
   assert.match(workflow, /docs\/release\/evidencias\/\$VERSION/);
@@ -890,7 +893,7 @@ test('release stable gate resuelve SemVer del commit candidato y pasa argumentos
   assert.ok(invokeIndex > argsIndex, 'el CLI debe recibir el array como argumentos separados');
   assert.match(workflow, /TARGET_VERSION:\s*\$\{\{ steps\.resolve_version\.outputs\.target \}\}/);
   assert.match(workflow, /SOURCE_SHA:\s*\$\{\{ steps\.candidate\.outputs\.sha \}\}/);
-  assert.match(workflow, /EVIDENCE_DIR:\s*\$\{\{ inputs\.evidence_dir \}\}/);
+  assert.match(workflow, /EVIDENCE_DIR:\s*\$\{\{ steps\.resolve_candidate\.outputs\.evidence_dir \}\}/);
 });
 
 test('el instalador solo publica la distribución docente local', () => {
@@ -1039,6 +1042,36 @@ test('la deriva posterior al candidato se limita a controles exactos y omite E2E
     'docs/RELEASE_STATUS.md',
     'docs/specs/SPEC-163_evidencia_release_sin_smoke_productivo.spec.md'
   ];
+  const pullRequestReleaseControlPaths = [
+    '.github/workflows/ci-installer-windows.yml',
+    '.github/workflows/release-stable-gate.yml',
+    'scripts/tests/ci-workflow-contract.test.mjs',
+    'scripts/tests/installer-upgrade-e2e-contract.test.mjs',
+    'scripts/tests/installer-hub-contract.test.mjs',
+    'scripts/tests/installer-hub-lifecycle-contract.test.mjs',
+    'scripts/tests/release-stable-evidence-candidate.test.mjs',
+    'scripts/release/resolve-stable-evidence-candidate.mjs',
+    'docs/specs/SPEC-180_publicacion_estable_por_evidencia.spec.md',
+    'docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.json',
+    'docs/handoff/sesiones/2026-12-06/stable-release-1-2-34-2026-12-06.md',
+    'docs/specs/SPEC-122_estabilizacion_release_1_2_8.spec.md',
+    'docs/VERSIONADO.md',
+    'CHANGELOG.md',
+    'docs/release/version-history.json',
+    'config/app-version.json',
+    'config/hub-version.json',
+    'docs/contracts/module-contracts.v2.json',
+    'scripts/api/openapi.json',
+    'package.json',
+    'package-lock.json',
+    'apps/backend/package.json',
+    'apps/backend/package-lock.json',
+    'apps/frontend/package.json',
+    'apps/frontend/package-lock.json',
+    'apps/portal_alumno_cloud/package.json',
+    'apps/portal_alumno_cloud/package-lock.json',
+    ...releaseControlPaths.slice(5)
+  ];
   const extractQuotedPaths = (block) => [...block.matchAll(/^\s*'([^']+)'\s*,?\s*$/gm)].map((match) => match[1]);
   const installerAllowlist = installerWorkflow.match(/\$allowedPostCandidatePaths = @\(([\s\S]*?)\n\s*\)/);
   const stableAllowlist = stableGate.match(/ALLOWED_RELEASE_CONTROL_PATHS=\(([\s\S]*?)\n\s*\)/);
@@ -1049,7 +1082,7 @@ test('la deriva posterior al candidato se limita a controles exactos y omite E2E
   assert.ok(prAllowlist, 'el detector de PR debe declarar la allowlist exacta para omitir E2E');
   assert.deepEqual(extractQuotedPaths(installerAllowlist[1]), releaseControlPaths);
   assert.deepEqual(extractQuotedPaths(stableAllowlist[1]), releaseControlPaths);
-  assert.deepEqual(extractQuotedPaths(prAllowlist[1]), releaseControlPaths);
+  assert.deepEqual(extractQuotedPaths(prAllowlist[1]), pullRequestReleaseControlPaths);
 
   assert.match(installerWorkflow, /\$allowedPostCandidatePaths -ccontains \$_/);
   assert.match(installerWorkflow, /\$expectedPrefix = "docs\/release\/evidencias\/\$version\/"[\s\S]*?StartsWith\(\$expectedPrefix/);
@@ -1082,7 +1115,7 @@ test('Installer Windows ejecuta y conserva el ciclo E2E completo para PR, releas
   assert.match(installerGate, /name: Installer Windows \(MSI \+ Bundle\)/);
   assert.match(installerGate, /if: always\(\)/);
 
-  const e2eCondition = "if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/hub-v') || github.event_name == 'workflow_dispatch'";
+  const e2eCondition = "if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/hub-v') || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')";
 
   for (const stepName of [
     'Instalar Chromium para la E2E docente completa',
@@ -1102,7 +1135,7 @@ test('Installer Windows ejecuta y conserva el ciclo E2E completo para PR, releas
   const evidenceRest = installerBuild.slice(evidenceStart);
   const evidenceEnd = evidenceRest.indexOf('\n      - name:');
   const evidence = evidenceEnd >= 0 ? evidenceRest.slice(0, evidenceEnd) : evidenceRest;
-  assert.ok(evidence.includes("if: always() && steps.preparar_reporte_e2e.outputs.report_dir != '' && (github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/hub-v') || github.event_name == 'workflow_dispatch')"));
+  assert.ok(evidence.includes("if: always() && steps.preparar_reporte_e2e.outputs.report_dir != '' && (github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/hub-v') || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))"));
 
   assert.ok(installerBuild.includes("name: Verificar artefactos\n        if: github.event_name == 'pull_request'"), 'los PR conservan la verificación de MSI y bundle');
 });

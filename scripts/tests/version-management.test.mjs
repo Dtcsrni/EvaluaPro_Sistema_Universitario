@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -79,6 +80,37 @@ test('incrementa en una operación todos los manifiestos y lockfiles del product
     assert.equal(lock.packages['apps/backend'].version, '1.2.32-rc.1');
     const metadata = JSON.parse(await fs.readFile(path.join(root, 'config/hub-version.json'), 'utf8'));
     assert.deepEqual(metadata, { version: '1.2.32-rc.1', displayVersion: '1.2.32-rc.1' });
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test('el CLI de versión regenera la huella OMR y la comprobación de versión la valida', async () => {
+  const root = await crearFixture();
+  try {
+    const generatorPath = path.join(root, 'apps/backend/scripts/omr-evaluator-code-hash.mjs');
+    await fs.mkdir(path.dirname(generatorPath), { recursive: true });
+    await fs.writeFile(generatorPath, [
+      "import fs from 'node:fs';",
+      "fs.appendFileSync('fingerprint-generation.txt', `${process.argv[2]}\\n`);",
+      ''
+    ].join('\n'), 'utf8');
+
+    const scriptPath = path.resolve('scripts/version-management.mjs');
+    const result = spawnSync(process.execPath, [
+      scriptPath,
+      'set',
+      '1.2.32',
+      '--impact=patch',
+      '--spec=SPEC-001',
+      '--reason=Corrige estabilidad y compatibilidad verificables para el usuario docente.'
+    ], { cwd: root, encoding: 'utf8' });
+
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    const syncResult = spawnSync(process.execPath, [scriptPath, 'sync'], { cwd: root, encoding: 'utf8' });
+    assert.equal(syncResult.status, 0, syncResult.stderr || syncResult.stdout);
+    assert.equal(await fs.readFile(path.join(root, 'fingerprint-generation.txt'), 'utf8'), '--write\n--write\n');
+
+    const packageJson = JSON.parse(await fs.readFile(path.resolve('package.json'), 'utf8'));
+    assert.match(packageJson.scripts['version:check'], /omr:fingerprint:check/);
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
 
