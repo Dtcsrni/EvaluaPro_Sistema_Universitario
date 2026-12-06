@@ -1,0 +1,192 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "sesion-2026-12-06-omr-empty-page-close-fix",
+  "status": "final",
+  "generatedAt": "2026-12-06T22:24:06.343Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "GPT-6",
+    "provider": "OpenAI",
+    "kind": "assistant",
+    "channel": "API"
+  },
+  "request": {
+    "summary": "Corregir el cierre OMR cuando un examen válido incluye una página esperada sin reactivos."
+  },
+  "objective": "Permitir cerrar únicamente jobs cuyo mapa global sea válido y todas las páginas estén presentes e identificadas; una página sin reactivos no debe generar nota ni revisión artificial.",
+  "scope": [
+    "conversión de resultado OMR a estado de página",
+    "integración API jobs OMR",
+    "política unitaria de estado",
+    "SPEC-182"
+  ],
+  "constraints": [
+    "Fixture y SQLite sintéticos locales",
+    "No usar ni modificar la instalación docente",
+    "Mantener bloqueado el gate global OMR hasta gold/blind real con cero discordancias",
+    "No escribir calificaciones en el test de cierre"
+  ],
+  "actions": [
+    {
+      "type": "diagnosis",
+      "summary": "La QA independiente reprodujo un 409 de cierre aunque el QR/página vacía se reportaron verificados. Una captura raster local también omitió el QR en una ejecución y permaneció correctamente en revisión.",
+      "timestamp": "2026-12-06T22:21:07.056Z",
+      "status": "ok"
+    },
+    {
+      "type": "test",
+      "summary": "La regresión de conversión y cierre se separó del lector QR: el estado de página se prueba unitariamente y el endpoint finaliza una proyección sintética verificada.",
+      "timestamp": "2026-12-06T22:21:07.056Z",
+      "status": "ok"
+    },
+    {
+      "type": "fix",
+      "summary": "Solo una página aceptada, sin reactivos esperados/detectados, con identidad y QR exactos evita revisión; autoGradable sigue false y no se crea nota.",
+      "timestamp": "2026-12-06T22:21:07.056Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Regresión de conversión unitaria (14/14) e integración API determinista (2/2) pasan; typecheck, lint, TDD, SDD, docs y contratos de trazabilidad pasan. La lectura QR sin resultado se conserva fail-closed.",
+      "timestamp": "2026-12-06T22:21:07.056Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "AGENTS.md",
+      "apps/backend/src/modulos/modulo_escaneo_omr/politicaCierreJobOmr.ts",
+      "apps/backend/tests/omr.jobs.policy.test.ts",
+      "docs/specs/SPEC-182_catalogo_decisiones_y_cierre_seguro_omr.spec.md"
+    ],
+    "changed": [
+      "apps/backend/src/modulos/modulo_escaneo_omr/controladorJobsOmr.ts",
+      "apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts",
+      "apps/backend/tests/integracion/omrJobsWorkflow.test.ts",
+      "apps/backend/tests/omr.jobs.policy.test.ts",
+      "docs/specs/SPEC-182_catalogo_decisiones_y_cierre_seguro_omr.spec.md"
+    ],
+    "artifacts": []
+  },
+  "commands": [
+    {
+      "name": "fixture_parse_attempt",
+      "command": "npm -C apps/backend run test -- tests/integracion/omrJobsWorkflow.test.ts -t \"finaliza si cada página esperada está identificada\"",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 414,
+      "resultSummary": "Primer intento sin tests por escape de línea en firma del fixture; corregido antes del baseline rojo."
+    },
+    {
+      "name": "initial_red",
+      "command": "npm -C apps/backend run test -- tests/integracion/omrJobsWorkflow.test.ts -t \"finaliza si cada página esperada está identificada\"",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 18360,
+      "resultSummary": "Cierre respondió 409 OMR_PAGINA_REQUIERE_REVISION antes del arreglo."
+    },
+    {
+      "name": "qr_reader_observation",
+      "command": "npm -C apps/backend run test -- tests/integracion/omrJobsWorkflow.test.ts -t \"finaliza si cada página esperada está identificada\"",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 14890,
+      "resultSummary": "En una captura raster sintética no se decodificó el QR; la página permaneció en needs_review. Se aisló del gate de cierre; no se relajó esta guarda."
+    },
+    {
+      "name": "omr_targeted_integration",
+      "command": "npm -C apps/backend run test -- tests/integracion/omrJobsWorkflow.test.ts -t \"finaliza un job con la página sin reactivos identificada|carga detalle, procesa captura, resuelve una hoja y bloquea el cierre con páginas faltantes\"",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 24150,
+      "resultSummary": "2 pruebas pasan: cierre sintético con página vacía verificada sin nota y bloqueo de página faltante."
+    },
+    {
+      "name": "omr_policy_unit",
+      "command": "npm -C apps/backend run test -- tests/omr.jobs.policy.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1570,
+      "resultSummary": "14 pruebas pasan, incluida aceptación no calificable y 4 controles negativos."
+    },
+    {
+      "name": "backend_typecheck",
+      "command": "npm -C apps/backend run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4411,
+      "resultSummary": "Prisma Client generado; TypeScript termina sin errores."
+    },
+    {
+      "name": "scoped_eslint",
+      "command": "npm exec -- eslint apps/backend/src/modulos/modulo_escaneo_omr/controladorJobsOmr.ts apps/backend/tests/integracion/omrJobsWorkflow.test.ts apps/backend/tests/omr.jobs.policy.test.ts --max-warnings=0",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3156,
+      "resultSummary": "Lint focal pasa."
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1953,
+      "resultSummary": "Gate local pasa: 8/8 pruebas; registro de deuda/exclusiones válido."
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1078,
+      "resultSummary": "Todas las especificaciones cumplen la política; SPEC-182 enlaza las regresiones nuevas."
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1896,
+      "resultSummary": "Documentación válida."
+    },
+    {
+      "name": "traceability_contract",
+      "command": "npm run test:ia:traceability",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 738,
+      "resultSummary": "7 pruebas pasan."
+    },
+    {
+      "name": "handoff_contract",
+      "command": "npm run test:ia:handoff",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 728,
+      "resultSummary": "11 pruebas pasan."
+    }
+  ],
+  "decisions": [
+    "La página sin reactivos se acepta solo con análisis aceptado, cero reactivos esperados/detectados, identidad verificada y QR exacto.",
+    "autoGradable permanece false; no se calcula ni persiste una nota por esa página.",
+    "La página faltante sigue bloqueando el cierre; el gate OMR global permanece cerrado."
+  ],
+  "assumptions": [],
+  "risks": [
+    "La lectura QR raster sintética falló en una ejecución y pasó en otra; si no lee el QR el sistema conserva needs_review. No demuestra defecto físico ni permite habilitar OMR global.",
+    "Sin corpus gold/blind real; la evidencia de este corte es sintética y no demuestra exactitud de producción.",
+    "Faltan gates completos del candidato, instalación exacta en Tezkatli y publicación; no declarar estable ni publicar."
+  ],
+  "nextStep": "Commit selectivo y push de PR #358; después continuar con DORA en rama separada, respaldo restaurable, flujos docentes y verificación del paquete exacto antes de release.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\.codex\\worktrees\\omr-job-close-20261206\\EvaluaPro",
+    "branch": "codex/omr-job-close-20261206",
+    "commit": "0b53589841316c33e4861d5cc1f104655fb2ae03",
+    "workingTreeStatus": "5 archivos modificados de alcance; apps/backend/spa.traineddata es un untracked preexistente y permanece fuera del cambio."
+  }
+}
