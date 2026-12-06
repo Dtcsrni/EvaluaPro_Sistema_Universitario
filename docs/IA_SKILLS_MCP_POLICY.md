@@ -84,6 +84,7 @@ Para editar skills, aplica `xadiva-skill-evals`, la [especificación](specs/skil
 
 | Si el resultado solicitado es… | Seleccionar |
 | --- | --- |
+| Cambio de software de varias etapas, de la spec al handoff | `xadiva-change-lifecycle` |
 | Respaldo comprobado, ensayo de recuperación o migración de datos | `xadiva-backup-restore` |
 | Primer fallo de un recorrido docente completo o gates E2E aislados | `xadiva-local-e2e` |
 | Plantilla nueva, ajuste exacto de caras o perfil Epson | `xadiva-template-design` |

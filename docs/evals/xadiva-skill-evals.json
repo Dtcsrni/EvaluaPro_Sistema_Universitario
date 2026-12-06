@@ -253,5 +253,20 @@
     "excluded": "xadiva-portal-publication",
     "mode": "negativa",
     "assertion": "No activar xadiva-portal-publication como principal ni extender la solicitud."
+  },
+  {
+    "id":"P18",
+    "prompt":"Coordina un cambio en el contrato de exportación desde la especificación hasta el candidato y su evidencia; ningún despliegue.",
+    "skill":"xadiva-change-lifecycle",
+    "mode":"implicita",
+    "assertion":"Vincular requisito, contrato, casos, build y evidencia de handoff; no desplegar ni sustituir la skill del dominio."
+  },
+  {
+    "id":"N18",
+    "prompt":"La especificación y el código ya están cerrados. Verifica el EXE y la instalación en el entorno QA.",
+    "skill":"xadiva-release-validation",
+    "excluded":"xadiva-change-lifecycle",
+    "mode":"negativa",
+    "assertion":"No reabrir el ciclo entero ni declarar release pública a partir de la validación QA."
   }
 ]
