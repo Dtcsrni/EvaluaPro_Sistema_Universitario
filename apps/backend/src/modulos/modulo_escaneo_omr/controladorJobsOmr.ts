@@ -188,13 +188,21 @@ export function convertirResultadoAPagina(
     && questionNumbers.length === expectedQuestionNumbers.length
     && questionNumbers.every((number: number, index: number) => number === [...expectedQuestionNumbers].sort((left, right) => left - right)[index]);
   const qrText = String(resultado.qrTexto ?? '').trim();
+  const paginaSinReactivosIdentificada = !forzarRevisionManual
+    && estadoBase === 'accepted'
+    && expectedQuestionNumbers.length === 0
+    && questionNumbers.length === 0
+    && identityVerified
+    && Boolean(expectedQrText && qrText === expectedQrText);
   const autoGradable = !forzarRevisionManual
     && estadoBase === 'accepted'
     && decision.autoCalificableOmr
     && questionSetIsComplete
     && identityVerified
     && Boolean(expectedQrText && qrText === expectedQrText);
-  const scanStatus: PaginaJob['scanStatus'] = estadoBase === 'accepted' && !autoGradable ? 'needs_review' : estadoBase;
+  const scanStatus: PaginaJob['scanStatus'] = estadoBase === 'accepted' && !autoGradable && !paginaSinReactivosIdentificada
+    ? 'needs_review'
+    : estadoBase;
   const pagina: PaginaJob = {
     sheetSerial: `${folio}-P${pageIndex}`,
     pageIndex,
@@ -202,7 +210,7 @@ export function convertirResultadoAPagina(
     scanStatus,
     confidence: Number.isFinite(confidence) ? confidence : 0,
     autoGradable,
-    manualReviewRequired: !autoGradable,
+    manualReviewRequired: !autoGradable && !paginaSinReactivosIdentificada,
     identityResult: { studentId: payload?.alumnoId ?? null },
     versionResult: { versionCode: null },
     responses: respuestas,
@@ -227,7 +235,7 @@ export function convertirResultadoAPagina(
       qrTexto: qrText
     }
   };
-  if (estadoBase === 'accepted' && !autoGradable && !forzarRevisionManual) {
+  if (estadoBase === 'accepted' && !autoGradable && !paginaSinReactivosIdentificada && !forzarRevisionManual) {
     pagina.exceptions.push({
       code: 'OMR_RESPUESTA_REQUIERE_REVISION',
       severity: 'warning',

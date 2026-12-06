@@ -223,7 +223,11 @@ describe('workflow OMR por jobs', () => {
     return respuesta.body.token as string;
   }
 
-  async function prepararExamen(auth: { Authorization: string }, nombrePeriodo = 'Periodo OMR') {
+  async function prepararExamen(
+    auth: { Authorization: string },
+    nombrePeriodo = 'Periodo OMR',
+    opciones: { totalReactivos?: number; numeroPaginas?: number } = {}
+  ) {
     const periodo = await request(app)
       .post('/api/periodos')
       .set(auth)
@@ -248,7 +252,7 @@ describe('workflow OMR por jobs', () => {
         generatedAt: '2026-09-24T00:00:00Z',
         sourceDocumentSha256: null
       },
-      items: Array.from({ length: preguntasPorEscenario }, (_, index) => ({
+      items: Array.from({ length: opciones.totalReactivos ?? preguntasPorEscenario }, (_, index) => ({
         externalKey: `omr-jobs-${sufijo}-${index + 1}`,
         itemId: null,
         expectedVersion: null,
@@ -291,7 +295,7 @@ describe('workflow OMR por jobs', () => {
     const plantilla = await request(app)
       .post('/api/examenes/plantillas')
       .set(auth)
-      .send({ periodoId, tipo: 'parcial', titulo: 'Plantilla OMR jobs', numeroPaginas: 2, preguntasIds })
+      .send({ periodoId, tipo: 'parcial', titulo: 'Plantilla OMR jobs', numeroPaginas: opciones.numeroPaginas ?? 2, preguntasIds })
       .expect(201);
     await request(app)
       .get(`/api/examenes/plantillas/${plantilla.body.plantilla._id}/previsualizar/pdf/visual`)
@@ -600,6 +604,130 @@ describe('workflow OMR por jobs', () => {
       .get(`/api/omr/jobs/${jobId}`)
       .set({ Authorization: `Bearer ${segundoToken}` })
       .expect(404);
+  }, 300_000);
+
+  it('finaliza un job con la página sin reactivos identificada y no la califica', async () => {
+    const token = await registrar('omr-jobs-empty-face@prueba.test');
+    const auth = { Authorization: `Bearer ${token}` };
+    const escenario = await prepararExamen(auth, 'Periodo OMR página vacía', { totalReactivos: 1, numeroPaginas: 2 });
+    const sufijoAlumno = Date.now();
+    const alumno = await request(app)
+      .post('/api/alumnos')
+      .set(auth)
+      .send({
+        periodoId: escenario.periodoId,
+        matricula: `CUH${String(sufijoAlumno % 1_000_000_000).padStart(9, '0')}`,
+        nombreCompleto: 'Alumno OMR página vacía',
+        correo: `omr-empty-face-${sufijoAlumno}@prueba.test`,
+        grupo: 'A'
+      })
+      .expect(201);
+    const alumnoId = String(alumno.body.alumno._id);
+    await prisma.examenGenerado.update({ where: { id: escenario.examenId }, data: { alumnoId } });
+    const exam = await prisma.examenGenerado.findUniqueOrThrow({
+      where: { id: escenario.examenId },
+      select: { folio: true, paginas: true, mapaOmr: true }
+    });
+    const paginasPdf = JSON.parse(String(exam.paginas)) as Array<{ numero: number; qrTexto: string }>;
+    const mapa = JSON.parse(String(exam.mapaOmr)) as { paginas: Array<{ numeroPagina: number; tipoPagina?: string; preguntas: unknown[]; qr?: { texto?: string } }> };
+    const paginaVacia = mapa.paginas.find((pagina) => pagina.tipoPagina !== 'reverso-vacio' && pagina.preguntas.length === 0);
+    const paginasExamen = mapa.paginas.filter((pagina) => pagina.tipoPagina !== 'reverso-vacio').sort((left, right) => left.numeroPagina - right.numeroPagina);
+    expect(mapa.paginas.some((pagina) => pagina.tipoPagina !== 'reverso-vacio' && pagina.preguntas.length > 0)).toBe(true);
+    expect(paginaVacia).toBeDefined();
+    expect(paginaVacia?.qr?.texto).toBeTruthy();
+    const pdfGenerado = await request(app)
+      .get(`/api/examenes/generados/${escenario.examenId}/pdf`)
+      .set(auth)
+      .buffer(true)
+      .parse(parsearBinario)
+      .expect(200);
+    const documentoGenerado = await PDFDocument.load(pdfGenerado.body as Buffer);
+    expect(documentoGenerado.getPageCount()).toBe(paginasExamen.length);
+    const capturaPdf = Buffer.from(pdfGenerado.body as Buffer);
+
+    const qrEsperadoPaginaVacia = paginasPdf.find((pagina) => pagina.numero === paginaVacia?.numeroPagina)?.qrTexto ?? paginaVacia?.qr?.texto;
+    expect(qrEsperadoPaginaVacia).toBeTruthy();
+    const creado = await request(app)
+      .post('/api/omr/jobs')
+      .set(auth)
+      .send({
+        generatedAssessmentId: escenario.examenId,
+        clientRequestId: '3fd4c8a9-6855-47c4-9a8e-35b918615ec4',
+        sourceType: 'pdf',
+        capturas: [{ nombreArchivo: 'examen-sintetico.pdf', imagenBase64: capturaPdf.toString('base64') }]
+      })
+      .expect(201);
+    const jobId = String(creado.body.job.jobId);
+    const paginaVaciaCapturada = creado.body.job.pages.find((pagina: { pageIndex: number }) => pagina.pageIndex === paginaVacia?.numeroPagina);
+    expect(paginaVaciaCapturada).toMatchObject({
+      sheetSerial: `${exam.folio}-P${paginaVacia?.numeroPagina}`,
+      pageIndex: paginaVacia?.numeroPagina
+    });
+    const jobPersistido = await prisma.omrScanJob.findUniqueOrThrow({ where: { id: jobId } });
+    type PaginaMetadataJob = {
+      pageIndex: number;
+      scanStatus: string;
+      autoGradable: boolean;
+      manualReviewRequired: boolean;
+      identityResult?: { studentId?: string | null };
+      responses: unknown[];
+      autoGradingEvidence?: unknown[];
+      exceptions: Array<{ code: string; severity: string; message: string; recommendedAction?: string }>;
+      resultado?: {
+        estadoAnalisis: string;
+        calidadPagina: number;
+        ratioAmbiguas: number;
+        confianzaPromedioPagina: number;
+        qrTexto?: string;
+      };
+    };
+    const metadataJob = JSON.parse(String(jobPersistido.metadata)) as {
+      pages: PaginaMetadataJob[];
+      errors: unknown[];
+      reviewResolutions: Array<{ sheetSerial: string; resolvedAt: string; resolutionReason: string }>;
+    };
+    const paginaVaciaPersistida = metadataJob.pages.find((pagina) => pagina.pageIndex === paginaVacia?.numeroPagina);
+    if (!paginaVaciaPersistida) throw new Error('El job no conservó la página vacía esperada.');
+    // Aísla el contrato de cierre del lector QR: la conversión OMR válida se cubre unitariamente.
+    paginaVaciaPersistida.scanStatus = 'accepted';
+    paginaVaciaPersistida.autoGradable = false;
+    paginaVaciaPersistida.manualReviewRequired = false;
+    paginaVaciaPersistida.identityResult = { studentId: alumnoId };
+    paginaVaciaPersistida.responses = [];
+    paginaVaciaPersistida.autoGradingEvidence = [];
+    paginaVaciaPersistida.exceptions = [];
+    paginaVaciaPersistida.resultado = {
+      estadoAnalisis: 'ok',
+      calidadPagina: 1,
+      ratioAmbiguas: 0,
+      confianzaPromedioPagina: 1,
+      qrTexto: String(qrEsperadoPaginaVacia)
+    };
+    expect(paginaVaciaPersistida.resultado.qrTexto).toBe(qrEsperadoPaginaVacia);
+    await prisma.omrScanJob.update({ where: { id: jobId }, data: { metadata: JSON.stringify(metadataJob) } });
+    const paginaConReactivos = mapa.paginas.find((pagina) => pagina.tipoPagina !== 'reverso-vacio' && pagina.preguntas.length > 0)!;
+    const hojaConReactivos = creado.body.job.pages.find((pagina: { pageIndex: number }) => pagina.pageIndex === paginaConReactivos.numeroPagina);
+    const numeroPregunta = Number((paginaConReactivos.preguntas[0] as { numeroPregunta?: unknown }).numeroPregunta);
+    await request(app)
+      .post(`/api/omr/jobs/${jobId}/exceptions/${encodeURIComponent(hojaConReactivos.sheetSerial)}/resolve`)
+      .set(auth)
+      .send({
+        resolutionReason: 'Fixture sintético para poder cerrar el job',
+        finalIdentity: { studentId: alumnoId },
+        finalResponses: [{ numeroPregunta, opcion: 'A' }],
+        overrides: { versionCode: hojaConReactivos.versionResult?.versionCode ?? 'A' }
+      })
+      .expect(200);
+    const finalizado = await request(app)
+      .post(`/api/omr/jobs/${jobId}/finalize`)
+      .set(auth)
+      .send({});
+    expect(finalizado.status, JSON.stringify(finalizado.body)).toBe(200);
+    expect(finalizado.body.job.status).toBe('finalized');
+    expect(finalizado.body.job.pages).toEqual(expect.arrayContaining([
+      expect.objectContaining({ sheetSerial: `${exam.folio}-P${paginaVacia?.numeroPagina}`, pageIndex: paginaVacia?.numeroPagina, autoGradable: false, manualReviewRequired: false, responses: [] })
+    ]));
+    expect(await prisma.calificacion.count({ where: { examenGeneradoId: escenario.examenId } })).toBe(0);
   }, 300_000);
 
   it('ingresa PDFs grandes por multipart, conserva páginas sin QR y clasifica sin escribir calificaciones', async () => {
