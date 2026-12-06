@@ -67,6 +67,12 @@ Usar solo cuando el alcance lo pida:
 
 La skill de flujo completo selecciona solo las etapas necesarias; no carga todas por defecto. Cada una respeta EvaluaPro como fuente de verdad y no autoriza mutaciones externas adicionales.
 
+## Enrutamiento Xadiva Pro por evidencia
+
+Además del flujo de exámenes, usa solo la skill necesaria: Classroom borradores (`classroom-activity-adaptation`), notas de Classroom (`evaluapro-classroom-grade-audit`), padrón/lista (`evaluapro-lista-academica`), lotes sintéticos (`xadiva-omr-e2e`) e instalador/promoción (`xadiva-release-validation`). El flujo de preparación no habilita escrituras ni amplía su alcance. Evita cargar skills paralelas para la misma intención.
+
+Para editar skills, aplica `xadiva-skill-evals`, la [especificación](specs/skills-xadiva-validacion.spec.md) y el [catálogo de escenarios](evals/xadiva-skill-evals.json). El contrato local (`node --test scripts/tests/xadiva-skills.contract.test.mjs`) no mide activación ni tokens. Las dependencias fijadas en `skills-lock.json` no forman parte de una reescritura de instrucciones propias.
+
 ## Checklist retomable
 - `[x]` Caveman integrado en repo.
 - `[x]` Politica skills/MCP versionada.
