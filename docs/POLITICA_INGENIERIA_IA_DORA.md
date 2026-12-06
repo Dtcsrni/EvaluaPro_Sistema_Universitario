@@ -19,6 +19,8 @@ Por cohortes comparables de tipo, riesgo, entorno y ventana, registra costo y ti
 
 ## Procedencia
 
-- **Referencia:** Google Cloud, [DORA: ROI of AI-assisted Software Development](https://cloud.google.com/resources/content/dora-roi-of-ai-assisted-software-development), v. 2026.1. Vincula la entrega de software y el retrabajo con el valor y la inversión; su [calculadora](https://dora.dev/ai/roi/calculator/) es una estimación de alta incertidumbre.
+- **Referencia externa:** Google Cloud, [DORA: ROI of AI-assisted Software Development](https://cloud.google.com/resources/content/dora-roi-of-ai-assisted-software-development). El informe relaciona el desempeño de entrega de software con el impacto financiero e incluye una calculadora interactiva.
+- **Versión de esta adaptación:** v. 2026.1, adoptada por Xadiva Pro el 6 de diciembre de 2026. Es una versión interna; la página consultada de Google Cloud no publica un número de edición para el informe.
+- **Uso de la calculadora:** [DORA ROI](https://dora.dev/ai/roi/calculator/) estima resultados con datos del equipo; no sustituye mediciones observadas del proyecto.
 - **Adaptación:** costo total por tarea validada, objetivos comprobables, pruebas por impacto y separación entre Estabilización y QA, sin relajar controles.
 - **Hipótesis:** que menor esfuerzo en tareas acotadas o modularizar gates lentos reduce costo total sin empeorar estabilidad ni mantenimiento. Validar con datos comparables, no asumir ahorro.
