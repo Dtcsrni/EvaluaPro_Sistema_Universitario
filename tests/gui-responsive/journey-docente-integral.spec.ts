@@ -208,6 +208,62 @@ test.describe('Journey docente integral visual', () => {
     expect(createHash('sha256').update(bytesPdf).digest('hex')).toBe(lote.pdfSha256);
     expect((await respuestaPdf.allHeaders())['x-evaluapro-pdf-sha256']).toBe(lote.pdfSha256);
     expect((await respuestaPdf.allHeaders())['x-evaluapro-pdf-pages']).toBe('28');
+
+    // SPEC-070 REQ-030. Cerrar únicamente la materia sintética de esta prueba.
+    const cierre = await request.post(`${apiBase}/periodos/${fixture.periodoId}/actualizar`, {
+      headers: auth, data: { fechaFin: '2026-01-02' }
+    });
+    expect(cierre.ok()).toBeTruthy();
+    const rutaLote = `/examenes/generados/lote/${encodeURIComponent(lote.loteId)}`;
+    const historial = page.getByRole('tabpanel', { name: /Historial de Lotes/i });
+    await page.getByRole('tab', { name: /Historial de Lotes/i }).click();
+    const esperarArchivo = () => page.waitForResponse(
+      respuesta => respuesta.request().method() === 'POST' && respuesta.url().endsWith(`${rutaLote}/archivar`)
+    );
+    const archivar = async () => {
+      await historial.getByRole('button', { name: /Archivar paquete completo/ }).click();
+      const respuesta = esperarArchivo();
+      await page.getByRole('button', { name: 'Sí, archivar lote' }).click();
+      return respuesta;
+    };
+    // El servidor confirma el cambio, pero la respuesta original no llega a la interfaz.
+    await page.route(`**${rutaLote}/archivar`, async route => {
+      const original = await route.fetch();
+      expect(original.status()).toBe(200);
+      expect(await original.json()).toMatchObject({ loteId: lote.loteId, archivado: true, repetida: false });
+      await route.fulfill({ status: 503, json: { mensaje: 'Respuesta interrumpida durante la prueba' } });
+    }, { times: 1 });
+    const interrumpida = await archivar();
+    expect(interrumpida.status()).toBe(503);
+    const reintento = await archivar();
+    expect(reintento.status()).toBe(200);
+    expect(reintento.request().postDataJSON()).toEqual(interrumpida.request().postDataJSON());
+    expect(await reintento.json()).toMatchObject({ loteId: lote.loteId, archivado: true, repetida: true });
+    const sinSesion = await request.post(`${apiBase}${rutaLote}/restaurar`, {
+      data: { clientRequestId: randomUUID() }
+    });
+    expect(sinSesion.status()).toBe(401);
+    const archivados = await request.get(`${apiBase}/examenes/generados/lotes?archivado=true`, { headers: auth });
+    expect(archivados.status()).toBe(200);
+    expect((await archivados.json()).lotes).toMatchObject([{ loteId: lote.loteId, archivado: true }]);
+    expect((await request.get(`${apiBase}${rutaLote}/pdf`, { headers: auth })).status()).toBe(410);
+
+    await historial.getByRole('button', { name: 'Restaurar paquete de 14 exámenes' }).click();
+    const restauracion = page.waitForResponse(respuesta => respuesta.url().endsWith(`${rutaLote}/restaurar`));
+    await page.getByRole('button', { name: 'Sí, restaurar paquete' }).click();
+    expect((await restauracion).status()).toBe(200);
+    const auditoria = await request.get(`${apiBase}${rutaLote}/auditoria`, { headers: auth });
+    expect(auditoria.status()).toBe(200);
+    expect((await auditoria.json()).eventos).toMatchObject([{ accion: 'restaurar' }, { accion: 'archivar' }]);
+    const descargaRestaurada = page.waitForEvent('download');
+    const pdfRestaurado = page.waitForResponse(r => r.url().endsWith(`${rutaLote}/pdf`));
+    await historial.getByRole('button', { name: /Descargar PDF consolidado/ }).click();
+    const respuestaRestaurada = await pdfRestaurado;
+    expect(respuestaRestaurada.status()).toBe(200);
+    expect(await respuestaRestaurada.headerValue('x-evaluapro-pdf-pages')).toBe('28');
+    const rutaRestaurada = await (await descargaRestaurada).path();
+    if (!rutaRestaurada) throw new Error('No se recuperó el PDF del lote restaurado');
+    expect(createHash('sha256').update(fs.readFileSync(rutaRestaurada)).digest('hex')).toBe(lote.pdfSha256);
   });
 
   test('persiste y reabre el pase de lista entre navegador, API y resumen', async ({ page, request }) => {
