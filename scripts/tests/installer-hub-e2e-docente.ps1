@@ -2985,7 +2985,7 @@ function Test-InstalledState {
       $missingCritical = @($critical | Where-Object { -not [bool]$_.exists } | ForEach-Object { [string]$_.path })
       $criticalPathSet = @($critical | ForEach-Object { ([string]$_.path).Replace('/', '\').ToLowerInvariant() })
       $hasRequiredCritical = @($requiredCriticalPaths | Where-Object { $criticalPathSet -notcontains $_.ToLowerInvariant() }).Count -eq 0
-      $hasNoLegacyCritical = $isLegacyBaseline -or @($criticalPathSet | Where-Object { $_ -match '\.(ps1|vbs)$' }).Count -eq 0
+      $hasNoLegacyCritical = $isLegacyBaseline -or @($criticalPathSet | Where-Object { $_ -match '\.(ps1|vbs)$' -and $_ -ne 'scripts\verify-update-installer-signature.ps1' }).Count -eq 0
       $buildAligned = $isLegacyBaseline
       if (-not $isLegacyBaseline -and [version]::Parse([string]$installedManifest.app.version) -ge [version]'1.2.33') {
         $buildInfoPath = Join-Path $installedRoot 'config\build-info.json'

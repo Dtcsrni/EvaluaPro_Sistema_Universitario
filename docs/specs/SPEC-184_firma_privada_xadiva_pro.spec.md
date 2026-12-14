@@ -30,7 +30,7 @@ La distribución estable de docente-local usa GitHub Releases. Una suma publicad
 | --- | --- | --- |
 | REQ-001 | `scripts/tests/private-pki.ps1` | Prueba local con certificados efímeros |
 | REQ-002 | `scripts/tests/release-integrity.test.mjs`, `scripts/tests/installer-release-manifest.test.mjs` | Contrato automatizado |
-| REQ-003 | `scripts/tests/update-manager.test.mjs`, `scripts/tests/update-api.test.mjs`, `scripts/tests/app-host-health.contract.test.mjs` | Pendiente actualización real |
+| REQ-003 | `scripts/tests/update-manager.test.mjs`, `scripts/tests/update-api.test.mjs`, `scripts/tests/app-host-health.contract.test.mjs`, `scripts/tests/installer-upgrade-e2e-contract.test.mjs` | La comprobación nativa exige `scripts/verify-update-installer-signature.ps1` y rechaza otras rutas PS1 y VBS. Verificados los cuatro manifiestos de CI 49241694975. Pendiente actualización automática real |
 | REQ-004 | `scripts/tests/installer-hub-contract.test.mjs` | Contrato de empaquetado |
 
 ## Riesgos y límites
