@@ -65,3 +65,8 @@ La actualizacion debe seguir funcionando sin Classroom, portal, dashboard visibl
 - La aplicacion informa; el Hub ejecuta el instalador. No se introduce un segundo mecanismo independiente de reemplazo de archivos.
 - El Hub debe verificar la firma del instalador descargado con una identidad de editor configurada/versionada; una suma SHA-256 por si sola detecta corrupcion, pero no autentica el origen.
 - La sustitución de PowerShell/WSH por un launcher nativo para abrir el Hub se especifica en SPEC-094; esta spec conserva el contrato de confirmación, firma, hash y delegación al Burn.
+
+### Evidencia local de F09
+
+- En Tezkatli se restauró una instantánea v2 sintética en SQLite temporal. Se verificaron la relación entre alumno y materia, el adjunto y las claves foráneas. Una copia alterada se rechazó y conservó el estado previo. La prueba fue `sincronizacion.snapshot.test.ts`.
+- Desactivar la sincronización deja `backupOk` en falso. El contrato está en `update-api.test.mjs`. Sigue pendiente producir y comprobar un respaldo restaurable como parte de la actualización de Windows.

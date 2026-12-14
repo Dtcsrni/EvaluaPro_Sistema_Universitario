@@ -17,6 +17,18 @@ const lockPath = path.join(root, 'logs', 'dashboard.lock.json');
 const singletonPath = path.join(root, 'logs', 'dashboard.singleton.json');
 const requestedPort = 5799;
 
+test('SPEC-091 REQ-005: omitir sincronización no acredita un respaldo local', async () => {
+  const launcher = fs.readFileSync(path.join(root, 'scripts', 'launcher-dashboard.mjs'), 'utf8');
+  const inicio = launcher.indexOf('async function runSyncPreflightForUpdate()');
+  const fin = launcher.indexOf('\n}', inicio) + 2;
+  assert.ok(inicio >= 0 && fin > inicio);
+  const crearPreflight = new Function('updateConfig', launcher.slice(inicio, fin) + '\nreturn runSyncPreflightForUpdate;');
+  const resultado = await crearPreflight({ syncPreflight: { enabled: false } })();
+  assert.equal(resultado.ok, true);
+  assert.equal(resultado.backupOk, false);
+  assert.match(resultado.details.join(' '), /sin respaldo local verificado/i);
+});
+
 test('el update local bloquea el instalador si no valida firma del mismo editor del Hub', () => {
   const launcher = fs.readFileSync(path.join(root, 'scripts', 'launcher-dashboard.mjs'), 'utf8');
   const verifierPath = path.join(root, 'scripts', 'verify-update-installer-signature.ps1');

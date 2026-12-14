@@ -1674,10 +1674,10 @@ async function runSyncPreflightForUpdate() {
   if (!syncCfg.enabled) {
     return {
       ok: true,
-      backupOk: true,
+      backupOk: false,
       pushOk: true,
       pullOk: true,
-      details: ['Preflight sync desactivado por configuración.']
+      details: ['Sincronización desactivada. Actualización sin respaldo local verificado por este control.']
     };
   }
 
