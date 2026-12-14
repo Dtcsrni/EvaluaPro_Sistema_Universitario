@@ -306,12 +306,23 @@ test.describe('Journey docente integral visual', () => {
     await expect(examen).toHaveValue('4.67');
 
     const archivo = await crearPlantilla(matricula);
-    const descarga = await request.post(`${api}/analiticas/calificaciones-xlsx/plantilla/descargar`, {
-      headers, params: { periodoId },
-      multipart: { archivo: { name: 'lista.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: archivo } }
+    await page.getByRole('button', { name: 'Cerrar detalle' }).click();
+    await page.getByRole('button', { name: /Reportes y exportación/i }).click();
+    const reportes = page.getByRole('form', { name: 'Reportes de calificaciones' });
+    await reportes.getByRole('combobox', { name: 'Periodo de calificaciones' }).selectOption(periodoId);
+    const plantilla = page.getByRole('region', { name: 'Completar una lista existente' });
+    await plantilla.getByLabel('Plantilla XLSX del curso').setInputFiles({
+      name: 'lista.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: archivo
     });
-    expect(descarga.status()).toBe(200);
-    const libro = await JSZip.loadAsync(await descarga.body());
+    const descargar = plantilla.getByRole('button', { name: 'Descargar copia completada' });
+    await expect(descargar).toBeDisabled();
+    await plantilla.getByRole('button', { name: 'Revisar lista' }).click();
+    await expect(plantilla.getByLabel('Vista previa de exportación de lista')).toContainText('1 de 1');
+    const eventoDescarga = page.waitForEvent('download');
+    await descargar.click();
+    const rutaDescargada = await (await eventoDescarga).path();
+    if (!rutaDescargada) throw new Error('El navegador no guardó el XLSX');
+    const libro = await JSZip.loadAsync(fs.readFileSync(rutaDescargada));
     const notas = await libro.file('xl/worksheets/sheet1.xml')?.async('string');
     expect(notas).toContain('<x:c r="AM11" s="39"><x:v>4.67</x:v></x:c>');
     expect(notas).toContain('<x:f>SUM(AJ11,AK11)</x:f>');
