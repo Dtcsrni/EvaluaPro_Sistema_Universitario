@@ -41,7 +41,7 @@ export type PropsIconoLucide = BaseProps & (
   | { decorative: false; label: string }
 );
 
-/** Adapta cualquier icono del catálogo Lucide a las convenciones accesibles de EvaluaPro. */
+/** Adapta cualquier icono del catálogo Lucide a las convenciones accesibles de Xadiva Pro. */
 export function IconoLucide({
   icon: Icon,
   size = 20,

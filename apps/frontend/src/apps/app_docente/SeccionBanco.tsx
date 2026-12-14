@@ -1205,7 +1205,7 @@ export function SeccionBanco({
                           {verificacionVigente ? <p role="status">Respuesta y opciones verificadas para esta versión ({reactivo.version?.contentHash?.slice(0, 12)}…).</p> : (
                             <fieldset className="banco-manual-audit__verificacion">
                               <legend>Verificación independiente · versión {reactivo.version?.contentHash?.slice(0, 12)}</legend>
-                              <p>Resuelve el enunciado sin consultar la clave guardada. Evalúa cada opción; al guardar, EvaluaPro cotejará tu respuesta con la clave y conservará la evidencia ligada a este hash.</p>
+                              <p>Resuelve el enunciado sin consultar la clave guardada. Evalúa cada opción; al guardar, Xadiva Pro cotejará tu respuesta con la clave y conservará la evidencia ligada a este hash.</p>
                               <label>Respuesta derivada
                                 <select value={borrador.respuestaDerivada} onChange={(event) => actualizarBorradorVerificacion(reactivo.id, { respuestaDerivada: event.target.value })}>
                                   <option value="">Selecciona A–E</option>

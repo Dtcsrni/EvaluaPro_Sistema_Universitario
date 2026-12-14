@@ -74,7 +74,7 @@ export function GuiaClassroomVisual() {
             <span className="guia-step-chip">PASO 01</span>
             <h4>Conexión con Google</h4>
             <p>
-              Autoriza a EvaluaPro a consultar los cursos, temas, listas de alumnos y actividades de Classroom que necesitas revisar.
+              Autoriza a Xadiva Pro a consultar los cursos, temas, listas de alumnos y actividades de Classroom que necesitas revisar.
             </p>
             <div className="guia-step-examples">
               <span className="guia-chip-sample">Autorización de Google</span>
@@ -92,7 +92,7 @@ export function GuiaClassroomVisual() {
             <span className="guia-step-chip">PASO 02</span>
             <h4>Vinculación de estudiantes</h4>
             <p>
-              Selecciona el curso y asigna cada estudiante a su registro de EvaluaPro; después guarda las vinculaciones del periodo.
+              Selecciona el curso y asigna cada estudiante a su registro de Xadiva Pro; después guarda las vinculaciones del periodo.
             </p>
             <div className="guia-step-examples">
               <span className="guia-chip-sample guia-chip-sample--date">Matrícula</span>

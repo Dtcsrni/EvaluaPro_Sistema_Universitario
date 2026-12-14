@@ -65,6 +65,24 @@ function Remove-PayloadEntrySafely {
   }
 }
 
+function Remove-CommittedPayloadTransactionArtifacts {
+  param([Parameter(Mandatory = $true)][string]$TransactionDir, [Parameter(Mandatory = $true)][ValidateSet('committed','recovered','cleanup')][string]$State)
+
+  try {
+    $backupDir = Join-Path $TransactionDir 'backup'
+    if (Test-Path -LiteralPath $backupDir) {
+      Remove-Item -LiteralPath $backupDir -Recurse -Force -ErrorAction Stop
+    }
+    if (Test-Path -LiteralPath $TransactionDir) {
+      Remove-Item -LiteralPath $TransactionDir -Recurse -Force -ErrorAction Stop
+    }
+    return $true
+  } catch {
+    try { Write-Warning "La transacción ya quedó en estado $State; la limpieza se reintentará en el siguiente arranque." } catch { }
+    return $false
+  }
+}
+
 function Recover-PayloadTransaction {
   param([Parameter(Mandatory = $true)][string]$TargetDir)
 
@@ -84,7 +102,7 @@ function Recover-PayloadTransaction {
     $backupDir = Join-Path $transactionDir 'backup'
     $backupEntries = if (Test-Path -LiteralPath $backupDir) { @(Get-ChildItem -LiteralPath $backupDir -Force -ErrorAction Stop) } else { @() }
     if ($backupEntries.Count -gt 0) { throw "Transacción de payload sin diario y con respaldo; se conserva para diagnóstico: $transactionDir" }
-    Remove-Item -LiteralPath $transactionDir -Recurse -Force -ErrorAction Stop
+    $null = Remove-CommittedPayloadTransactionArtifacts -TransactionDir $transactionDir -State 'cleanup'
     return
   }
   $journal = Get-Content -LiteralPath $journalPath -Raw -Encoding utf8 | ConvertFrom-Json -ErrorAction Stop
@@ -96,7 +114,7 @@ function Recover-PayloadTransaction {
     throw "Diario de transacción inválido o ajeno a la raíz; se conserva: $journalPath"
   }
   if ([string]$journal.state -in @('committed', 'recovered')) {
-    Remove-Item -LiteralPath $transactionDir -Recurse -Force -ErrorAction Stop
+    $null = Remove-CommittedPayloadTransactionArtifacts -TransactionDir $transactionDir -State ([string]$journal.state)
     return
   }
   if ([string]$journal.state -ne 'recovery_required') {
@@ -132,7 +150,7 @@ function Recover-PayloadTransaction {
   }
   $journal = Set-EvaluaProOperationState -Journal $journal -State 'recovered'
   Write-PayloadTransactionJournal -TransactionDir $transactionDir -Journal $journal
-  Remove-Item -LiteralPath $transactionDir -Recurse -Force -ErrorAction Stop
+  $null = Remove-CommittedPayloadTransactionArtifacts -TransactionDir $transactionDir -State 'recovered'
 }
 
 function Complete-PayloadTransaction {
@@ -143,7 +161,7 @@ function Complete-PayloadTransaction {
   $journal = Get-Content -LiteralPath $journalPath -Raw -Encoding utf8 | ConvertFrom-Json -ErrorAction Stop
   $journal = Set-EvaluaProOperationState -Journal $journal -State 'committed'
   Write-PayloadTransactionJournal -TransactionDir $transactionDir -Journal $journal
-  Remove-Item -LiteralPath $transactionDir -Recurse -Force -ErrorAction Stop
+  $null = Remove-CommittedPayloadTransactionArtifacts -TransactionDir $transactionDir -State 'committed'
 }
 
 Export-ModuleMember -Function @('Set-EvaluaProTransactionLockedRoot', 'Write-PayloadTransactionJournal', 'Set-PayloadTransactionState', 'Remove-PayloadEntrySafely', 'Recover-PayloadTransaction', 'Complete-PayloadTransaction')

@@ -7,12 +7,14 @@
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PDFDocument } from 'pdf-lib';
 import { ExamenGenerado } from '../../src/modulos/modulo_generacion_pdf/modeloExamenGenerado.js';
 import { BancoPregunta } from '../../src/modulos/modulo_banco_preguntas/modeloBancoPregunta.js';
 import { prisma } from '../../src/infraestructura/baseDatos/sqlite.js';
 import { crearApp } from '../../src/app.js';
 import { cerrarSqliteTest, conectarSqliteTest, limpiarSqliteTest } from '../utils/sqliteTestDatabase.js';
 import * as servicioGeneracionPdf from '../../src/modulos/modulo_generacion_pdf/servicioGeneracionPdf.js';
+import { extraerResumenQrExamen } from '../../src/modulos/modulo_generacion_pdf/domain/qrExamen.js';
 import { hashContenidoPregunta } from '../../src/modulos/modulo_generacion_pdf/shared/controladorGeneracionPdfShared.js';
 
 describe('plantillas CRUD + previsualizacion', () => {
@@ -379,6 +381,14 @@ describe('plantillas CRUD + previsualizacion', () => {
     expect(reintentoConcurrente.body.examenGenerado._id).toBe(clientRequestId);
     expect(await ExamenGenerado.countDocuments({ id: clientRequestId })).toBe(1);
 
+    await request(app)
+      .post(`/api/examenes/plantillas/${plantillaId}/eliminar`)
+      .set(auth)
+      .send({ clientRequestId: randomUUID() })
+      .expect(409)
+      .expect(({ body }) => expect(body.error.codigo).toBe('PLANTILLA_TIENE_HISTORIAL'));
+    expect(await ExamenGenerado.countDocuments({ id: clientRequestId })).toBe(1);
+
     const otraPlantillaResp = await request(app)
       .post('/api/examenes/plantillas')
       .set(auth)
@@ -545,6 +555,29 @@ describe('plantillas CRUD + previsualizacion', () => {
       tipo: 'centro_vacio',
       radio: expect.any(Number)
     });
+
+    const eliminarConHistorial = await request(app)
+      .post(`/api/examenes/plantillas/${plantillaId}/eliminar`)
+      .set(auth)
+      .send({ clientRequestId: randomUUID() })
+      .expect(409);
+    expect(eliminarConHistorial.body.error.codigo).toBe('PLANTILLA_TIENE_HISTORIAL');
+    expect(await prisma.examenGenerado.count({ where: { loteId: 'LOT_PREVIEW_01' } })).toBe(1);
+    expect(await prisma.examenLoteArtefactoPdf.count({ where: { loteId: 'LOT_PREVIEW_01' } })).toBe(1);
+    await request(app).get('/api/examenes/generados/lote/LOT_PREVIEW_01/pdf').set(auth).expect(200);
+
+    // Un artefacto consolidado también protege la plantilla si el historial de
+    // exámenes ya está incompleto por una eliminación anterior.
+    await prisma.examenGenerado.deleteMany({ where: { loteId: 'LOT_PREVIEW_01' } });
+    expect(await prisma.examenGenerado.count({ where: { loteId: 'LOT_PREVIEW_01' } })).toBe(0);
+    await request(app)
+      .post(`/api/examenes/plantillas/${plantillaId}/eliminar`)
+      .set(auth)
+      .send({ clientRequestId: randomUUID() })
+      .expect(409)
+      .expect(({ body }) => expect(body.error.codigo).toBe('PLANTILLA_TIENE_HISTORIAL'));
+    expect(await prisma.examenLoteArtefactoPdf.count({ where: { loteId: 'LOT_PREVIEW_01' } })).toBe(1);
+    await request(app).get('/api/examenes/generados/lote/LOT_PREVIEW_01/pdf').set(auth).expect(404);
   }, TEST_TIMEOUT_PLANTILLAS_MS);
 
   it('respeta la capacidad por alumno con semilla estable y reanuda el mismo mapa de lote', async () => {
@@ -744,6 +777,80 @@ describe('plantillas CRUD + previsualizacion', () => {
     expect(await prisma.examenGenerado.count({ where: { loteId: 'LOT_PREFLIGHT_01' } })).toBe(0);
   }, TEST_TIMEOUT_PLANTILLAS_MS);
 
+  it('no confirma ni persiste un conjunto explícito si el renderer omite un reactivo por capacidad', async () => {
+    const token = await registrarDocente('conjunto-fijo-capacidad@prueba.test');
+    const auth = { Authorization: `Bearer ${token}` };
+    const periodoResp = await request(app)
+      .post('/api/periodos')
+      .set(auth)
+      .send({ nombre: 'Materia de conjunto fijo', fechaInicio: '2026-01-01', fechaFin: '2026-06-01', grupos: ['A'] })
+      .expect(201);
+    const periodoId = periodoResp.body.periodo._id as string;
+    await request(app)
+      .post('/api/alumnos')
+      .set(auth)
+      .send({ periodoId, matricula: 'CUH512410200', nombreCompleto: 'Ana Conjunto Fijo', correo: 'ana-conjunto-fijo@prueba.test', grupo: 'A' })
+      .expect(201);
+    const preguntasIds = await crearPreguntas({ auth, periodoId, total: 8, tema: 'Conjunto fijo' });
+    const plantillaResp = await request(app)
+      .post('/api/examenes/plantillas')
+      .set(auth)
+      .send({ periodoId, tipo: 'parcial', titulo: 'Conjunto fijo', numeroPaginas: 2, reactivosObjetivo: 1, preguntasIds })
+      .expect(201);
+    const plantillaId = plantillaResp.body.plantilla._id as string;
+    const renderOriginal = servicioGeneracionPdf.generarPdfExamen;
+    const simularOmitidoPorCapacidad = async (params: Parameters<typeof renderOriginal>[0]) => {
+      const resultado = await renderOriginal(params);
+      const parcial = resultado as unknown as {
+        preguntasRestantes: number;
+        mapaOmr: { paginas: Array<{ preguntas: Array<{ idPregunta?: string }> }> };
+      };
+      const ultimaPaginaConReactivos = [...parcial.mapaOmr.paginas].reverse().find((pagina) => pagina.preguntas.length > 0);
+      if (!ultimaPaginaConReactivos?.preguntas.pop()) throw new Error('El fixture debe renderizar reactivos para simular desbordamiento.');
+      parcial.preguntasRestantes = 1;
+      return resultado;
+    };
+
+    const previewSpy = vi.spyOn(servicioGeneracionPdf, 'generarPdfExamen').mockImplementation(simularOmitidoPorCapacidad);
+    let preview;
+    try {
+      preview = await request(app).get(`/api/examenes/plantillas/${plantillaId}/previsualizar`).set(auth).expect(200);
+    } finally {
+      previewSpy.mockRestore();
+    }
+    expect(preview.body.totalUsados).toBe(preguntasIds.length - 1);
+    expect(preview.body.layoutConfirmado).toBe(false);
+    const plantillaSinConfirmar = await prisma.examenPlantilla.findUnique({ where: { id: plantillaId } });
+    const configSinConfirmar = JSON.parse(String(plantillaSinConfirmar?.bookletConfig ?? '{}')) as { resolvedLayout?: unknown; blueprintStatus?: unknown };
+    expect(configSinConfirmar.resolvedLayout).toBeUndefined();
+    expect(configSinConfirmar.blueprintStatus).not.toBe('ready');
+
+    const pdfPreviewSpy = vi.spyOn(servicioGeneracionPdf, 'generarPdfExamen').mockImplementation(simularOmitidoPorCapacidad);
+    try {
+      const pdfPreviewIncompleto = await request(app).get(`/api/examenes/plantillas/${plantillaId}/previsualizar/pdf/visual`).set(auth).expect(409);
+      expect(pdfPreviewIncompleto.body.error.codigo).toBe('CONJUNTO_FIJO_NO_CABE');
+    } finally {
+      pdfPreviewSpy.mockRestore();
+    }
+    const plantillaSinPdfConfirmado = await prisma.examenPlantilla.findUnique({ where: { id: plantillaId } });
+    const configSinPdfConfirmado = JSON.parse(String(plantillaSinPdfConfirmado?.bookletConfig ?? '{}')) as { resolvedLayout?: unknown; blueprintStatus?: unknown };
+    expect(configSinPdfConfirmado.resolvedLayout).toBeUndefined();
+    expect(configSinPdfConfirmado.blueprintStatus).not.toBe('ready');
+
+    await request(app).get(`/api/examenes/plantillas/${plantillaId}/previsualizar/pdf/visual?refresh=1`).set(auth).expect(200);
+    const loteId = 'LOT_FIX_01';
+    const loteSpy = vi.spyOn(servicioGeneracionPdf, 'generarPdfExamen').mockImplementation(simularOmitidoPorCapacidad);
+    let respuestaLote;
+    try {
+      respuestaLote = await request(app).post('/api/examenes/generados/lote').set(auth).send({ plantillaId, loteId });
+    } finally {
+      loteSpy.mockRestore();
+    }
+    expect(respuestaLote.status).toBe(409);
+    expect(respuestaLote.body.error.codigo).toBe('CONJUNTO_FIJO_NO_CABE');
+    expect(await prisma.examenGenerado.count({ where: { loteId } })).toBe(0);
+  }, TEST_TIMEOUT_PLANTILLAS_MS);
+
   it('genera por defecto un lote único de toda la materia y limita cuando se indica un grupo', async () => {
     const token = await registrarDocente('grupos-lote@prueba.test');
     const auth = { Authorization: `Bearer ${token}` };
@@ -783,19 +890,56 @@ describe('plantillas CRUD + previsualizacion', () => {
       .send({ plantillaId, loteId })
       .expect(201);
     expect(respuestaMateria.body.totalAlumnos).toBe(14);
-    const examenesMateria = await prisma.examenGenerado.findMany({ where: { loteId }, select: { id: true, alumnoId: true } });
+    const examenesMateria = await prisma.examenGenerado.findMany({
+      where: { loteId },
+      orderBy: { alumno: { ordenLista: 'asc' } },
+      select: { id: true, alumnoId: true, folio: true, mapaVariante: true, mapaOmr: true, paginas: true, questionMap: true }
+    });
     expect(examenesMateria).toHaveLength(14);
+    expect(new Set(examenesMateria.map((examen) => examen.folio)).size).toBe(14);
+    for (const examen of examenesMateria) {
+      const mapaVariante = JSON.parse(String(examen.mapaVariante)) as { ordenPreguntas: string[] };
+      const mapaOmr = JSON.parse(String(examen.mapaOmr)) as {
+        paginas: Array<{ numeroPagina: number; preguntas: Array<{ idPregunta?: string }>; qr?: { texto?: string } }>;
+      };
+      const paginas = JSON.parse(String(examen.paginas)) as Array<{ numero: number; qrTexto: string }>;
+      const questionMap = JSON.parse(String(examen.questionMap)) as Record<string, unknown>;
+      expect(mapaVariante.ordenPreguntas).toHaveLength(preguntasIds.length);
+      expect(Object.keys(questionMap).sort()).toEqual([...mapaVariante.ordenPreguntas].sort());
+      expect(mapaOmr.paginas).toHaveLength(2);
+      expect(paginas).toHaveLength(2);
+      for (const [index, pagina] of mapaOmr.paginas.entries()) {
+        expect(pagina.numeroPagina).toBe(index + 1);
+        expect(pagina.preguntas.length).toBeGreaterThan(0);
+        expect(pagina.qr?.texto).toBe(paginas[index]?.qrTexto);
+        expect(paginas[index]?.numero).toBe(index + 1);
+        const resumenQr = extraerResumenQrExamen(paginas[index]?.qrTexto);
+        expect(resumenQr).toMatchObject({ folio: examen.folio, numeroPagina: index + 1, loteId, payloadSignatureValid: true });
+      }
+      expect(mapaOmr.paginas.flatMap((pagina) => pagina.preguntas.map((pregunta) => pregunta.idPregunta)).sort())
+        .toEqual([...mapaVariante.ordenPreguntas].sort());
+    }
     const alumnosMateria = await prisma.alumno.findMany({ where: { periodoId }, select: { id: true }, orderBy: [{ ordenLista: 'asc' }, { id: 'asc' }] });
     const alumnoPorExamenEnOrden = respuestaMateria.body.examenesGenerados.map((examen: { _id: string }) =>
       examenesMateria.find((persistido) => persistido.id === examen._id)?.alumnoId);
     expect(alumnoPorExamenEnOrden).toEqual(alumnosMateria.map((alumno) => alumno.id));
     expect((await prisma.alumno.findMany({ where: { periodoId }, orderBy: [{ ordenLista: 'asc' }, { id: 'asc' }] })).map((alumno) => alumno.ordenLista))
       .toEqual(Array.from({ length: 14 }, (_value, index) => index + 1));
+    const reintentoMateria = await request(app)
+      .post('/api/examenes/generados/lote')
+      .set(auth)
+      .send({ plantillaId, loteId })
+      .expect(201);
+    expect(reintentoMateria.body.examenesGenerados.map((examen: { _id: string }) => examen._id).sort())
+      .toEqual(respuestaMateria.body.examenesGenerados.map((examen: { _id: string }) => examen._id).sort());
+    expect(await prisma.examenGenerado.count({ where: { loteId } })).toBe(14);
     const descargaMateria = await request(app)
       .get(`/api/examenes/generados/lote/${loteId}/pdf`)
       .set(auth)
       .expect(200);
     expect(descargaMateria.headers['content-disposition']).toContain('grupos-A_B');
+    const pdfLote = await PDFDocument.load(descargaMateria.body);
+    expect(pdfLote.getPageCount()).toBe(14 * 2);
 
     await request(app)
       .post('/api/examenes/generados/lote')

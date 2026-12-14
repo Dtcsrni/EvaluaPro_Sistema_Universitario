@@ -2,6 +2,8 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
+import { verifyManifest } from '../release-integrity.mjs';
+
 export function parseInstallerReleaseManifest(contents, manifestPath = 'EvaluaPro-release-manifest.json') {
   const text = Buffer.isBuffer(contents) ? contents.toString('utf8') : String(contents);
   const normalized = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
@@ -64,6 +66,8 @@ export function main() {
   const sourceSha = process.env.SOURCE_SHA || '';
   const manifest = readInstallerReleaseManifest(manifestPath);
   validateInstallerReleaseManifest(manifest, { targetVersion, sourceSha });
+  const entry = manifest.artifacts?.find(item => item.name === manifest.flavors[0].assetName);
+  verifyManifest(manifest, targetVersion, entry?.sha256);
   process.stdout.write(`[installer-manifest] válido: hub=${targetVersion}, app=${manifest.appVersion}, flavor=docente-local\n`);
 }
 

@@ -104,10 +104,10 @@ test('el detector de CI publica el plan affected y preserva su código de error'
 test('la suite OMR canónica tiene un único dueño automático', () => {
   const central = fs.readFileSync(workflowPath, 'utf8');
   const backendModule = fs.readFileSync(path.join(workflowDir, 'ci-backend.yml'), 'utf8');
-  const moduleGate = backendModule.match(/- name: Etapa gate OMR canónico[\s\S]*?(?=\n      - name:|$)/)?.[0] ?? '';
+  assert.match(backendModule, /npm run test:omr:affected/);
+  assert.doesNotMatch(backendModule, /npm run test:omr:(canonical|tv4)/);
 
   assert.match(central, /npm run test:omr:canonical:gate:ci/);
-  assert.match(moduleGate, /if: github\.event_name == 'workflow_dispatch'/);
 });
 
 test('CI integral y Installer E2E no se cancelan por pushes ordinarios', () => {
@@ -637,7 +637,7 @@ test('CI selecciona pruebas afectadas por módulo y reserva cobertura global par
   assert.match(coreBackend, /BACKEND_TEST_CHANGED_FROM:[^\n]*github\.event_name == 'pull_request'/);
   assert.match(coreBackend, /run: npm run test:backend:ci/);
   assert.match(backendRunner, /buildFocusedTestArgsForFiles/);
-  assert.match(backendRunner, /sin perfil focal completo; fallback a suite completa/);
+  assert.match(backendRunner, /sin perfil focal completo; fallback a suite con filtro OMR/);
   assert.match(coreFrontend, /VITEST_CHANGED_FROM:[^\n]*github\.event_name == 'pull_request'/);
   assert.match(coreFrontend, /--changed=\"\$VITEST_CHANGED_FROM\"/);
   assert.match(coreBackend, /Etapa coverage backend\n        if: \(github\.event_name == 'workflow_dispatch' && inputs\.force_full_ci\)/);
@@ -655,7 +655,7 @@ test('CI selecciona pruebas afectadas por módulo y reserva cobertura global par
 
   const backendModule = fs.readFileSync(path.join(workflowDir, 'ci-backend.yml'), 'utf8');
   assert.match(backendModule, /backend_omr:\s*\$\{\{ steps\.affected\.outputs\.group_backend_omr \}\}/);
-  assert.match(backendModule, /if: github\.event_name == 'workflow_dispatch' \|\| needs\.detectar_cambios\.outputs\.backend_omr == 'true'/);
+  assert.match(backendModule, /if: needs\.detectar_cambios\.outputs\.backend_omr == 'true'/);
   assert.doesNotMatch(backendModule, /outputs\.backend == 'true' \|\| needs\.detectar_cambios\.outputs\.shared == 'true'/);
 });
 

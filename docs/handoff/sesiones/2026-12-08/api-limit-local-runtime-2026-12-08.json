@@ -1,0 +1,147 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "api-limit-local-runtime-2026-12-08",
+  "status": "final",
+  "generatedAt": "2026-12-08T11:25:02.720Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "OpenAI",
+    "kind": "assistant",
+    "channel": "Codex desktop"
+  },
+  "request": {
+    "summary": "Aplicar en Tezkatli el límite API elevado solicitado y verificar el runtime local."
+  },
+  "objective": "Aumentar de forma controlada el límite efectivo de solicitudes de la API local, preservando la coherencia de versión y el respaldo reversible.",
+  "scope": [
+    "Configuración local RATE_LIMIT_LIMIT",
+    "Reinicio administrado del proceso prod por Installer Hub",
+    "Verificación HTTP de API, UI y Hub"
+  ],
+  "constraints": [
+    "No modificar materias reales ni datos académicos.",
+    "No instalar un paquete ni cambiar solo frontend o backend.",
+    "Conservar el respaldo DPAPI y la reversión de RATE_LIMIT_LIMIT=2000."
+  ],
+  "actions": [
+    {
+      "type": "backup",
+      "summary": "Validado manifiesto protegido y SHA-256 del respaldo cifrado DPAPI de 11 archivos antes de cambiar configuración.",
+      "timestamp": "2026-12-08T11:21:58.391Z",
+      "status": "ok"
+    },
+    {
+      "type": "configuration",
+      "summary": "Actualizada únicamente RATE_LIMIT_LIMIT de 2000 a 5000 en el .env de la instalación local.",
+      "timestamp": "2026-12-08T11:21:58.391Z",
+      "status": "ok"
+    },
+    {
+      "type": "runtime-validation",
+      "summary": "Reinicio de prod solicitado al Hub; API anuncia 5000 por ventana de 900 s, UI y Hub responden HTTP 200.",
+      "timestamp": "2026-12-08T11:21:58.391Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Contratos de trazabilidad y handoff: 18/18 pruebas aprobadas.",
+      "timestamp": "2026-12-08T11:23:41.373Z",
+      "status": "ok"
+    },
+    {
+      "type": "version-validation",
+      "summary": "Confirmada coherencia de versión/build entre API, Hub y bundle frontend instalado.",
+      "timestamp": "2026-12-08T11:24:39.301Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "docs/handoff/sesiones/2026-12-08/api-request-volume-2026-12-08.md",
+      "scripts/launcher-dashboard.mjs",
+      "scripts/runtime-env.mjs",
+      "apps/backend/src/configuracion.ts",
+      "runtime/apps/frontend/dist-docente/index.html",
+      "runtime/apps/frontend/dist-docente/assets/index-DYBBYcj3-hf.js"
+    ],
+    "changed": [
+      "runtime local: .env (solo RATE_LIMIT_LIMIT=2000→5000)"
+    ],
+    "artifacts": [
+      "XadivaQA/config-restore-20261208-01/config-backup.dpapi",
+      "XadivaQA/config-restore-20261208-01/rate-limit-change-20261208.json"
+    ]
+  },
+  "commands": [
+    {
+      "name": "rate_limit_before",
+      "command": "GET http://127.0.0.1:4000/api/version",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "HTTP 200; RateLimit-Limit=2000; RateLimit-Policy=2000;w=900; duración individual no medida.",
+      "timestamp": "2026-12-08T11:21:58.391Z"
+    },
+    {
+      "name": "local_config_restart_smoke",
+      "command": "Validar respaldo DPAPI; cambiar solo RATE_LIMIT_LIMIT; POST Hub /api/restart task=prod; consultar API /api/version, UI / y Hub /api/status.",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4183,
+      "resultSummary": "HTTP 200; límite efectivo 5000; política 5000;w=900; UI 200; Hub 1.2.33 y prod en ejecución; hash del archivo DPAPI coincide con manifiesto.",
+      "timestamp": "2026-12-08T11:21:58.391Z"
+    },
+    {
+      "name": "traceability_tests",
+      "command": "npm run test:ia:traceability",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "7/7 pruebas aprobadas; duración externa no capturada por el wrapper.",
+      "timestamp": "2026-12-08T11:23:41.373Z"
+    },
+    {
+      "name": "handoff_tests",
+      "command": "npm run test:ia:handoff",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "11/11 pruebas aprobadas; duración externa no capturada por el wrapper.",
+      "timestamp": "2026-12-08T11:23:41.373Z"
+    },
+    {
+      "name": "local_build_coherence",
+      "command": "GET API /api/version; GET Hub /api/status; GET frontend / and served JS bundle; compare build IDs.",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "API, Hub y UI en 1.2.33; build ID 47e8582d-cfdf-42dd-93fa-ace26bc8ff43 coincide en API/Hub y aparece en el bundle docente; RateLimit-Limit=5000. Duración no medida.",
+      "timestamp": "2026-12-08T11:24:39.301Z"
+    }
+  ],
+  "decisions": [
+    "El límite activo local quedó en 5000; el default del backend fuente también es 5000.",
+    "La versión instalada se mantuvo coherente en 1.2.33; no se copió un artefacto frontend/backend aislado ni se creó instalador.",
+    "La reducción de solicitudes está implementada y probada en la candidata fuente, pero aún no está activa en la UI/backend instalados; se aplicará conjuntamente cuando la versión local completa pase sus gates.",
+    "La instancia activa conserva 1.2.33/build 47e8582d en front, back y Hub; el código de reducción de solicitudes de la candidata 1.2.34 no se inyectó parcialmente.",
+    "La traza sustituye la ruta personal del checkout por un alias para no registrar datos del usuario."
+  ],
+  "assumptions": [],
+  "risks": [
+    "La versión instalada 1.2.33 aún no contiene el cambio candidato de reducción de llamadas; la activación debe reemplazar front y back juntos tras validar la versión local completa."
+  ],
+  "nextStep": "Completar y validar localmente el candidato completo de forma coherente; después activar las mejoras de cliente y backend juntas sin crear el instalador antes del gate de estabilidad.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "<checkout>/EvaluaPro",
+    "branch": "main",
+    "commit": "2c83f0d7",
+    "workingTreeStatus": "?? apps/backend/spa.traineddata\n?? docs/handoff/sesiones/2026-12-08/api-limit-local-runtime-2026-12-08.json\n?? docs/handoff/sesiones/2026-12-08/api-limit-local-runtime-2026-12-08.md"
+  },
+  "parentSessionId": "api-request-volume-2026-12-08"
+}

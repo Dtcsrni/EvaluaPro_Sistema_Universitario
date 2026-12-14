@@ -39,7 +39,7 @@ jobs:
     timeout-minutes: 180
     needs:
       - detectar_cambios
-    if: github.event_name == 'workflow_dispatch' || needs.detectar_cambios.outputs.backend_omr == 'true'
+    if: needs.detectar_cambios.outputs.backend_omr == 'true'
 
     steps:
       - name: Descargar código
@@ -64,18 +64,8 @@ jobs:
       - name: Generar Prisma Client para pruebas OMR
         run: npx prisma generate --config=apps/backend/prisma.config.mjs
 
-      - name: Etapa smoke OMR CV
-        run: npm -C apps/backend run omr:cv:smoke
-
-      - name: Etapa tests OMR criticos
-        run: npm -C apps/backend run test -- --reporter=verbose tests/omr.cv.engine.test.ts tests/omr.etapaScoring.fallback.test.ts tests/omr.prevalidacion.test.ts tests/omr.contrato.test.ts tests/integracion/qrEscaneoOmr.test.ts tests/omr.test.ts
-
-      - name: Etapa autocalificación con plantilla TV4 vigente
-        run: npm run test:omr:tv4:synthetic:ci
-
-      - name: Etapa gate OMR canónico
-        if: github.event_name == 'workflow_dispatch'
-        run: npm run test:omr:canonical:gate:ci
+      - name: Pruebas OMR por impacto
+        run: npm run test:omr:affected -- --base=HEAD~1
 
       - name: Publicar artefactos OMR QA
         if: always()

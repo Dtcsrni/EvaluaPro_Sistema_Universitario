@@ -22,6 +22,9 @@ try {
       throw "Falló la revisión previa de firmas (exit=$doctorExitCode); no se inició el build."
     }
 
+    & node (Join-Path $PSScriptRoot 'signing/manifest-key.mjs') check
+    if ($LASTEXITCODE -ne 0) { throw 'Falta la identidad Ed25519 aprobada; no se inicio el build.' }
+
     foreach ($task in $tasks) {
       & npm run $task
       $exitCode = $LASTEXITCODE

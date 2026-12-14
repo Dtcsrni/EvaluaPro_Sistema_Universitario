@@ -1,6 +1,6 @@
 {
-  "name": "Plataforma Docente - EvaluaPro",
-  "short_name": "Docente EP",
+  "name": "Plataforma Docente - Xadiva Pro",
+  "short_name": "Xadiva Pro Docente",
   "description": "Panel docente local: banco, exámenes, recepción, escaneo y calificación.",
   "id": "/pwa/evaluapro/docente",
   "lang": "es-MX",

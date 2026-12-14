@@ -34,9 +34,9 @@ vi.mock('../src/apps/app_admin_negocio/AppAdminNegocio', () => ({
 }));
 
 vi.mock('../src/apps/app_docente/AppDocente', () => ({
-  AppDocente: ({ googleClientId, onReintentarGoogle }: { googleClientId?: string; onReintentarGoogle?: () => Promise<boolean> }) => (
+  AppDocente: ({ googleClientId, onGoogleClientIdChange }: { googleClientId?: string; onGoogleClientIdChange?: (clientId: string) => void }) => (
     <div data-testid="app-docente-mock" data-google-client-id={googleClientId}>
-      <button type="button" onClick={() => void onReintentarGoogle?.()}>mock-reintentar-google</button>
+      <button type="button" onClick={() => onGoogleClientIdChange?.('runtime-google-client-id')}>mock-client-id-backend</button>
       App Docente Mock
     </div>
   )
@@ -63,6 +63,7 @@ describe('App selector', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     window.history.replaceState({}, '', '/');
@@ -78,7 +79,7 @@ describe('App selector', () => {
     expect(screen.queryByTestId('google-provider')).not.toBeInTheDocument();
     expect(document.querySelector('main[data-app-destino="alumno"]')).toHaveClass('page', 'page--alumno');
     expect(screen.getByTestId('tooltip-layer')).toBeInTheDocument();
-    expect(document.title).toBe('Portal Alumno - EvaluaPro');
+    expect(document.title).toBe('Portal Alumno - Xadiva Pro');
   });
 
   it('bloquea el shell docente empaquetado si la API pertenece a otro build', async () => {
@@ -91,7 +92,7 @@ describe('App selector', () => {
         : { capacidadesIntegraciones: {} }
     })));
     render(<App />);
-    expect(await screen.findByText(/versiones de EvaluaPro no coinciden/i)).toBeInTheDocument();
+    expect(await screen.findByText(/versiones de Xadiva Pro no coinciden/i)).toBeInTheDocument();
     expect(screen.queryByTestId('app-docente-mock')).not.toBeInTheDocument();
   });
 
@@ -104,54 +105,95 @@ describe('App selector', () => {
     expect(await screen.findByText('App Admin Negocio Mock')).toBeInTheDocument();
     expect(screen.getByTestId('google-provider')).toHaveAttribute('data-client-id', 'google-client-id');
     expect(document.querySelector('main[data-app-destino="admin_negocio"]')).toHaveClass('page--admin_negocio');
-    expect(document.title).toBe('Panel de Negocio - EvaluaPro');
+    expect(document.title).toBe('Panel de Negocio - Xadiva Pro');
   });
 
-  it('obtiene el Client ID público del backend si el bundle docente no lo incluye', async () => {
+  it('comparte el Client ID que carga AppDocente sin consultar capacidades desde App', async () => {
     vi.stubEnv('VITE_APP_DESTINO', 'docente');
     vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '');
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ capacidadesIntegraciones: { googleOauthClientId: 'runtime-google-client-id' } })
-    });
+    const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
     render(<App />);
 
     expect(await screen.findByText('App Docente Mock')).toBeInTheDocument();
-    const provider = screen.getByTestId('google-provider');
+    expect(document.title).toBe('Plataforma Docente - Xadiva Pro');
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'mock-client-id-backend' }));
+    const provider = await screen.findByTestId('google-provider');
     await waitFor(() => expect(provider).toHaveAttribute('data-client-id', 'runtime-google-client-id'));
     expect(screen.getByTestId('app-docente-mock')).toHaveAttribute('data-google-client-id', 'runtime-google-client-id');
-    expect(fetchMock).toHaveBeenCalledWith('/api/autenticacion/capacidades-integraciones', expect.objectContaining({
-      cache: 'no-store',
-      credentials: 'include'
-    }));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('no ejecuta sondeos de capacidades desde App', async () => {
+    vi.stubEnv('VITE_APP_DESTINO', 'docente');
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '');
+    const fetchMock = vi.fn();
+    const setIntervalSpy = vi.spyOn(window, 'setInterval');
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<App />);
+    expect(await screen.findByText('App Docente Mock')).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(setIntervalSpy.mock.calls.some(([, intervaloMs]) => intervaloMs === 15_000)).toBe(false);
+  });
+
+  it('comprueba cambios del frontend cada cinco minutos', async () => {
+    vi.stubEnv('PROD', 'true');
+    vi.stubEnv('VITE_APP_DESTINO', 'alumno');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('sin servidor de prueba')));
+    const setIntervalSpy = vi.spyOn(window, 'setInterval');
+
+    render(<App />);
+
+    expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), 5 * 60_000);
+  });
+
+  it('no consulta capacidades desde App cuando el Client ID ya viene en el bundle docente', async () => {
+    vi.stubEnv('VITE_APP_DESTINO', 'docente');
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'google-client-id');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<App />);
+    expect(await screen.findByText('App Docente Mock')).toBeInTheDocument();
+    expect(screen.getByTestId('google-provider')).toHaveAttribute('data-client-id', 'google-client-id');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('no monta Google OAuth cuando el backend no tiene un Client ID configurado', async () => {
+    vi.stubEnv('VITE_APP_DESTINO', 'docente');
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<App />);
+
+    expect(await screen.findByText('App Docente Mock')).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('google-provider')).not.toBeInTheDocument();
   });
 
   it('recupera el acceso con Google si falla la consulta inicial y el backend vuelve', async () => {
     vi.stubEnv('VITE_APP_DESTINO', 'docente');
     vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '');
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: false })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ capacidadesIntegraciones: { googleOauthClientId: 'runtime-google-client-id' } })
-      });
+    const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
     render(<App />);
 
     expect(await screen.findByText('App Docente Mock')).toBeInTheDocument();
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-    expect(screen.getByTestId('google-provider')).toHaveAttribute('data-client-id', '');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('google-provider')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'mock-reintentar-google' }));
+    fireEvent.click(screen.getByRole('button', { name: 'mock-client-id-backend' }));
 
     await waitFor(() => {
       expect(screen.getByTestId('google-provider')).toHaveAttribute('data-client-id', 'runtime-google-client-id');
       expect(screen.getByTestId('app-docente-mock')).toHaveAttribute('data-google-client-id', 'runtime-google-client-id');
     });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('muestra version info sin tooltip cuando la ruta hash apunta a esa vista', async () => {

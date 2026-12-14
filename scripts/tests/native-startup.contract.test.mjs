@@ -68,10 +68,10 @@ test('el servidor estático registra EADDRINUSE sin dejar un error no controlado
 });
 
 test('el journey docente-alumno inicia el portal y apunta al puerto correcto', () => {
-  assert.match(cicloPlaywright, /const portalApiPort = Number\(process\.env\.E2E_PORTAL_API_PORT \|\| 8080\)/);
+  assert.match(cicloPlaywright, /const portalApiPort = ports\.portalApi/);
   assert.match(cicloPlaywright, /E2E_DISABLE_PORTAL: process\.env\.E2E_DISABLE_PORTAL \|\| '0'/);
   assert.match(cicloPlaywright, /VITE_PORTAL_BASE_URL: `http:\/\/127\.0\.0\.1:\$\{portalApiPort\}\/api\/portal`/);
-  assert.match(nativeLauncher, /const portalApiPort = String\(process\.env\.E2E_PORTAL_API_PORT \|\| '8080'\)/);
+  assert.match(nativeLauncher, /const portalApiPort = String\(e2ePorts\.portalApi\)/);
   assert.match(nativeLauncher, /env\.PORTAL_ALUMNO_URL = `http:\/\/127\.0\.0\.1:\$\{portalApiPort\}`/);
 });
 
@@ -80,6 +80,8 @@ test('el build E2E docente elimina destinos ajenos y conserva el modo de fixture
   assert.match(buildFrontend, /NODE_ENV:\s*'production'/);
   assert.match(buildFrontend, /VITE_APP_DESTINO:\s*destino/);
   assert.match(buildFrontend, /VITE_EVALUAPRO_MODE:\s*'test'/);
+  assert.match(buildFrontend, /VITE_DISABLE_UPDATE_CHECK:\s*'1'/);
+  assert.match(nativeLauncher, /delete process\.env\.GOOGLE_OAUTH_CLIENT_ID/);
 });
 
 test('servidor docente bloquea bundles viejos o incompletos antes de escuchar', () => {

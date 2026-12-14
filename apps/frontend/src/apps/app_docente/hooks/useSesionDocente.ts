@@ -4,7 +4,7 @@
  * Responsabilidad: Hook transversal del shell docente.
  * Limites: Mantener estado derivado predecible y efectos idempotentes.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { limpiarTokenDocente, obtenerTokenDocente } from '../../../servicios_api/clienteApi';
 import { ErrorRemoto, onSesionInvalidada } from '../../../servicios_api/clienteComun';
 import { clienteApi } from '../clienteApiDocente';
@@ -12,6 +12,7 @@ import type { Docente } from '../tipos';
 import { obtenerSesionDocenteId } from '../utilidades';
 
 type SetDocente = (value: Docente | null) => void;
+const INTERVALO_REFRESCO_PERFIL_MS = 15 * 60 * 1000;
 
 type Params = {
   setDocente: SetDocente;
@@ -21,6 +22,22 @@ type Params = {
 
 export function useSesionDocente({ setDocente, onCerrarSesion, montadoRef }: Params) {
   const [sesionComprobada, setSesionComprobada] = useState(false);
+  const ultimaConsultaPerfilRef = useRef(0);
+  const solicitudPerfilRef = useRef<Promise<{ docente: Docente }> | null>(null);
+
+  const consultarPerfil = useCallback(async () => {
+    const solicitudExistente = solicitudPerfilRef.current;
+    if (solicitudExistente) return solicitudExistente;
+
+    const solicitud = clienteApi.obtener<{ docente: Docente }>('/autenticacion/perfil');
+    solicitudPerfilRef.current = solicitud;
+    ultimaConsultaPerfilRef.current = Date.now();
+    try {
+      return await solicitud;
+    } finally {
+      if (solicitudPerfilRef.current === solicitud) solicitudPerfilRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     return onSesionInvalidada((tipo) => {
@@ -39,7 +56,7 @@ export function useSesionDocente({ setDocente, onCerrarSesion, montadoRef }: Par
         }
         if (!activo || !obtenerTokenDocente()) return;
 
-        const payload = await clienteApi.obtener<{ docente: Docente }>('/autenticacion/perfil');
+        const payload = await consultarPerfil();
         if (!activo) return;
         setDocente(payload.docente);
       } catch (error) {
@@ -59,24 +76,28 @@ export function useSesionDocente({ setDocente, onCerrarSesion, montadoRef }: Par
     return () => {
       activo = false;
     };
-  }, [setDocente]);
+  }, [consultarPerfil, setDocente]);
 
   const refrescarPerfil = useCallback(async () => {
-    if (!obtenerTokenDocente()) return;
+    const ahora = Date.now();
+    if (
+      !obtenerTokenDocente()
+      || !montadoRef.current
+      || ahora - ultimaConsultaPerfilRef.current < INTERVALO_REFRESCO_PERFIL_MS
+    ) return;
     try {
-      const payload = await clienteApi.obtener<{ docente: Docente }>('/autenticacion/perfil');
+      const payload = await consultarPerfil();
       if (montadoRef.current) setDocente(payload.docente);
     } catch {
       // No interrumpir la sesión si falla el refresh.
     }
-  }, [montadoRef, setDocente]);
+  }, [consultarPerfil, montadoRef, setDocente]);
 
   useEffect(() => {
     // Reducido: refresco cada 15 minutos para evitar 429
-    const intervaloMs = 15 * 60 * 1000;
     const id = window.setInterval(() => {
       void refrescarPerfil();
-    }, intervaloMs);
+    }, INTERVALO_REFRESCO_PERFIL_MS);
     return () => window.clearInterval(id);
   }, [refrescarPerfil]);
 

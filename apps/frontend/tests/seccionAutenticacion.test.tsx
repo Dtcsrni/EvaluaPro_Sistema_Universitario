@@ -129,7 +129,7 @@ describe('SeccionAutenticacion', () => {
     expect(screen.getByRole('heading', { name: 'Evaluación docente y calificación OMR' })).toBeInTheDocument();
     expect(screen.getByText('Organiza tus materias, genera exámenes impresos con QR y revisa hojas ópticas con ayuda de OMR.')).toBeInTheDocument();
     expect(screen.getByText('Procesa lotes de hojas escaneadas y revisa sus resultados.')).toBeInTheDocument();
-    expect(screen.getByText('La base de datos de EvaluaPro se guarda en SQLite en este equipo.')).toBeInTheDocument();
+    expect(screen.getByText('La base de datos de Xadiva Pro se guarda en SQLite en este equipo.')).toBeInTheDocument();
     expect(screen.getByText('Base de datos SQLite en este equipo')).toBeInTheDocument();
     expect(screen.queryByText(/instantánea|en segundos|al instante|privacidad local total|100% locales/i)).not.toBeInTheDocument();
     const ilustracionOmr = document.querySelector('.auth-omr-mockup-card');

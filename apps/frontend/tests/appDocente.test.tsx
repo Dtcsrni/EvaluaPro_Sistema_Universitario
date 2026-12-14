@@ -7,11 +7,16 @@
 // Pruebas basicas de la app docente.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppDocente } from '../src/apps/app_docente/AppDocente';
 import { EVENTO_FOTO_PERFIL_DOCENTE, guardarFotoPerfilLocal } from '../src/apps/app_docente/fotoPerfilDocente';
 import { TemaProvider } from '../src/tema/TemaProvider';
 import { obtenerVersionTecnicaApp } from '../src/ui/version/versionInfo';
+
+afterEach(() => {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+  vi.useRealTimers();
+});
 
 describe('AppDocente', () => {
   it('muestra formulario de acceso cuando no hay token', async () => {
@@ -25,7 +30,7 @@ describe('AppDocente', () => {
     expect(screen.getByText('Plataforma Docente')).toBeInTheDocument();
   });
 
-  it('recupera OAuth Desktop tras un fallo temporal en la primera consulta de capacidades', async () => {
+  it('recupera OAuth Desktop con un único GET al volver la conexión', async () => {
     localStorage.removeItem('tokenDocente');
     let consultasCapacidades = 0;
     const fetchMock = vi.mocked(global.fetch);
@@ -34,7 +39,7 @@ describe('AppDocente', () => {
       const json = (payload: unknown, ok = true, status = 200) => ({ ok, status, json: async () => payload, blob: async () => new Blob() });
       if (url.includes('/autenticacion/capacidades-integraciones')) {
         consultasCapacidades += 1;
-        if (consultasCapacidades === 1) return json({ error: 'API iniciando' }, false, 503);
+        if (consultasCapacidades === 1) return json({ error: 'API iniciando' }, false, 400);
         return json({ capacidadesIntegraciones: { oauthGoogleDesktopBackend: true, passwordLoginAllowed: false, requireGoogleOAuth: true } });
       }
       return json({});
@@ -42,8 +47,37 @@ describe('AppDocente', () => {
 
     render(<TemaProvider><AppDocente /></TemaProvider>);
 
-    expect(await screen.findByRole('button', { name: 'Acceder con Google' })).toBeInTheDocument();
-    expect(consultasCapacidades).toBeGreaterThanOrEqual(2);
+    expect(await screen.findByText('Acceso docente')).toBeInTheDocument();
+    expect(consultasCapacidades).toBe(1);
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(consultasCapacidades).toBe(2));
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(consultasCapacidades).toBe(2);
+  });
+
+  it('no amplifica una respuesta 429 al consultar capacidades de integración', async () => {
+    localStorage.removeItem('tokenDocente');
+    vi.useFakeTimers();
+    let consultasCapacidades = 0;
+    const fetchMock = vi.mocked(global.fetch);
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/autenticacion/capacidades-integraciones')) {
+        consultasCapacidades += 1;
+        return { ok: false, status: 429, json: async () => ({ error: 'Demasiadas solicitudes' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}), blob: async () => new Blob() };
+    });
+
+    render(<TemaProvider><AppDocente /></TemaProvider>);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+
+    expect(consultasCapacidades).toBe(1);
+    vi.useRealTimers();
   });
 
   it('muestra panel docente cuando existe token', async () => {
@@ -72,13 +106,12 @@ describe('AppDocente', () => {
         permisos: ['periodos:leer', 'alumnos:leer']
       } });
       if (url.includes('/autenticacion/capacidades-integraciones')) return json({ capacidadesIntegraciones: { passwordLoginAllowed: true } });
-      if (url.includes('/periodos?activo=1')) {
+      if (url.includes('/periodos?activo=todos')) {
         lecturasMateriasActivas += 1;
         return catalogoDisponible
           ? json({ periodos: [] })
           : json({ mensaje: 'Catálogo temporalmente no disponible' }, false, 503);
       }
-      if (url.includes('/periodos?activo=0')) return json({ periodos: [] });
       if (url.endsWith('/alumnos')) {
         lecturasAlumnos += 1;
         return json({ alumnos: [] });
@@ -113,7 +146,7 @@ describe('AppDocente', () => {
         id: 'docente-dummy', nombreCompleto: 'Docente de prueba', correo: 'docente@local.test', roles: ['docente'],
         permisos: ['periodos:leer', 'asistencias:leer']
       } });
-      if (url.includes('/periodos?activo=1')) return json({ periodos: [{ _id: 'periodo-dummy', nombre: 'Grupo de prueba', grupos: ['A'] }] });
+      if (url.includes('/periodos?activo=todos')) return json({ periodos: [{ _id: 'periodo-dummy', nombre: 'Grupo de prueba', grupos: ['A'], activo: true }] });
       if (url.includes('/asistencias/sesiones?periodoId=periodo-dummy')) return json({ sesiones: [] });
       return json({});
     });

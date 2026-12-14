@@ -1204,13 +1204,17 @@ export function SeccionPlantillas({
 
     let sondeoActivo = true;
     let sondeoEnCurso = false;
+    let ultimoSondeoEn = 0;
     const consultarProgreso = async (loteId: string) => {
       const lote = String(loteId || '').trim();
-      if (!lote || !sondeoActivo || sondeoEnCurso) return;
+      const ahora = Date.now();
+      if (!lote || !sondeoActivo || sondeoEnCurso || document.visibilityState === 'hidden' || ahora - ultimoSondeoEn < 60_000) return;
       sondeoEnCurso = true;
+      ultimoSondeoEn = ahora;
       try {
         const progreso = await clienteApi.obtener<ProgresoLoteGeneracion>(
-          `/examenes/generados/lote/${encodeURIComponent(lote)}/progreso?plantillaId=${encodeURIComponent(plantillaId)}&grupo=${encodeURIComponent(grupoEfectivo ?? '')}&totalEsperado=${encodeURIComponent(String(totalEsperadoInicial))}`
+          `/examenes/generados/lote/${encodeURIComponent(lote)}/progreso?plantillaId=${encodeURIComponent(plantillaId)}&grupo=${encodeURIComponent(grupoEfectivo ?? '')}&totalEsperado=${encodeURIComponent(String(totalEsperadoInicial))}`,
+          { retry: { intentos: 0 } }
         );
         if (!sondeoActivo) return;
         setProgresoLoteGeneracion((anterior) => ({
@@ -1231,7 +1235,11 @@ export function SeccionPlantillas({
 
     const timerSondeo = globalThis.setInterval(() => {
       void consultarProgreso(loteCliente);
-    }, 5000);
+    }, 60_000);
+    const alVolverVisible = () => {
+      if (document.visibilityState === 'visible') void consultarProgreso(loteCliente);
+    };
+    document.addEventListener('visibilitychange', alVolverVisible);
 
     try {
       const inicio = Date.now();
@@ -1272,14 +1280,15 @@ export function SeccionPlantillas({
       const loteRespuesta = String(payload?.loteId ?? loteCliente).trim() || loteCliente;
       sondeoActivo = false;
       globalThis.clearInterval(timerSondeo);
+      document.removeEventListener('visibilitychange', alVolverVisible);
       const paginasMaximasPorExamen = tipoExamen === 'extraordinario' && Boolean(plantillaSeleccionada?.archivadoEn)
         ? 4
         : Number(plantillaSeleccionada?.numeroPaginas ?? 0);
       const queryProgreso = new URLSearchParams({
         plantillaId,
-        grupo: grupoEfectivo ?? '',
         totalEsperado: String(totalEsperadoInicial)
       });
+      if (grupoEfectivo?.trim()) queryProgreso.set('grupo', grupoEfectivo.trim());
       const progresoPersistido = await clienteApi.obtener<ProgresoLoteGeneracion>(
         `/examenes/generados/lote/${encodeURIComponent(loteRespuesta)}/progreso?${queryProgreso.toString()}`
       );
@@ -1326,6 +1335,7 @@ export function SeccionPlantillas({
     } finally {
       sondeoActivo = false;
       globalThis.clearInterval(timerSondeo);
+      document.removeEventListener('visibilitychange', alVolverVisible);
       setGenerandoLote(false);
     }
   }, [alumnos, avisarSinPermiso, cargarExamenesGenerados, confirm, enviarConPermiso, plantillaSeleccionada, plantillaId,

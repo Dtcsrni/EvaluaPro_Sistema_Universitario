@@ -81,6 +81,20 @@ function generarCodigoUsuario() {
   return Array.from(bytes, (byte) => ALFABETO_CODIGO[byte & 31]).join('');
 }
 
+// Las credenciales emitidas por otra versión pueden incluir permisos retirados.
+// No reutilizar esta lectura tolerante para nuevas solicitudes de autorización.
+export function leerPermisosApiGuardados(json: string): PermisoApiDelegable[] {
+  let valores: unknown;
+  try {
+    valores = JSON.parse(json);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(valores) || !valores.every((valor) => typeof valor === 'string')) return [];
+  const catalogo = new Set<string>(PERMISOS_API_DELEGABLES);
+  return [...new Set(valores.filter((valor): valor is PermisoApiDelegable => catalogo.has(valor)))];
+}
+
 export function normalizarPermisosApi(value: unknown): PermisoApiDelegable[] {
   if (!Array.isArray(value) || value.length < 1 || value.length > PERMISOS_API_DELEGABLES.length) {
     throw new TypeError('Selecciona al menos un permiso API admitido.');

@@ -1,0 +1,244 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "omr-low-contrast-review-2026-12-07",
+  "status": "final",
+  "generatedAt": "2026-12-08T05:50:35.074Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "agente-ia",
+    "channel": "desktop"
+  },
+  "request": {
+    "summary": "Corregir autocalificación de marcas OMR débiles y continuar la estabilización local."
+  },
+  "objective": "Derivar a revisión humana cualquier respuesta candidata con flag bajo_contraste, evitar persistir su nota automática y explicar el motivo en la interfaz.",
+  "scope": [
+    "Política OMR de autocalificación",
+    "Resultado de ingesta y código de motivo",
+    "Mensaje de revisión en GUI",
+    "Regresiones y SPEC-141/SPEC-142"
+  ],
+  "constraints": [
+    "Solo local y datos sintéticos.",
+    "No instalar, empaquetar, publicar ni escribir en materias reales.",
+    "Mantener cerrado el gate OMR global físico/ciego.",
+    "Preservar apps/backend/spa.traineddata ajeno al cambio."
+  ],
+  "actions": [
+    {
+      "type": "tdd-red",
+      "summary": "Las regresiones de política y límite de persistencia fallaron antes de la corrección: caso de bajo contraste aún calificaba y guardaba.",
+      "timestamp": "2026-12-08T05:50:35.074Z",
+      "status": "ok"
+    },
+    {
+      "type": "implementation",
+      "summary": "La política ahora hace hard-stop; la ingesta añade motivo específico y la GUI muestra explicación docente sin exponer código técnico.",
+      "timestamp": "2026-12-08T05:50:35.074Z",
+      "status": "ok"
+    },
+    {
+      "type": "tdd-green",
+      "summary": "Pruebas focales de política/lote 53/53, flujo sintético positivo 1/1, caso TV4 1/1 y UI focal 1/1 pasaron; no equivalen a validación física.",
+      "timestamp": "2026-12-08T05:50:35.074Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Lint, typecheck, WCAG 103/103, SDD, TDD enforcement y trazabilidad/handoff pasaron localmente.",
+      "timestamp": "2026-12-08T05:50:35.074Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [],
+    "changed": [
+      "apps/backend/src/modulos/modulo_escaneo_omr/controladorIngestaPdfOmr.ts",
+      "apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts",
+      "apps/backend/src/modulos/modulo_escaneo_omr/politicaAutoCalificacionOmr.ts",
+      "apps/backend/tests/calificacion.omr.lote.test.ts",
+      "apps/backend/tests/omr.politicaAutoCalificacion.test.ts",
+      "apps/frontend/src/apps/app_docente/features/plantillas/components/PlantillasOmrWorkflow.tsx",
+      "apps/frontend/src/apps/app_docente/features/plantillas/etiquetasOmr.ts",
+      "apps/frontend/tests/plantillasOmrWorkflow.test.tsx",
+      "docs/specs/SPEC-141_revision_manual_respuestas_omr.spec.md",
+      "docs/specs/SPEC-142_calificacion_automatica_ingestas_omr.spec.md"
+    ],
+    "artifacts": [
+      "docs/handoff/sesiones/2026-12-08/omr-low-contrast-review-2026-12-07.json",
+      "docs/handoff/sesiones/2026-12-08/omr-low-contrast-review-2026-12-07.md"
+    ]
+  },
+  "commands": [
+    {
+      "name": "tdd_red",
+      "command": "npx vitest run tests/omr.politicaAutoCalificacion.test.ts tests/calificacion.omr.lote.test.ts -t \"manda una candidata de bajo contraste|no invoca ni persiste autocalificación\" --reporter=dot",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "Antes del fix, ambas regresiones fallaron por autocalificación/guardado de la candidata débil; duración no registrada.",
+      "timestamp": "2026-12-08T05:50:35.074Z"
+    },
+    {
+      "name": "backend_omr_focal",
+      "command": "npx vitest run tests/omr.politicaAutoCalificacion.test.ts tests/calificacion.omr.lote.test.ts --reporter=dot",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "53/53 aprobadas; duración no registrada.",
+      "timestamp": "2026-12-08T05:50:35.074Z"
+    },
+    {
+      "name": "omr_synthetic_integration",
+      "command": "npx vitest run tests/integracion/omrJobsWorkflow.test.ts -t \"exige variante compatible al reasignar copias y evita calificar otro examen\" --reporter=dot",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 66810,
+      "resultSummary": "1 pasada, 18 omitidas; flujo sintético y SQLite temporal.",
+      "timestamp": "2026-12-08T05:50:35.074Z"
+    },
+    {
+      "name": "omr_tv4_case",
+      "command": "npx vitest run tests/omr.tv4.synthetic.metrics.test.ts -t \"acepta marcas débiles aisladas y rechaza dobles claras en TV4-SYNTH-003-P2\" --reporter=dot",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "1 pasada, 16 omitidas; caso sintético, duración no registrada.",
+      "timestamp": "2026-12-08T05:50:35.074Z"
+    },
+    {
+      "name": "frontend_omr_focal",
+      "command": "npx vitest run tests/plantillasOmrWorkflow.test.tsx -t \"renderiza resumen de assessment y job OMR con hojas para revisión\" --reporter=dot",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "1 pasada, 17 omitidas; duración no registrada.",
+      "timestamp": "2026-12-08T05:50:35.074Z"
+    },
+    {
+      "name": "wcag",
+      "command": "npm run guard:wcag",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 17576,
+      "resultSummary": "103/103 pares de contraste PASS; semántica base y diff CSS aprobados.",
+      "timestamp": "2026-12-08T05:50:35.074Z"
+    },
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 27376,
+      "resultSummary": "Lint de backend, frontend y portal aprobado.",
+      "timestamp": "2026-12-08T05:50:35.074Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 10312,
+      "resultSummary": "Typecheck backend, frontend y portal aprobado; Prisma Client generado.",
+      "timestamp": "2026-12-08T05:50:35.074Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1054,
+      "resultSummary": "Auditoría estricta de todas las specs aprobada.",
+      "timestamp": "2026-12-08T05:50:35.074Z"
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2067,
+      "resultSummary": "8/8 pruebas de contrato y registro de deuda/exclusiones aprobados.",
+      "timestamp": "2026-12-08T05:50:35.074Z"
+    },
+    {
+      "name": "traceability_test",
+      "command": "npm run test:ia:traceability",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 761,
+      "resultSummary": "7/7 pruebas aprobadas.",
+      "timestamp": "2026-12-08T05:50:35.074Z"
+    },
+    {
+      "name": "handoff_test",
+      "command": "npm run test:ia:handoff",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 761,
+      "resultSummary": "11/11 pruebas aprobadas.",
+      "timestamp": "2026-12-08T05:50:35.074Z"
+    },
+    {
+      "name": "omr_fingerprint",
+      "command": "npm -C apps/backend run omr:fingerprint:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 630,
+      "resultSummary": "Huella del evaluador coincide con los fuentes.",
+      "timestamp": "2026-12-08T05:50:35.074Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1279,
+      "resultSummary": "Índices documentales aprobados.",
+      "timestamp": "2026-12-08T05:50:35.074Z"
+    },
+    {
+      "name": "pipeline_contract",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2811,
+      "resultSummary": "Contrato del pipeline aprobado.",
+      "timestamp": "2026-12-08T05:50:35.074Z"
+    },
+    {
+      "name": "fingerprint_wrong_scope",
+      "command": "npm run omr:fingerprint:check",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 538,
+      "resultSummary": "Intento incorrecto desde la raíz: Missing script; el comando correcto está en apps/backend y pasó.",
+      "timestamp": "2026-12-08T05:50:35.074Z"
+    }
+  ],
+  "decisions": [
+    "Una respuesta seleccionada con flag bajo_contraste siempre requiere revisión, aunque confianza, score y respuesta coincidan con la clave.",
+    "La revisión no crea nota; motivo OMR_MARCA_DEBIL_REQUIERE_REVISION se traduce a una explicación en español.",
+    "Las specs siguen approved porque falta evidencia física/ciega para considerar implementada la autocalificación global."
+  ],
+  "assumptions": [
+    "Las pruebas usan fixtures sintéticos y base SQLite temporal; no modifican registros docentes reales."
+  ],
+  "risks": [
+    "Sin gold/blind físico real ni candidata exacta instalada; gate OMR global permanece cerrado.",
+    "La instalación activa y Classroom no fueron modificados ni validados por este cambio."
+  ],
+  "nextStep": "Integrar el cambio probado en main local y continuar respaldo restaurable y flujos docentes sintéticos; no abrir el gate OMR global sin evidencia física ciega y cero discordancias.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": ".",
+    "branch": "main",
+    "commit": "ec724467",
+    "workingTreeStatus": "M apps/backend/src/modulos/modulo_escaneo_omr/controladorIngestaPdfOmr.ts\n M apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts\n M apps/backend/src/modulos/modulo_escaneo_omr/politicaAutoCalificacionOmr.ts\n M apps/backend/tests/calificacion.omr.lote.test.ts\n M apps/backend/tests/omr.politicaAutoCalificacion.test.ts\n M apps/frontend/src/apps/app_docente/features/plantillas/components/PlantillasOmrWorkflow.tsx\n M apps/frontend/src/apps/app_docente/features/plantillas/etiquetasOmr.ts\n M apps/frontend/tests/plantillasOmrWorkflow.test.tsx\n M docs/specs/SPEC-141_revision_manual_respuestas_omr.spec.md\n M docs/specs/SPEC-142_calificacion_automatica_ingestas_omr.spec.md\n?? apps/backend/spa.traineddata\n?? docs/handoff/sesiones/2026-12-08/sesion-2026-12-08T05-46-29.110Z.json\n?? docs/handoff/sesiones/2026-12-08/sesion-2026-12-08T05-46-29.110Z.md"
+  }
+}

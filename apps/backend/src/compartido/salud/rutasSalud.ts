@@ -188,6 +188,20 @@ router.get('/live', (_req, res) => {
   res.json(payload);
 });
 
+router.get('/e2e-identity', (_req, res) => {
+  const runId = String(process.env.E2E_RUN_ID || '').trim();
+  if (
+    process.env.NODE_ENV !== 'test'
+    || process.env.EVALUAPRO_E2E_BUILD !== '1'
+    || !/^[a-zA-Z0-9_-]{8,100}$/.test(runId)
+  ) {
+    res.status(404).json({ error: { codigo: 'NO_ENCONTRADO', mensaje: 'Recurso no encontrado.' } });
+    return;
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ e2e: true, runId });
+});
+
 router.get('/ready', async (_req, res) => {
   const { estado, textoEstado, lista } = await obtenerEstadoDb();
   const ciclo = _req.app.locals.apiLifecycle as { state?: string } | undefined;

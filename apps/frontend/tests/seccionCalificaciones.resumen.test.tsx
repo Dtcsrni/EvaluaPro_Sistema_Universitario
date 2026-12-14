@@ -184,7 +184,7 @@ describe('ConsultaCalificaciones', () => {
 
     const error = await screen.findByRole('alert');
     expect(error).toHaveTextContent('Sin conexion');
-    expect(error).toHaveTextContent('Tip: inicia el servicio backend de EvaluaPro o recarga la pagina.');
+    expect(error).toHaveTextContent('Tip: inicia el servicio backend de Xadiva Pro o recarga la pagina.');
     expect(error).not.toHaveTextContent('ECONNREFUSED');
     expect(error).not.toHaveTextContent('127.0.0.1:4000');
     expect(screen.getByRole('button', { name: 'Reintentar consulta' })).toBeInTheDocument();
@@ -745,7 +745,7 @@ describe('ConsultaCalificaciones', () => {
 
     const error = await screen.findByRole('alert');
     expect(error).toHaveTextContent('Sin conexion');
-    expect(error).toHaveTextContent('Tip: inicia el servicio backend de EvaluaPro o recarga la pagina.');
+    expect(error).toHaveTextContent('Tip: inicia el servicio backend de Xadiva Pro o recarga la pagina.');
     expect(error).not.toHaveTextContent('ECONNREFUSED');
     expect(error).not.toHaveTextContent('127.0.0.1:4000');
     expect(screen.getByRole('button', { name: 'Consultar historial de captura' })).toBeEnabled();

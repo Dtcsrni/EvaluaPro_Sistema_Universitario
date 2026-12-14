@@ -311,7 +311,7 @@ jobs:
             ${{ runner.temp }}/evaluapro-responsive-screenshots/**
             ${{ runner.temp }}/evaluapro-responsive-playwright-results/**
             ${{ runner.temp }}/evaluapro-cycle-playwright-results/**
-            ${{ runner.temp }}/evaluapro-e2e-cycle/screenshots/**
+            ${{ runner.temp }}/evaluapro-e2e-cycle/**/screenshots/**
             ${{ runner.temp }}/evaluapro-pdf-edge-results/**
           if-no-files-found: warn
 

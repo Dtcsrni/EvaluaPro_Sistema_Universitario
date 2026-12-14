@@ -367,6 +367,29 @@ describe('politicaAutoCalificacionOmr', () => {
     expect(resultado.motivos).toContain('respuesta_marca_no_clara');
   });
 
+  it('manda una candidata de bajo contraste a revisión aunque su opción tenga score máximo', () => {
+    const resultado = evaluarAutoCalificableOmr({
+      estadoAnalisis: 'ok',
+      calidadPagina: 0.99,
+      confianzaPromedioPagina: 0.99,
+      ratioAmbiguas: 0,
+      coberturaDeteccion: 1,
+      respuestasDetectadas: [{
+        opcion: 'B',
+        confianza: 0.99,
+        estadoRespuesta: 'respondida',
+        flags: ['bajo_contraste'],
+        scoresPorOpcion: ['A', 'B', 'C', 'D', 'E'].map((opcion) => opcion === 'B'
+          ? { opcion, score: 0.99, fillRatioCore: 0.98, nucleusFillRatio: 0.96, centroidOffsetRatio: 0.05, markConfidence: 0.99, shapeCompactness: 0.9, contraste: 0.8, estadoMarca: 'marcada' }
+          : { opcion, score: 0.01, fillRatioCore: 0.02, nucleusFillRatio: 0, centroidOffsetRatio: 0.5, markConfidence: 0.01, shapeCompactness: 0.01, contraste: 0.01, estadoMarca: 'no_marcada' })
+      }]
+    });
+
+    expect(resultado.hardStop).toBe(true);
+    expect(resultado.autoCalificableOmr).toBe(false);
+    expect(resultado.motivos).toContain('marca_debil_requiere_revision');
+  });
+
   it('no acepta como omisión una fila con señales de tinta en opciones', () => {
     const resultado = evaluarAutoCalificableOmr({
       estadoAnalisis: 'ok',

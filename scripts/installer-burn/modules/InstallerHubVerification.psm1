@@ -18,6 +18,19 @@ function Assert-EvaluaProNativeRuntime {
   if (Test-Path -LiteralPath $packagePath -PathType Leaf) {
     $package = Get-Content -LiteralPath $packagePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
     if ([version]::Parse([string]$package.version) -ge [version]'1.2.32') { $required += 'scripts\native-process-log.mjs' }
+    if ([version]::Parse([string]$package.version) -ge [version]'1.2.34') {
+      $required += @(
+        'scripts\testing\e2e-sandbox.mjs',
+        'scripts\release-integrity.mjs',
+        'scripts\release-trust.json',
+        'scripts\verify-update-installer-signature.ps1',
+        'scripts\dashboard-refresh-policy.mjs',
+        'scripts\runtime-profiles.mjs',
+        'scripts\update-manager.mjs',
+        'scripts\dashboard.html',
+        'scripts\launcher-dashboard.mjs'
+      )
+    }
     if ([version]::Parse([string]$package.version) -ge [version]'1.2.33') { $required += 'config\build-info.json' }
   }
   foreach ($relativePath in $required) {

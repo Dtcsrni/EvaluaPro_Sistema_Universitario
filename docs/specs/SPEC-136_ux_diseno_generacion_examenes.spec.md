@@ -1,8 +1,8 @@
 ---
 id: SPEC-136
 titulo: UX e iconografía de Diseño y Generación de Exámenes
-version: 1.2.28
-fecha: 2026-11-05
+version: 1.2.29
+fecha: 2026-12-10
 autor: Codex / EvaluaPro Team
 modulo: frontend_docente_plantillas_ux
 estado: approved
@@ -200,6 +200,12 @@ por el código y verificar la presentación cuando la superficie esté disponibl
     comportamiento de generación/descarga.
 33. El icono decorativo del encabezado de Plantillas usa el token semántico de peligro en tema
     claro y mantiene al menos 3:1 de contraste contra el tinte claro conservador registrado.
+34. Desde la pestaña Generación, el docente puede confirmar un lote sintético de 14 alumnos
+    de la materia completa, ver su resultado y descargar el PDF consolidado. La UI debe emitir
+    una sola solicitud de generación; el lote debe tener 14 folios únicos, 28 páginas, SHA-256
+    coincidente con el progreso verificado y ningún registro fuera de la SQLite temporal E2E.
+    CORS debe exponer la huella y el total de páginas para que el navegador valide el mismo PDF;
+    una respuesta HTTP 200 sin esos encabezados visibles no cuenta como descarga válida.
 
 ## Restricción de implementación
 
@@ -218,6 +224,7 @@ pantalla debe respetar el límite configurado de ESLint para `max-lines`.
 | REQ-136-007 | Guías expandibles anuncian estado, conservan foco y evitan toast redundante | `apps/frontend/tests/plantillas.refactor.test.tsx` | 31/31 PASS: los controles conservan foco, actualizan `aria-expanded`, persisten el estado en localStorage y no emiten toast redundante |
 | REQ-136-009 | El estado del trabajo OMR se anuncia sin repetir métricas | `apps/frontend/tests/plantillasOmrWorkflow.test.tsx` | Prueba focal 18/18 PASS: la región viva anuncia solo el estado y las métricas siguen visibles fuera de ella. Typecheck, ESLint focal, WCAG 73/73, auditoría SDD y diff-check PASS. Sin auditoría de lector de pantalla/runtime instalado. |
 | REQ-136-011, criterio 33 | El icono de Plantillas en tema claro usa el token `--ui-accent-danger`; el par conservador #b4233e/#f8e8f0 verifica 5.47:1 | `scripts/tests/ui-contrast-audit.mjs` | Guard de contraste y aserción de uso del token PASS; no cambia operaciones ni contratos. |
+| REQ-136-012, criterio 34 | Generación de lote completo desde la interfaz y descarga íntegra del PDF consolidado | `tests/gui-responsive/journey-docente-integral.spec.ts`; `apps/backend/tests/app.cors.test.ts` | PASS local: 1/1 E2E focal generó 14 exámenes/28 páginas con una sola solicitud, progreso verificado y PDF descargado con SHA-256 coincidente; CORS expone SHA-256 y páginas. Prueba ejecutada en SQLite/puertos temporales con datos sintéticos. La prueba CORS focal pasó 3/3. |
 
 ### Contraste semántico del emblema de Plantillas (2026-11-05)
 

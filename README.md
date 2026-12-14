@@ -1,6 +1,6 @@
-# EvaluaPro
+# Xadiva Pro
 
-**EvaluaPro** reúne preparación de exámenes, lectura asistida de hojas de respuesta y revisión de resultados en una aplicación de escritorio para Windows. El perfil publicado es **`docente-local`**: los datos operativos se guardan en SQLite en la computadora donde se usa.
+**Xadiva Pro** reúne preparación de exámenes, lectura asistida de hojas de respuesta y revisión de resultados en una aplicación de escritorio para Windows. El perfil publicado es **`docente-local`**: los datos operativos se guardan en SQLite en la computadora donde se usa.
 
 [Descargar desde GitHub Releases](https://github.com/Dtcsrni/EvaluaPro_Sistema_Universitario/releases/latest) · [Instalación y actualización](docs/INSTALLER_HUB.md) · [Centro documental](docs/README.md) · [Reportar un problema](https://github.com/Dtcsrni/EvaluaPro_Sistema_Universitario/issues)
 
@@ -16,7 +16,7 @@
    ```
 
    Compara `Hash` con el checksum publicado. Si no coincide, no ejecutes el instalador.
-3. Inicia Installer Hub, sigue los requisitos indicados y abre EvaluaPro al terminar. La [guía de instalación](docs/INSTALLER_HUB.md) cubre reparación, actualización y recuperación.
+3. Inicia Installer Hub, sigue los requisitos indicados y abre Xadiva Pro al terminar. La [guía de instalación](docs/INSTALLER_HUB.md) cubre reparación, actualización y recuperación.
 
 ## Flujo docente
 
@@ -29,7 +29,7 @@ La lectura OMR es asistida. El docente conserva la decisión final sobre revisi�
 
 ## Datos, privacidad y continuidad
 
-- Cada instalación mantiene su propia SQLite. Instalar EvaluaPro en otro equipo **no** copia alumnos, exámenes ni calificaciones.
+- Cada instalación mantiene su propia SQLite. Instalar Xadiva Pro en otro equipo **no** copia alumnos, exámenes ni calificaciones.
 - Haz y verifica un respaldo antes de actualizar, reparar o migrar.
 - Para mover datos, usa los mecanismos documentados de snapshot o exportación/importación. No sincronices directamente la SQLite activa con OneDrive, una carpeta compartida o una USB.
 - Los respaldos y exportaciones pueden contener datos personales; protégelos y limita su acceso.

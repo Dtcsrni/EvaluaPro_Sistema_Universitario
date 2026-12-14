@@ -130,7 +130,7 @@ export async function exportarInstantaneaLocalStreaming(params: { docenteId: str
     } finally { await dbHandle.close(); }
     const dbStat = await fs.stat(rutaDb);
     const dbHash = await sha256Archivo(rutaDb);
-    const rutaArtefactos = resolverRutaArtefactos(rutaBaseDatos);
+    const rutaArtefactos = resolverRutaArtefactos();
     const rutas = await listarArchivos(rutaArtefactos);
     if (rutas.length > MAX_ARCHIVOS_LOCAL_STREAM) throw new ErrorAplicacion('SYNC_DEMASIADOS_ARCHIVOS', 'La instantánea contiene demasiados archivos', 413);
     const archivos: Entrada[] = [];
@@ -205,7 +205,14 @@ class LectorFlujo {
   private terminado = false;
 
   constructor(flujo: AsyncIterable<Buffer | Uint8Array>) {
-    this.iterador = (async function* () { for await (const parte of flujo) yield Buffer.from(parte); })()[Symbol.asyncIterator]();
+    this.iterador = (async function* () {
+      try {
+        for await (const parte of flujo) yield Buffer.from(parte);
+      } catch (error) {
+        if (error instanceof ErrorAplicacion) throw error;
+        throw new ErrorAplicacion('SYNC_INSTANTANEA_INVALIDA', 'La instantánea no pudo autenticarse o descomprimirse; puede estar corrupta o alterada', 400);
+      }
+    })()[Symbol.asyncIterator]();
   }
 
   private async llenar(minimo: number) {
@@ -385,7 +392,7 @@ async function prepararContenidoV2(rutaArchivo: string, contexto: ContextoDocent
 async function aplicarReemplazo(params: { preparado: { temporal: string; rutaDb: string; rutaExamenes: string }; manifiesto: Manifiesto; checksumSha256: string; verificarAntesDeReemplazar?: () => Promise<void> }) {
   const { preparado, manifiesto } = params;
   const rutaDb = resolverRutaBaseDatos();
-  const rutaExamenes = resolverRutaArtefactos(rutaDb);
+  const rutaExamenes = resolverRutaArtefactos();
   const respaldoRaiz = path.join(path.dirname(rutaDb), 'backups', 'sincronizacion-local', new Date().toISOString().replace(/:/g, '-').replace(/\./g, '-'));
   const respaldoExamenes = path.join(respaldoRaiz, 'examenes');
   let dbRespaldada = false;

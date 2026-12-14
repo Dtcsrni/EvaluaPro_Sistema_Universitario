@@ -762,3 +762,18 @@ test('el build candidato y QA caben en la ventana del gate estable previo a publ
   assert.match(stableGate, /run-id:\s*\$\{\{ steps\.candidate\.outputs\.installer_run_id \}\}/);
   assert.doesNotMatch(stableGate.slice(0, stableGate.indexOf('validate-stable-promotion.mjs')), /gh release download/);
 });
+
+test('Burn omite únicamente la restauración forzada del Hub anterior en el upgrade MSI local', () => {
+  const start = bootstrapper.indexOf('protected override void OnPlanRestoreRelatedBundle(');
+  assert.ok(start >= 0);
+  const handler = bootstrapper.slice(start, bootstrapper.indexOf('\n    protected override void ', start + 1));
+  for (const condition of [
+    'args.State == RequestState.ForcePresent', 'currentOperation == "install"',
+    'ResolveRequestedFlavorId() == "docente-local"', 'installationExistedBeforeOperation',
+    '!msiInstalled', 'upgradeProducts.Count == 1', 'olderBundleCodes.Count == 1',
+    'olderBundleCodes.Contains(args.BundleCode)'
+  ]) {
+    assert.ok(handler.includes(condition) && handler.indexOf(condition) < handler.indexOf('args.State = RequestState.None;'), condition);
+  }
+  assert.doesNotMatch(handler, /args\.State = RequestState\.(Absent|ForceAbsent)/);
+});

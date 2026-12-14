@@ -1,8 +1,8 @@
 ---
 id: SPEC-124
 titulo: Mejora UX y accesibilidad del Installer Hub
-version: 1.1.2
-fecha: 2026-10-29
+version: 1.2.1
+fecha: 2026-12-12
 autor: Codex
 modulo: modulo_installer_windows
 estado: approved
@@ -26,6 +26,11 @@ El asistente WPF del Installer Hub ya guía instalación, reparación, actualiza
 
 - REQ-010: El selector de modo conserva contraste legible cuando está deshabilitado, con colores explícitos para fondo, texto, borde y opacidad.
 - REQ-011: Si Burn detecta un bundle relacionado de versión anterior y el diagnóstico confirma instalación reparable/sana, prerequisitos instalados y cero incidencias, el modo predeterminado es instalar/actualizar; ante cualquier señal de problema, el predeterminado es reparar. Se respetan las acciones Repair/Uninstall explícitas y el modo de reanudación.
+- REQ-012: El refresco automático del dashboard no consulta `/api/status` más de una vez cada 30 segundos en primer plano ni más de una vez cada 60 segundos en segundo plano. Configuraciones persistidas anteriores se normalizan a esos mínimos; las acciones manuales siguen pudiendo refrescar de inmediato.
+- REQ-013: Una acción del Hub solicita un único refresco inmediato; no programa ráfagas adicionales de refresco a 900, 2400 y 5200 ms. La actualización periódica existente recoge estados posteriores dentro del ciclo normal.
+- REQ-014: Los sondeos de `/api/health`, `/api/lifecycle/status` y `/api/continuity/status` esperan 60 segundos en estado ocioso. `/api/update/status` espera 60 segundos en estado ocioso y puede consultarse cada 12 segundos mientras descarga/aplica una actualización para mantener visible el progreso. Las consultas en vuelo no se solapan.
+- REQ-015: Tras una acción del Hub, el ciclo de estado reutiliza la lectura de salud reciente; no solicita una segunda lectura forzada inmediatamente después.
+- REQ-016: Cada endpoint de estado del dashboard comparte la misma consulta mientras exista una lectura en curso; una llamada automática coincidente no inicia una segunda petición.
 
 ## Criterios de Aceptación
 
@@ -37,6 +42,9 @@ El asistente WPF del Installer Hub ya guía instalación, reparación, actualiza
 - La pantalla inicial presenta Términos directamente, conserva el encabezado compacto y destina el espacio liberado a leer las condiciones y sus aceptaciones.
 - El selector de modo deshabilitado usa texto/fondo con contraste mínimo 4.5:1 y borde con contraste mínimo 3:1.
 - Con un bundle relacionado anterior, la detección sana sugiere actualizar; con diagnóstico no listo, incidencias del sistema, prerequisitos faltantes o estado distinto de `repairable`, sugiere reparar. La decisión es idéntica en GUI y modo headless; las acciones explícitas Repair/Uninstall y la reanudación prevalecen.
+- Los valores por defecto y mínimos visibles del dashboard son 30 000 ms en primer plano y 60 000 ms en segundo plano; una configuración antigua de 3 000/20 000 ms se presenta normalizada y ya no produce más de dos sondeos de estado por minuto visible ni uno por minuto en segundo plano.
+- Después de una acción de entorno, reinicio o tarea, el refresco inmediato se ejecuta una vez; las lecturas posteriores dependen del temporizador normal y no de una ráfaga adicional.
+- Los sondeos auxiliares de salud, lifecycle y continuidad son como máximo uno por minuto cada uno en reposo; el de actualización es uno por minuto en reposo y cinco por minuto como máximo mientras está activa. El sondeo principal comparte la salud almacenada durante un minuto y las acciones no la duplican. Ninguna lectura de estos estados se solapa consigo misma.
 - El contrato de UI y build nativo pasan; se inspeccionan capturas actuales y teclado en runtime cuando el entorno permite abrir el Hub.
 
 ## Matriz de Trazabilidad
@@ -50,6 +58,16 @@ El asistente WPF del Installer Hub ya guía instalación, reparación, actualiza
 | REQ-010 | Contraste en estado deshabilitado | `scripts/tests/installer-hub-contract.test.mjs` | Implementado; CI pendiente |
 | REQ-011 | Modo predeterminado GUI/headless según versión relacionada y diagnóstico | `scripts/tests/installer-hub-contract.test.mjs`; build Burn | Implementado; CI pendiente |
 | REQ-008, REQ-009 | Progreso compacto, ajuste al monitor y acciones válidas por etapa | `scripts/tests/installer-hub-contract.test.mjs`; `scripts/tests/installer-upgrade-e2e-contract.test.mjs` | Build y contrato verificados; captura runtime pendiente |
+| REQ-012–REQ-016 | Cadencia por estado, normalización de configuración antigua, no solapamiento y un único refresco por acción | `scripts/tests/dashboard-refresh-policy.test.mjs`; `scripts/tests/dashboard-ui.test.mjs` | Validado localmente; runtime pendiente |
+
+## Validación focal de cadencia (2026-12-12)
+
+- El Hub instalado reporta configuración de refresco visible de 3 000 ms y de segundo plano de 20 000 ms. Eso permite, por configuración, hasta 20 sondeos `/api/status` por minuto visible o 3 por minuto en segundo plano; no es un conteo observado de tráfico.
+- La candidata de `main` cambia el mínimo y valor predeterminado a 30 000 ms visible y 60 000 ms en segundo plano. Configuraciones anteriores se normalizan al cargar y al guardar; el valor visible permite hasta 2 sondeos por minuto y 1 en segundo plano.
+- Lifecycle y continuidad pasan de cinco lecturas automáticas por minuto a una cada 60 s. El estado del actualizador usa una cada 60 s en reposo y conserva hasta cinco por minuto durante descarga/aplicación. Salud se limita a una por minuto en el ciclo normal, se reusa en consultas de estado y ya no se fuerza una segunda vez tras la misma acción.
+- Tras una acción manual se conserva el refresco inmediato y se eliminan los tres refrescos diferidos redundantes (900, 2 400 y 5 200 ms). El propio refresco de estado conserva la consulta de salud; se quitó la segunda consulta forzada que se hacía en paralelo lógico desde el mismo ciclo.
+- Revalidación focal del 2026-12-12: `npm run test:dashboard:refresh` pasó 10/10; `npm -C apps/frontend run test -- tests/clienteComun.test.ts tests/toastProvider.test.tsx` pasó 52/52, incluyendo coalescencia de GET idénticos concurrentes, no reintento ante 429/fallo de transporte y deduplicación del aviso de desconexión entre proveedores. Frontend typecheck, lint y `git diff --check` también pasaron.
+- La instalación activa sigue en 1.2.33 y el chequeo HTTP de este corte confirmó configuración de 3 000/20 000 ms; la UI respondió HTTP 200. La candidata de fuente no está instalada, así que la medición posterior de tráfico real queda pendiente hasta superar el gate local y aplicar el proceso estable.
 
 ## Evidencia de Validación
 

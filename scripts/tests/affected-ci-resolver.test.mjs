@@ -15,6 +15,17 @@ import { evaluateAffectedChangeSet } from '../testing/resolve-affected-ci.mjs';
 const root = process.cwd();
 const config = JSON.parse(fs.readFileSync(path.join(root, 'ci', 'affected-test-map.json'), 'utf8'));
 
+test('el panel instalado activa sus pruebas y los contratos del instalador', () => {
+  for (const file of ['scripts/dashboard-refresh-policy.mjs', 'scripts/dashboard.html', 'scripts/launcher-dashboard.mjs']) {
+    const { commands } = evaluateAffectedChangeSet(config, [file]);
+    assert.ok(commands.includes('npm run test:dashboard:refresh'), file);
+    assert.ok(commands.includes('npm run test:installer-hub:contract'), file);
+  }
+  for (const file of ['scripts/generate-installation-manifest.ps1', 'scripts/testing/e2e-sandbox.mjs']) {
+    assert.ok(evaluateAffectedChangeSet(config, [file]).matchedGroups.installer, file);
+  }
+});
+
 test('frontend-only activa frontend y ux, pero no backend ni perf/compliance', () => {
   const result = evaluateAffectedChangeSet(config, ['apps/frontend/src/ui/App.tsx']);
 
@@ -149,8 +160,13 @@ test('los gates OMR solo corren cuando cambia OMR o su dataset', () => {
   assert.equal(unrelatedBackend.matchedGroups.backend_omr, false);
   assert.equal(unrelatedBackend.matchedGates['omr-tv-extended-gate'], false);
   assert.equal(unrelatedBackend.matchedJobs.ext_funcionales, false);
-  assert.equal(omrTest.matchedGroups.backend_omr, true);
-  assert.equal(omrTest.matchedGates['omr-tv-extended-gate'], true);
+  assert.equal(omrTest.matchedGroups.backend_omr, false);
+  assert.equal(omrTest.matchedGates['omr-tv-extended-gate'], false);
+  const scoped = evaluateAffectedChangeSet(config, ['apps/backend/src/modulos/modulo_escaneo_omr/archivoTemporalOmr.ts']);
+  assert.deepEqual(scoped.omr.modules, ['archivos']);
+  assert.equal(scoped.matchedGates['omr-tv-extended-gate'], false);
+  const core = evaluateAffectedChangeSet(config, ['apps/backend/src/modulos/modulo_escaneo_omr/omrCore.ts']);
+  assert.equal(core.matchedGates['omr-tv-extended-gate'], true);
   assert.equal(omrTest.matchedGates['pdf-print-check'], false);
   assert.equal(omrTest.matchedGates['dataset-prodlike-check'], false);
 });

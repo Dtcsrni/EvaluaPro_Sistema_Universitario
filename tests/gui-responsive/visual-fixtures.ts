@@ -179,6 +179,17 @@ async function auditVisualState(
 export const test = base.extend<{ page: Page }>({
   page: async ({ page }, use, testInfo) => {
     const records: EvidenceRecord[] = [];
+    const externalRequests: string[] = [];
+    await page.route('**/*', async (route) => {
+      const url = new URL(route.request().url());
+      const isLocal = ['localhost', '127.0.0.1', '::1'].includes(url.hostname);
+      if (isLocal || !['http:', 'https:'].includes(url.protocol)) {
+        await route.continue();
+        return;
+      }
+      externalRequests.push(`${url.origin}${url.pathname}`);
+      await route.abort('blockedbyclient');
+    });
     const originalScreenshot = page.screenshot.bind(page);
     let captureIndex = 0;
     page.screenshot = async (options: ScreenshotOptions = {}) => {
@@ -205,6 +216,9 @@ export const test = base.extend<{ page: Page }>({
     try {
       await use(page);
     } finally {
+      if (testInfo.status === 'passed' && externalRequests.length > 0) {
+        throw new Error(`La prueba intentó salir a Internet: ${[...new Set(externalRequests)].join(', ')}`);
+      }
       if (records.length > 0) {
         const manifest = Buffer.from(JSON.stringify({
           test: testInfo.title,

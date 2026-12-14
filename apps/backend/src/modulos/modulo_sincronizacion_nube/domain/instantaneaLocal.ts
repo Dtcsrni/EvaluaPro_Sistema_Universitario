@@ -13,6 +13,7 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { configuracion } from '../../../configuracion.js';
 import { ErrorAplicacion } from '../../../compartido/errores/errorAplicacion.js';
 import { prisma, conectarSqlite, desconectarSqlite, crearClientePrismaSqlite } from '../../../infraestructura/baseDatos/sqlite.js';
+import { resolverDirectorioArchivosExamenes } from '../../../infraestructura/archivos/almacenLocal.js';
 import { compararContrasena } from '../../modulo_autenticacion/index.js';
 import { verificarCredencialGoogle } from '../../modulo_autenticacion/index.js';
 
@@ -108,10 +109,8 @@ export function resolverRutaBaseDatos(): string {
   return path.resolve(decodeURIComponent(valor.slice(5)));
 }
 
-export function resolverRutaArtefactos(rutaBaseDatos: string) {
-  const configurada = String(process.env.EVALUAPRO_ARCHIVOS_DIR || "").trim();
-  const ruta = configurada || path.join(path.dirname(rutaBaseDatos), "examenes");
-  return path.resolve(ruta);
+export function resolverRutaArtefactos() {
+  return resolverDirectorioArchivosExamenes();
 }
 
 function rutaRelativaSegura(ruta: string) {
@@ -222,12 +221,12 @@ export async function exportarInstantaneaLocal(params: { docenteId: string; meto
   if (!copia.contenido.subarray(0, SQLITE_HEADER.length).equals(SQLITE_HEADER)) throw new ErrorAplicacion('SYNC_SQLITE_INVALIDO', 'La copia local no tiene formato SQLite válido', 500);
   if (copia.contenido.length > MAX_CONTENIDO_LOCAL_BYTES) throw new ErrorAplicacion('SYNC_INSTANTANEA_GRANDE', 'La SQLite supera el límite permitido para la instantánea', 413);
 
-  const rutas = await listarArchivos(resolverRutaArtefactos(copia.ruta));
+  const rutas = await listarArchivos(resolverRutaArtefactos());
   if (rutas.length > MAX_ARCHIVOS) throw new ErrorAplicacion('SYNC_DEMASIADOS_ARCHIVOS', 'La instantánea contiene demasiados archivos', 413);
   const archivos: ArchivoInstantanea[] = [];
   let archivosBytes = 0;
   for (const relativa of rutas) {
-    const bytes = await fs.readFile(path.join(resolverRutaArtefactos(copia.ruta), relativa));
+    const bytes = await fs.readFile(path.join(resolverRutaArtefactos(), relativa));
     archivosBytes += bytes.length;
     if (archivosBytes + copia.contenido.length > MAX_CONTENIDO_LOCAL_BYTES) throw new ErrorAplicacion('SYNC_INSTANTANEA_GRANDE', 'La instantánea supera el límite permitido', 413);
     archivos.push({ ruta: relativa.replace(/\\/g, '/'), tamano: bytes.length, sha256: sha256Buffer(bytes), contenidoBase64: bytes.toString('base64') });
@@ -239,7 +238,7 @@ export async function exportarInstantaneaLocal(params: { docenteId: string; meto
     version: INSTANTANEA_LOCAL_VERSION,
     creadoEn,
     propietario: { correoHash: sha256Texto(normalizarCorreo(contexto.correo)), docenteId: contexto.id },
-    origen: { rutaArtefactos: resolverRutaArtefactos(copia.ruta) },
+    origen: { rutaArtefactos: resolverRutaArtefactos() },
     baseDatos: { nombre: 'evaluapro.db', tamano: copia.contenido.length, sha256: sha256Buffer(copia.contenido), contenidoBase64: copia.contenido.toString('base64') },
     archivos
   };
@@ -391,7 +390,7 @@ export async function importarInstantaneaLocal(params: { docenteId: string; arch
     throw error;
   }
   const rutaDb = resolverRutaBaseDatos();
-  const rutaExamenes = resolverRutaArtefactos(rutaDb);
+  const rutaExamenes = resolverRutaArtefactos();
   const respaldoRaiz = path.join(path.dirname(rutaDb), 'backups', 'sincronizacion-local', new Date().toISOString().replace(/:/g, '-').replace(/\./g, '-'));
   const respaldoExamenes = path.join(respaldoRaiz, 'examenes');
   let dbRespaldada = false;

@@ -1,0 +1,339 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "api-request-volume-2026-12-08",
+  "status": "final",
+  "generatedAt": "2026-12-08T10:30:07.578Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "OpenAI",
+    "kind": "assistant",
+    "channel": "Codex desktop"
+  },
+  "request": {
+    "summary": "Reducir solicitudes redundantes a la API local y aumentar la cuota global."
+  },
+  "objective": "Evitar amplificación de peticiones 429 y sondeos innecesarios, y aumentar de forma acotada la cuota general del backend local.",
+  "scope": [
+    "Cliente HTTP frontend y consultas de capacidades",
+    "Verificación de coherencia de build",
+    "Default de rate limit general del backend local"
+  ],
+  "constraints": [
+    "No alterar la instalación/runtime docente activo ni reiniciarlo",
+    "No modificar límites específicos de login y refresh",
+    "Pruebas con mocks y configuración sintética local"
+  ],
+  "actions": [
+    {
+      "type": "validation",
+      "summary": "Ejecucion de red_cliente_429",
+      "timestamp": "2026-12-08T10:30:07.578Z",
+      "status": "falla"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de red_build_poll",
+      "timestamp": "2026-12-08T10:30:07.578Z",
+      "status": "falla"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de red_oauth_poll",
+      "timestamp": "2026-12-08T10:30:07.578Z",
+      "status": "falla"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de red_capabilities_retry",
+      "timestamp": "2026-12-08T10:30:07.578Z",
+      "status": "falla"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de frontend_focal_green",
+      "timestamp": "2026-12-08T10:30:07.578Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de backend_limits_green",
+      "timestamp": "2026-12-08T10:30:07.578Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de frontend_typecheck",
+      "timestamp": "2026-12-08T10:30:07.578Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de backend_typecheck",
+      "timestamp": "2026-12-08T10:30:07.578Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de frontend_lint",
+      "timestamp": "2026-12-08T10:30:07.578Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de sdd_audit",
+      "timestamp": "2026-12-08T10:30:07.578Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de tdd_enforcement",
+      "timestamp": "2026-12-08T10:30:07.578Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de docs_check_initial",
+      "timestamp": "2026-12-08T10:30:07.578Z",
+      "status": "falla"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de docs_generate_check",
+      "timestamp": "2026-12-08T10:30:07.578Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de traceability_tests",
+      "timestamp": "2026-12-08T10:30:07.578Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de handoff_tests",
+      "timestamp": "2026-12-08T10:30:07.578Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de pipeline_contract",
+      "timestamp": "2026-12-08T10:30:07.578Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de local_api_readonly",
+      "timestamp": "2026-12-08T10:30:07.578Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "AGENTS.md",
+      "docs/IA_TRAZABILIDAD_AGENTES.md",
+      "docs/POLITICA_SDD.md",
+      "docs/specs/SPEC-085_reintentos-seguros-flujos-api.spec.md",
+      "apps/frontend/src/servicios_api/clienteComun.ts",
+      "apps/frontend/src/apps/app_docente/AppDocente.tsx",
+      "apps/frontend/src/ui/version/RuntimeBuildGuard.tsx",
+      "apps/frontend/src/App.tsx",
+      "apps/backend/src/configuracion.ts"
+    ],
+    "changed": [
+      "apps/backend/src/configuracion.ts",
+      "apps/backend/tests/configuracion.entorno.test.ts",
+      "apps/frontend/src/App.tsx",
+      "apps/frontend/src/apps/app_docente/AppDocente.tsx",
+      "apps/frontend/src/servicios_api/clienteComun.ts",
+      "apps/frontend/src/ui/version/RuntimeBuildGuard.tsx",
+      "apps/frontend/tests/app.selector.test.tsx",
+      "apps/frontend/tests/appDocente.test.tsx",
+      "apps/frontend/tests/clienteComun.test.ts",
+      "apps/frontend/tests/runtimeBuildGuard.test.tsx",
+      "docs/AUTO_ENV.md",
+      "docs/specs/SPEC-085_reintentos-seguros-flujos-api.spec.md"
+    ],
+    "artifacts": []
+  },
+  "commands": [
+    {
+      "name": "red_cliente_429",
+      "command": "npm run test -- tests/clienteComun.test.ts (cwd=apps/frontend)",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 1850,
+      "resultSummary": "Regresión roja: 429 produjo 6 llamadas con 5 reintentos configurados.",
+      "timestamp": "2026-12-08T10:30:07.578Z"
+    },
+    {
+      "name": "red_build_poll",
+      "command": "npm run test -- tests/runtimeBuildGuard.test.tsx (cwd=apps/frontend)",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 2030,
+      "resultSummary": "Regresión roja: 4 llamadas en 60 s con sondeo cada 15 s.",
+      "timestamp": "2026-12-08T10:30:07.578Z"
+    },
+    {
+      "name": "red_oauth_poll",
+      "command": "npm run test -- tests/app.selector.test.tsx (cwd=apps/frontend)",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 3060,
+      "resultSummary": "Regresión roja: consultó capacidades aunque Client ID ya venía en el bundle.",
+      "timestamp": "2026-12-08T10:30:07.578Z"
+    },
+    {
+      "name": "red_capabilities_retry",
+      "command": "npm run test -- tests/appDocente.test.tsx -t \"no amplifica una respuesta 429\" (cwd=apps/frontend)",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 2290,
+      "resultSummary": "Regresión roja: 9 llamadas en 10 s antes de terminar la prueba.",
+      "timestamp": "2026-12-08T10:30:07.578Z"
+    },
+    {
+      "name": "frontend_focal_green",
+      "command": "npm run test -- tests/clienteComun.test.ts tests/runtimeBuildGuard.test.tsx tests/app.selector.test.tsx tests/appDocente.test.tsx (cwd=apps/frontend)",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 13300,
+      "resultSummary": "4 archivos, 53/53 pruebas aprobadas.",
+      "timestamp": "2026-12-08T10:30:07.578Z"
+    },
+    {
+      "name": "backend_limits_green",
+      "command": "npm run test -- tests/configuracion.entorno.test.ts tests/rateLimit.test.ts (cwd=apps/backend)",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 13550,
+      "resultSummary": "2 archivos, 5/5 pruebas aprobadas; los overrides pequeños siguen produciendo 429.",
+      "timestamp": "2026-12-08T10:30:07.578Z"
+    },
+    {
+      "name": "frontend_typecheck",
+      "command": "npm run typecheck (cwd=apps/frontend)",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Typecheck aprobado; tiempo no registrado por el wrapper.",
+      "timestamp": "2026-12-08T10:30:07.578Z"
+    },
+    {
+      "name": "backend_typecheck",
+      "command": "npm run typecheck (cwd=apps/backend)",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Prisma generate y typecheck aprobados; tiempo no registrado por el wrapper.",
+      "timestamp": "2026-12-08T10:30:07.578Z"
+    },
+    {
+      "name": "frontend_lint",
+      "command": "npm run lint (cwd=apps/frontend)",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Lint frontend aprobado; tiempo no registrado por el wrapper.",
+      "timestamp": "2026-12-08T10:30:07.578Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1717,
+      "resultSummary": "Auditoría SDD aprobada.",
+      "timestamp": "2026-12-08T10:30:07.578Z"
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2697,
+      "resultSummary": "8/8 pruebas del contrato TDD y registro vigente aprobados.",
+      "timestamp": "2026-12-08T10:30:07.578Z"
+    },
+    {
+      "name": "docs_check_initial",
+      "command": "npm run docs:check",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 2564,
+      "resultSummary": "Detectó AUTO_ENV desactualizado por nuevos usos de RATE_LIMIT_LIMIT en test.",
+      "timestamp": "2026-12-08T10:30:07.578Z"
+    },
+    {
+      "name": "docs_generate_check",
+      "command": "npm run docs:generate && npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2506,
+      "resultSummary": "AUTO_ENV regenerado y docs:check aprobado.",
+      "timestamp": "2026-12-08T10:30:07.578Z"
+    },
+    {
+      "name": "traceability_tests",
+      "command": "npm run test:ia:traceability",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1424,
+      "resultSummary": "7/7 pruebas de trazabilidad aprobadas.",
+      "timestamp": "2026-12-08T10:30:07.578Z"
+    },
+    {
+      "name": "handoff_tests",
+      "command": "npm run test:ia:handoff",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1333,
+      "resultSummary": "11/11 pruebas de envelope aprobadas.",
+      "timestamp": "2026-12-08T10:30:07.578Z"
+    },
+    {
+      "name": "pipeline_contract",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3910,
+      "resultSummary": "94/94 pruebas del contrato de pipeline aprobadas.",
+      "timestamp": "2026-12-08T10:30:07.578Z"
+    },
+    {
+      "name": "local_api_readonly",
+      "command": "GET http://127.0.0.1:4000/api/version",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "HTTP 200, API activa 1.2.33, RateLimit-Limit 2000; solo lectura.",
+      "timestamp": "2026-12-08T10:30:07.578Z"
+    }
+  ],
+  "decisions": [
+    "No reintentar automáticamente 429; conservar reintentos GET limitados para 502/503/504 y fallos de red.",
+    "Eliminar la recursión externa duplicada de consulta de capacidades; dejar que el cliente común gestione fallos transitorios.",
+    "Consultar versión cada 60 s en primer plano, sin sondeo oculto, con verificación al volver visible o recuperar red.",
+    "Usar 5,000 como default global del backend local y conservar cuotas separadas de credenciales y refresh.",
+    "No tocar ni reiniciar el runtime activo mientras la candidata no esté estable."
+  ],
+  "assumptions": [
+    "RATE_LIMIT_LIMIT puede sobrescribir el default; la instalación candidata debe comprobar su header efectivo al desplegarse."
+  ],
+  "risks": [
+    "El runtime activo 1.2.33 sigue anunciando 2,000; este parche no fue instalado y la elevación efectiva queda pendiente del candidato estable."
+  ],
+  "nextStep": "Al completar los gates de estabilidad e instalar la versión candidata exacta, verificar que /api/version anuncia RateLimit-Limit 5000 y confirmar que disminuyeron los 429.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": ".",
+    "branch": "main",
+    "commit": "1805ddf7",
+    "workingTreeStatus": "M apps/backend/src/configuracion.ts\n M apps/backend/tests/configuracion.entorno.test.ts\n M apps/frontend/src/App.tsx\n M apps/frontend/src/apps/app_docente/AppDocente.tsx\n M apps/frontend/src/servicios_api/clienteComun.ts\n M apps/frontend/src/ui/version/RuntimeBuildGuard.tsx\n M apps/frontend/tests/app.selector.test.tsx\n M apps/frontend/tests/appDocente.test.tsx\n M apps/frontend/tests/clienteComun.test.ts\n M apps/frontend/tests/runtimeBuildGuard.test.tsx\n M docs/AUTO_ENV.md\n M docs/specs/SPEC-085_reintentos-seguros-flujos-api.spec.md\n?? apps/backend/spa.traineddata"
+  }
+}

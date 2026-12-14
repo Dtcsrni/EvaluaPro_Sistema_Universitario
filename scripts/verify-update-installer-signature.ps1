@@ -10,6 +10,14 @@ try {
   $target = [System.IO.Path]::GetFullPath($InstallerPath)
   if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { exit 2 }
 
+  $policy = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'release-trust.json') -Raw | ConvertFrom-Json
+  function Test-ApprovedPublisher($Certificate) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $id = [BitConverter]::ToString($sha.ComputeHash($Certificate.RawData)).Replace('-', '') }
+    finally { $sha.Dispose() }
+    return ($policy.signers -ccontains $id -and $policy.revoked -cnotcontains $id)
+  }
+  $rotationAllowed = $false
   $registryPaths = @(
     'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
     'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
@@ -35,6 +43,7 @@ try {
       $installedSignature = Get-AuthenticodeSignature -LiteralPath $bundlePath -ErrorAction SilentlyContinue
       $thumbprint = ''
       if ($installedSignature -and [string]$installedSignature.Status -eq 'Valid' -and $installedSignature.SignerCertificate) {
+        if (Test-ApprovedPublisher $installedSignature.SignerCertificate) { $rotationAllowed = $true }
         $thumbprint = [string]$installedSignature.SignerCertificate.Thumbprint
       }
       if (-not [string]::IsNullOrWhiteSpace($thumbprint)) {
@@ -51,7 +60,8 @@ try {
   }
   if ([string]$candidateSignature.Status -ne 'Valid' -or
       [string]::IsNullOrWhiteSpace($candidateThumbprint) -or
-      -not $trustedThumbprints.Contains($candidateThumbprint)) { exit 4 }
+      -not (Test-ApprovedPublisher $candidateSignature.SignerCertificate) -or
+      (-not $trustedThumbprints.Contains($candidateThumbprint) -and -not $rotationAllowed)) { exit 4 }
 
   exit 0
 } catch {

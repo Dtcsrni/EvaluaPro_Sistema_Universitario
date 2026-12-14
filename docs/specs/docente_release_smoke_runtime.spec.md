@@ -1,8 +1,8 @@
 ---
 id: SPEC-DOCENTE-RELEASE-SMOKE
 titulo: Release smoke del flavor docente nativo
-version: 1.1.0
-fecha: 2026-09-24
+version: 1.2.1
+fecha: 2026-12-08
 autor: Codex
 modulo: installer_hub_docente
 estado: approved
@@ -23,6 +23,7 @@ El flavor `docente-local` debe instalar un runtime nativo ligero y verificable. 
 - REQ-007: El post-install debe elevarse únicamente cuando la ruta objetivo esté protegida por Windows; para rutas de usuario debe operar sin UAC. Si la elevación requerida es rechazada, el resultado debe ser `ok=false` con error accionable. El E2E debe esperar la presencia completa del payload canónico antes de invocar el broker.
 - REQ-008: La UX/UI debe usar tipografía local-first legible, soporte de texto enriquecido semántico y glassmorphism degradable con contraste y foco accesibles; ningún estado crítico puede depender solo de transparencia, color o una fuente remota.
 - REQ-009: El Hub debe presentar una introducción navegable con logo, versión y carrusel accesible de funciones; debe mostrar licencia y privacidad como documentos identificables por separado, exigir aceptación explícita de ambos y registrar versión/fecha de aceptación en la sesión.
+- REQ-032: Un arranque QA de restauración solo puede omitir recuperaciones y schedulers cuando se habilita explícitamente en NODE_ENV=test y EVALUAPRO_FLAVOR=docente-local-test, y la SQLite y los artefactos están dentro de una raíz QA física permitida: LOCALAPPDATA/XadivaQA o PROGRAMDATA/EvaluaPro/qa (raíz transitoria del respaldo existente). No se aceptan enlaces/junctions en la raíz QA. El preflight de rutas debe ocurrir antes de conectar SQLite o ejecutar migraciones. Exige un puerto explícito distinto de 4000, 4173, 4519 y 4520; la API escucha solo en loopback. En producción y otros perfiles el flag no altera el arranque normal.
 
 ## Criterios de Aceptación
 
@@ -55,6 +56,7 @@ a la ventana completa, no solo a la pantalla inicial.
 | REQ-007 | Elevación condicional y payload post-install | `scripts/tests/installer-hub-contract.test.mjs`, `scripts/tests/installer-hub-e2e-docente.ps1` | Implementado; pendiente de E2E local |
 | REQ-008 | Tipografía, marca y superficies accesibles | `docs/DESIGN.md`, `apps/frontend/src/styles.css` | Implementado; pendiente de validación visual |
 | REQ-009 | Intro, carrusel y aceptación auditable | `packaging/wix/BurnBootstrapperApp/MainWindow.xaml`, `MainWindow.xaml.cs` | En implementación |
+| REQ-032 | Arranque QA restaurado omite efectos de inicio solo en test aislado | `apps/backend/tests/arranqueMantenimiento.test.ts` | En implementación |
 | REQ-016 | Legibilidad de textos y estados dinámicos | `scripts/tests/installer-hub-contract.test.mjs`, `MainWindow.xaml.cs` | Implementado |
 | REQ-031 | Smoke activo explícito, no interferente y con cleanup del proceso propio | `scripts/tests/windows-release-smoke.test.mjs`, `scripts/tests/windows-release-smoke-ownership.test.mjs`, `.github/workflows/release-beta.yml` | En implementación; pruebas unitarias locales pasan, smoke de Windows pendiente |
 
@@ -275,3 +277,35 @@ demostrarse propiedad, la prueba falla y no termina ningún proceso.
 5. Las pruebas unitarias del harness cubren gate opt-in, entorno ocupado,
    ownership válido/ajeno y cleanup en éxito y error. El smoke completo permanece
    pendiente hasta ejecutarse en un runner Windows dedicado.
+
+### REQ-032 - Arranque aislado de copia restaurada
+
+El modo de restauración QA debe requerir la combinación exacta de la bandera
+EVALUAPRO_QA_DISABLE_STARTUP_TASKS=1, NODE_ENV=test,
+EVALUAPRO_FLAVOR=docente-local-test y rutas canónicas bajo
+LOCALAPPDATA/XadivaQA o PROGRAMDATA/EvaluaPro/qa. La segunda raíz permite usar
+el respaldo ya restaurado en el espacio QA de ProgramData sin crear otra copia;
+la raíz permitida debe ser un directorio real, no un enlace ni junction, y su ruta
+canónica debe coincidir con la esperada para detectar redirecciones en carpetas superiores.
+La SQLite y los artefactos deben estar dentro de la misma copia restaurada; ambas
+URLs de base de datos deben señalar al mismo archivo. En ese modo no se reclaman jobs Classroom,
+no se recuperan ingestas OMR, no se siembra el usuario admin y no se inician los
+schedulers de cobranza ni retención. La API solo escucha en 127.0.0.1. La
+ausencia de la bandera conserva el arranque habitual, incluso en NODE_ENV=test.
+El destino y el puerto se validan antes de conectar SQLite, pues esa conexión
+prepara el esquema y puede ejecutar migraciones. El modo exige un `PUERTO_API` o
+`PORT` entero entre 1024 y 65535, distinto de los puertos locales 4000, 4173,
+4519 y 4520.
+
+**Criterios de aceptación:**
+
+1. Las pruebas verifican por inyección que el modo QA no llama ninguna tarea de
+   recuperación, seed ni scheduler.
+2. Un destino QA inválido, incluso si un directorio superior redirige mediante
+   junction, falla antes de invocar la conexión SQLite; una copia QA válida solo
+   conecta tras completar el preflight. La bandera no desactiva tareas en producción
+   ni en otro flavor.
+3. Un puerto ausente, inválido o reservado se rechaza; el puerto explícito
+   permite un listener exclusivo loopback. La copia restaurada se inicia en un
+   puerto local independiente y readiness
+   confirma SQLite lista; el proceso iniciado por la prueba se cierra al terminar.

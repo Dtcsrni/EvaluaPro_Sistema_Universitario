@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { verificarReservaDuplex } from './utils/reservaDuplex.js';
+import { PdfKitRenderer } from '../src/modulos/modulo_generacion_pdf/infra/pdfKitRenderer.js';
+import { describe, expect, it, vi } from 'vitest';
 import { generarPdfExamen } from '../src/modulos/modulo_generacion_pdf/servicioGeneracionPdf.js';
 
 describe('PDF de extraordinario archivado', () => {
-  it('reparte el banco completo en cuatro páginas legibles para impresión dúplex', async () => {
+  it.each([true, false])('conserva cuatro páginas dúplex con distribuirEnPaginasObjetivo=%s', async (distribuirEnPaginasObjetivo) => {
     const preguntas = Array.from({ length: 24 }, (_, indice) => ({
       id: `reactivo-${indice + 1}`,
       enunciado: `Pregunta ${indice + 1}: Para implementar una aplicación web, el equipo define componentes reutilizables, valida los datos recibidos y conserva el estado de la interfaz. ¿Qué decisión mantiene ese comportamiento?`,
@@ -14,6 +16,7 @@ describe('PDF de extraordinario archivado', () => {
       ]
     }));
 
+    const render = vi.spyOn(PdfKitRenderer.prototype, 'generarPdf');
     const resultado = await generarPdfExamen({
       titulo: 'Global sintético para extraordinario',
       folio: 'PREVIEW-EXTRA-4P',
@@ -24,7 +27,7 @@ describe('PDF de extraordinario archivado', () => {
       },
       tipoExamen: 'extraordinario',
       totalPaginas: 4,
-      bookletConfig: { autoFitPages: true, autoFitTypography: true, distribuirEnPaginasObjetivo: true }
+      bookletConfig: { autoFitPages: true, autoFitTypography: true, distribuirEnPaginasObjetivo }
     });
 
     expect(resultado.preguntasRestantes).toBe(0);
@@ -37,5 +40,12 @@ describe('PDF de extraordinario archivado', () => {
     expect(resultado.mapaOmr.paginas.flatMap((pagina) => pagina.preguntas.map((pregunta) => pregunta.idPregunta)).sort())
       .toEqual(preguntas.map((pregunta) => pregunta.id).sort());
     expect(resultado.mapaOmr.impresion).toMatchObject({ modo: 'duplex', paginasPorHoja: 2 });
+    expect(render.mock.calls.at(-1)?.[0].layout.distribuirEnPaginasObjetivo).toBe(distribuirEnPaginasObjetivo);
+    render.mockRestore();
+    const [portada, ...interiores] = resultado.mapaOmr.paginas;
+    expect([90, 270]).toContain(portada!.layoutDebug?.bindingLabel?.rotation);
+    expect(interiores.map((pagina) => pagina.duplex?.lado)).toEqual(['reverso', 'frente', 'reverso']);
+    for (const pagina of interiores) expect(pagina.layoutDebug?.questionPromptBoxes?.length).toBeGreaterThan(0);
+    verificarReservaDuplex(resultado);
   });
 });

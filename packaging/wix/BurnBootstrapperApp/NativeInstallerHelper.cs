@@ -643,7 +643,9 @@ internal static class NativeInstallerHelper
         var packagePath = Path.Combine(stageRoot, "apps", "backend", "package.json");
         using var package = JsonDocument.Parse(File.ReadAllText(packagePath));
         var version = package.RootElement.GetProperty("version").GetString() ?? string.Empty;
-        if (!Version.TryParse(version, out _)) throw new InvalidDataException("La versión del payload no es válida.");
+        if (!Version.TryParse(version, out var payloadVersion)) throw new InvalidDataException("La versión del payload no es válida.");
+        if (payloadVersion >= new Version(1, 2, 34) && !File.Exists(Path.Combine(stageRoot, "scripts", "verify-update-installer-signature.ps1")))
+            throw new InvalidDataException("Falta el verificador de firma de actualizaciones.");
         return version;
     }
 
@@ -666,12 +668,25 @@ internal static class NativeInstallerHelper
         };
         var appVersion = Version.Parse(version);
         if (appVersion >= new Version(1, 2, 32)) criticalPaths.Add("scripts/native-process-log.mjs");
+        if (appVersion >= new Version(1, 2, 34))
+        {
+            criticalPaths.Add("scripts/testing/e2e-sandbox.mjs");
+            criticalPaths.Add("scripts/release-integrity.mjs");
+            criticalPaths.Add("scripts/release-trust.json");
+            criticalPaths.Add("scripts/verify-update-installer-signature.ps1");
+            criticalPaths.Add("scripts/dashboard-refresh-policy.mjs");
+            criticalPaths.Add("scripts/runtime-profiles.mjs");
+            criticalPaths.Add("scripts/update-manager.mjs");
+            criticalPaths.Add("scripts/dashboard.html");
+            criticalPaths.Add("scripts/launcher-dashboard.mjs");
+        }
         var hasBuildIdentity = appVersion >= new Version(1, 2, 33);
         if (hasBuildIdentity) criticalPaths.Add("config/build-info.json");
         var criticalFiles = criticalPaths.Select(relative =>
         {
             var full = ResolveTransactionEntry(root, relative);
             var exists = File.Exists(full);
+            if (!exists) throw new InvalidDataException($"Archivo crítico ausente: {relative}.");
             var sha256 = string.Empty;
             if (exists)
             {
@@ -1017,6 +1032,76 @@ internal static class NativeInstallerHelper
         return string.IsNullOrWhiteSpace(output) ? error : output;
     }
 
+    // Burn puede desinstalar el bundle anterior antes de que el helper cree su diario.
+    internal static string? CaptureUpgradeEnvironment(string directory)
+    {
+        var root = ValidateInstallDirectory(directory);
+        var path = Path.Combine(root, ".env");
+        FileAttributes attributes;
+        try { attributes = File.GetAttributes(path); }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
+        if ((attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
+            throw new InvalidDataException("La configuración debe ser un archivo local.");
+        var folder = ValidateInstallDirectory(Path.Combine(root, "Backups"));
+        Directory.CreateDirectory(folder);
+        var backup = Path.Combine(folder, $"upgrade-{Guid.NewGuid():N}.dpapi");
+        var bytes = File.ReadAllBytes(path);
+        try
+        {
+            var encrypted = ProtectedData.Protect(bytes, Encoding.UTF8.GetBytes(root), DataProtectionScope.CurrentUser);
+            using var stream = new FileStream(backup, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            stream.Write(encrypted);
+            stream.Flush(true);
+            return backup;
+        }
+        finally { CryptographicOperations.ZeroMemory(bytes); }
+    }
+
+    internal static void RestoreUpgradeEnvironment(string backup)
+    {
+        var folder = ValidateInstallDirectory(Path.GetDirectoryName(backup)!);
+        var root = Path.GetDirectoryName(folder)!;
+        var path = Path.Combine(root, ".env");
+        if ((File.GetAttributes(backup) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("El respaldo de configuración es un enlace.");
+        var bytes = ProtectedData.Unprotect(File.ReadAllBytes(backup), Encoding.UTF8.GetBytes(root), DataProtectionScope.CurrentUser);
+        try
+        {
+            if (File.Exists(path))
+            {
+                if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("La configuración es un enlace.");
+                var current = File.ReadAllBytes(path);
+                try
+                {
+                    if (!current.AsSpan().SequenceEqual(bytes))
+                        throw new InvalidDataException("La configuración cambió durante la actualización.");
+                }
+                finally { CryptographicOperations.ZeroMemory(current); }
+            }
+            else
+            {
+                var temp = Path.Combine(root, $".env-{Guid.NewGuid():N}.tmp");
+                using var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                try
+                {
+                    stream.Write(bytes);
+                    stream.Flush(true);
+                    stream.Close();
+                    File.Move(temp, path);
+                }
+                finally
+                {
+                    stream.Dispose();
+                    File.Delete(temp);
+                }
+            }
+        }
+        finally { CryptographicOperations.ZeroMemory(bytes); }
+        File.Delete(backup);
+    }
+
     private static string ValidateInstallDirectory(string directory)
     {
         var root = Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -1173,6 +1258,29 @@ internal static class NativeInstallerHelper
         return new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Environment.GetFolderPath(Environment.SpecialFolder.Windows) }
             .Where(path => !string.IsNullOrWhiteSpace(path))
             .Any(path => target.StartsWith(Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+    }
+
+    internal static bool CanRestoreMsiRegistration(Guid product)
+    {
+        // Una instalación por usuario también puede tener su registro de desinstalación en HKLM.
+        const string uninstall = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+        try
+        {
+            foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+            {
+                using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+                using var existing = machine.OpenSubKey($@"{uninstall}\{product:B}");
+                if (existing is null) continue;
+                // Solicitar acceso al padre sin crear ni modificar claves.
+                using var parent = machine.OpenSubKey(uninstall, RegistryKeyPermissionCheck.Default, RegistryRights.CreateSubKey);
+                if (parent is null) return false;
+            }
+            return true;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            return false;
+        }
     }
 
     private static bool IsAdministrator()

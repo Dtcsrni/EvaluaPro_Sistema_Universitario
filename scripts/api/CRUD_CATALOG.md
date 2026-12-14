@@ -1,6 +1,6 @@
 # Catálogo de rutas y operaciones API
 
-Generado desde los routers backend. 278 rutas documentadas; las operaciones CRUD y de dominio se muestran tal como existen. Este catálogo no inventa endpoints para modelos sin una ruta montada.
+Generado desde los routers backend. 279 rutas documentadas; las operaciones CRUD y de dominio se muestran tal como existen. Este catálogo no inventa endpoints para modelos sin una ruta montada.
 
 Los permisos y validadores se leen de los middlewares y llamadas `validarCuerpo` de cada router. Los schemas detallados de flujos críticos están en [`openapi.json`](./openapi.json); un validador `esquema...` apunta a la definición Zod del backend cuando el contrato amplio todavía no exporta campos en JSON Schema.
 
@@ -298,6 +298,7 @@ La concesión requiere consentimiento del docente y cada ruta conserva su permis
 | Sincronización | `/sincronizaciones/pull` | POST | Bearer | sincronizacion:pull | esquemaTraerPaquetesServidor |
 | Sincronización | `/sincronizaciones/push` | POST | Bearer | sincronizacion:push | esquemaEnviarPaqueteServidor |
 | Sistema | `/salud` | GET | Público | — | — |
+| Sistema | `/salud/e2e-identity` | GET | Público | — | — |
 | Sistema | `/salud/ip-local` | GET | Público | — | — |
 | Sistema | `/salud/live` | GET | Público | — | — |
 | Sistema | `/salud/metrics` | GET | Público | — | — |

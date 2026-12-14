@@ -53,6 +53,30 @@ describe('salud', () => {
     );
   });
 
+  it('oculta la identidad E2E fuera de un proceso de prueba aislado y la expone solo con su runId', async () => {
+    const app = crearApp();
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('EVALUAPRO_E2E_BUILD', '0');
+    vi.stubEnv('E2E_RUN_ID', '');
+    try {
+      const blocked = await request(app).get('/api/salud/e2e-identity').expect(404);
+      expect(blocked.body.error.codigo).toBe('NO_ENCONTRADO');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('EVALUAPRO_E2E_BUILD', '1');
+    vi.stubEnv('E2E_RUN_ID', 'run-salud-test-01');
+    try {
+      const identity = await request(app).get('/api/salud/e2e-identity').expect(200);
+      expect(identity.headers['cache-control']).toBe('no-store');
+      expect(identity.body).toEqual({ e2e: true, runId: 'run-salud-test-01' });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('expone métricas en formato texto', async () => {
     const app = crearApp();
     const res = await request(app).get('/api/salud/metrics').expect(200);

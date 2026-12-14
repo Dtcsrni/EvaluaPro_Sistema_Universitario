@@ -1,0 +1,185 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "omr-qr-page-identity-20261212",
+  "status": "final",
+  "generatedAt": "2026-12-12T10:39:16Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "unknown",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "unknown",
+    "channel": "unknown"
+  },
+  "request": {
+    "summary": "Reforzar el cierre OMR para rechazar QR firmado válido que pertenezca a otro examen o página."
+  },
+  "objective": "Asegurar que la evidencia QR observada corresponda exactamente al examen y página esperados antes de cerrar un job OMR.",
+  "scope": [
+    "controlador de finalización OMR",
+    "política de cierre",
+    "pruebas unitarias e integración",
+    "SPEC-182"
+  ],
+  "constraints": [
+    "solo fixtures sintéticos",
+    "no instalar ni publicar",
+    "no habilitar calificación global",
+    "sin escritura en datos académicos reales"
+  ],
+  "actions": [
+    {
+      "type": "test",
+      "summary": "Confirmé que la integración rechaza un QR firmado válido de otra página y no modifica calificaciones.",
+      "timestamp": "2026-12-12T08:39:49.637Z",
+      "status": "ok"
+    },
+    {
+      "type": "implementation",
+      "summary": "Vinculé el QR observado con el QR de la página dentro del manifiesto firmado.",
+      "timestamp": "2026-12-12T08:39:49.637Z",
+      "status": "ok"
+    },
+    {
+      "type": "documentation",
+      "summary": "Actualicé REQ-007, AC-005 y trazabilidad en SPEC-182.",
+      "timestamp": "2026-12-12T08:39:49.637Z",
+      "status": "ok"
+    },
+    {
+      "type": "test",
+      "summary": "Añadí una regresión de igualdad exacta: el caso del espacio final falló antes del cambio y pasó después; la política ya no normaliza el QR.",
+      "timestamp": "2026-12-12T10:39:16Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "docs/specs/SPEC-182_catalogo_decisiones_y_cierre_seguro_omr.spec.md"
+    ],
+    "changed": [
+      "apps/backend/src/modulos/modulo_escaneo_omr/controladorJobsOmr.ts",
+      "apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts",
+      "apps/backend/src/modulos/modulo_escaneo_omr/politicaCierreJobOmr.ts",
+      "apps/backend/tests/integracion/omrJobsWorkflow.test.ts",
+      "apps/backend/tests/omr.job-finalization.policy.test.ts",
+      "docs/specs/SPEC-182_catalogo_decisiones_y_cierre_seguro_omr.spec.md",
+      "docs/handoff/sesiones/2026-12-12/omr-qr-page-identity-20261212.md",
+      "docs/handoff/sesiones/2026-12-12/omr-qr-page-identity-20261212.json"
+    ],
+    "artifacts": []
+  },
+  "commands": [
+    {
+      "name": "omr_integration_target",
+      "command": "npm --prefix apps/backend test -- tests/integracion/omrJobsWorkflow.test.ts -t \"finaliza un job con la página sin reactivos identificada y no la califica\"",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 13150,
+      "resultSummary": "En main: 1 passed; 18 skipped; QR extranjero firmado rechazado y calificaciones sin cambios.",
+      "timestamp": "2026-12-12T10:39:16Z"
+    },
+    {
+      "name": "omr_unit_policy",
+      "command": "npm --prefix apps/backend test -- tests/omr.job-finalization.policy.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 250,
+      "resultSummary": "En main: 16/16 pasaron; regresión de bytes adicionales incluida; huella verificada por pretest.",
+      "timestamp": "2026-12-12T10:39:16Z"
+    },
+    {
+      "name": "backend_typecheck",
+      "command": "npm --prefix apps/backend run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4080,
+      "resultSummary": "Prisma generate y TypeScript --noEmit pasaron.",
+      "timestamp": "2026-12-12T10:39:16Z"
+    },
+    {
+      "name": "eslint_changed_omr",
+      "command": "node_modules/.bin/eslint <5 archivos OMR modificados> --max-warnings=0",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2605,
+      "resultSummary": "Sin errores ni warnings.",
+      "timestamp": "2026-12-12T10:39:16Z"
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1641,
+      "resultSummary": "8/8; registro de exclusiones validado.",
+      "timestamp": "2026-12-12T10:39:16Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 898,
+      "resultSummary": "Todas las specs cumplen; SPEC-182 enlaza 11 tests.",
+      "timestamp": "2026-12-12T10:39:16Z"
+    },
+    {
+      "name": "omr_fingerprint_check",
+      "command": "npm --prefix apps/backend run omr:fingerprint:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 708,
+      "resultSummary": "Huella de evaluador coincide.",
+      "timestamp": "2026-12-12T10:39:16Z"
+    },
+    {
+      "name": "omr_exact_qr_red",
+      "command": "npm -C apps/backend test -- tests/omr.job-finalization.policy.test.ts -t \"bytes adicionales\"",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 262,
+      "resultSummary": "Fallo esperado antes del parche: la política permitió cerrar porque recortaba el QR observado.",
+      "timestamp": "2026-12-12T10:37:09Z"
+    },
+    {
+      "name": "omr_lint_main",
+      "command": "node_modules/.bin/eslint apps/backend/src/modulos/modulo_escaneo_omr/controladorJobsOmr.ts apps/backend/src/modulos/modulo_escaneo_omr/politicaCierreJobOmr.ts apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts apps/backend/tests/omr.job-finalization.policy.test.ts apps/backend/tests/integracion/omrJobsWorkflow.test.ts --max-warnings=0",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2129,
+      "resultSummary": "ESLint focal OMR pasó sin warnings.",
+      "timestamp": "2026-12-12T10:39:16Z"
+    },
+    {
+      "name": "git_diff_check",
+      "command": "git diff --check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 700,
+      "resultSummary": "Sin errores de whitespace.",
+      "timestamp": "2026-12-12T08:39:49.637Z"
+    }
+  ],
+  "decisions": [
+    "Usar el manifiesto de recuperación firmado como fuente de QR esperado; la evidencia de firma válida sola no demuestra identidad.",
+    "Comparar el QR sin recortar: cualquier byte adicional debe bloquear el cierre."
+  ],
+  "assumptions": [
+    "Los QR observados conservan el texto completo verificado por la rutina del lector."
+  ],
+  "risks": [
+    "La validación fue sintética; no prueba captura física, gold/blind real ni habilita el gate global."
+  ],
+  "nextStep": "Solicitar revisión independiente de main 80ef3fbd y conservar el gate global cerrado hasta superar la evidencia física ciega requerida.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": ".",
+    "branch": "main",
+    "commit": "80ef3fbd",
+    "workingTreeStatus": "Otros cambios ajenos permanecen pendientes y no se integraron con esta corrección."
+  }
+}

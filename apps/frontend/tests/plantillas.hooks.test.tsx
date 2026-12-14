@@ -14,12 +14,16 @@ import { clienteApi } from '../src/apps/app_docente/clienteApiDocente';
 import * as toastBus from '../src/ui/toast/toastBus';
 
 describe('hooks de plantillas', () => {
-  it('verifica el hash del PDF de lote y difiere la liberación del Object URL', async () => {
+  it.each(['directa', 'renovada', 'sin renovación', 'segundo 401'])('verifica hash y liberación del PDF de lote con sesión %s', async (sesion) => {
     localStorage.setItem('tokenDocente', 'token-test');
     const bytes = new Blob(['%PDF-1.4 paquete QA']);
     const digest = await crypto.subtle.digest('SHA-256', await bytes.arrayBuffer());
     const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-    vi.spyOn(global, 'fetch').mockResolvedValue({
+    const renovar = vi.spyOn(clienteApi, 'intentarRefrescarToken').mockResolvedValue(sesion === 'sin renovación' ? null : 'token-nuevo');
+    const descargar = vi.spyOn(global, 'fetch');
+    if (sesion !== 'directa') descargar.mockResolvedValueOnce(new Response(null, { status: 401 }));
+    if (sesion === 'segundo 401') descargar.mockResolvedValueOnce(new Response(null, { status: 401 }));
+    descargar.mockResolvedValue({
       ok: true,
       status: 200,
       blob: async () => bytes,
@@ -30,7 +34,9 @@ describe('hooks de plantillas', () => {
     const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
     const cargarExamenesGenerados = vi.fn().mockResolvedValue(undefined);
     const toastSpy = vi.spyOn(toastBus, 'emitToast');
+    const notificarEstadoDescarga = vi.fn();
     const { result } = renderHook(() => usePlantillasGeneradosActions({
+      notificarEstadoDescarga,
       avisarSinPermiso: vi.fn(),
       puedeDescargarExamenes: true,
       puedeRegenerarExamenes: false,
@@ -48,6 +54,19 @@ describe('hooks de plantillas', () => {
     }));
 
     await act(async () => result.current.descargarPdfLotePorId('LOT-QA'));
+    const reintento = sesion === 'renovada' || sesion === 'segundo 401';
+    expect(renovar).toHaveBeenCalledTimes(sesion === 'directa' ? 0 : 1);
+    expect(descargar).toHaveBeenCalledTimes(reintento ? 2 : 1);
+    if (reintento) {
+      expect(descargar.mock.calls[1]?.[0]).toBe(descargar.mock.calls[0]?.[0]);
+      expect(descargar.mock.calls[1]?.[1]?.headers).toMatchObject({ Authorization: 'Bearer token-nuevo' });
+    }
+    if (sesion === 'sin renovación' || sesion === 'segundo 401') {
+      expect(notificarEstadoDescarga).toHaveBeenLastCalledWith(expect.objectContaining({ estado: 'error', loteId: 'LOT-QA' }));
+      expect(createObjectUrl).not.toHaveBeenCalled();
+      expect(cargarExamenesGenerados).not.toHaveBeenCalled();
+      return;
+    }
     expect(createObjectUrl).toHaveBeenCalledWith(bytes);
     expect(revokeObjectUrl).not.toHaveBeenCalled();
     expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 60_000);
@@ -489,6 +508,78 @@ describe('hooks de plantillas', () => {
     });
 
     expect(avisarSinPermiso).toHaveBeenCalled();
+  });
+
+  it('espacia el sondeo de una ingesta OMR mientras procesa y conserva la lectura terminal', async () => {
+    vi.useFakeTimers();
+    const visibilidad = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    localStorage.setItem('tokenDocente', 'token-test');
+    sessionStorage.clear();
+    let lecturasEstado = 0;
+    const fetchMock = vi.spyOn(global, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/omr/ingestas')) {
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({ job: { jobId: 'job-poll', status: 'processing', pages: [] } })
+        } as Response;
+      }
+      if (url.endsWith('/omr/ingestas/job-poll')) {
+        lecturasEstado += 1;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ job: {
+            jobId: 'job-poll',
+            status: lecturasEstado >= 3 ? 'needs_review' : 'processing',
+            pages: []
+          } })
+        } as Response;
+      }
+      throw new Error(`Ruta inesperada en la prueba: ${url}`);
+    });
+    const setJobOmr = vi.fn();
+    const { result } = renderHook(() => usePlantillasOmrActions({
+      avisarSinPermiso: vi.fn(),
+      puedeDescargarExamenes: true,
+      puedeAnalizarOmr: true,
+      setCargandoAssessmentId: vi.fn(),
+      setAssessmentDetalle: vi.fn(),
+      setProcesandoOmr: vi.fn(),
+      setJobOmr,
+      setMensajeGeneracion: vi.fn()
+    }));
+
+    try {
+      let procesamiento!: Promise<void>;
+      await act(async () => {
+        procesamiento = result.current.crearJobOmr({
+          assessmentId: 'assessment-poll',
+          files: [new File(['%PDF-1.4'], 'qa.pdf', { type: 'application/pdf' })],
+          sourceType: 'pdf'
+        });
+        await Promise.resolve();
+      });
+      visibilidad.mockReturnValue('hidden');
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(lecturasEstado).toBe(1);
+      visibilidad.mockReturnValue('visible');
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+      expect(lecturasEstado).toBe(2);
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(lecturasEstado).toBe(3);
+      await act(async () => { await procesamiento; });
+
+      const consultasEstado = fetchMock.mock.calls.filter(([input]) => String(input).endsWith('/omr/ingestas/job-poll'));
+      expect(consultasEstado).toHaveLength(3);
+      expect(setJobOmr).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'needs_review' }));
+    } finally {
+      vi.useRealTimers();
+      visibilidad.mockRestore();
+      fetchMock.mockRestore();
+      sessionStorage.clear();
+    }
   });
 
   it('carga el detalle de assessment desde la ruta de exámenes generados', async () => {

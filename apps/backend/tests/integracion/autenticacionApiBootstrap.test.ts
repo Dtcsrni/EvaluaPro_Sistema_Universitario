@@ -105,6 +105,23 @@ describe('bootstrap de clientes API locales', () => {
       .set(auth)
       .expect(200);
     expect(JSON.stringify(listado.body)).not.toContain('refreshToken');
+
+    const where = { id: aprobacion.body.credencialId };
+    const renovar = () => request(app).post('/api/autenticacion/api-clientes/refrescar')
+      .send({ refreshToken: intercambio.body.refreshToken });
+    await prisma.credencialApiDocente.update({
+      where, data: { permisos: JSON.stringify(['periodos:leer', 'recuperacion:leer']) }
+    });
+    const parcial = await renovar().expect(200);
+    expect(parcial.body.permisos).toEqual(['periodos:leer']);
+    for (const valor of ['["recuperacion:leer"]', 'null', '{', '["periodos:leer",42]']) {
+      const previa = await prisma.credencialApiDocente.update({ where, data: { permisos: valor } });
+      await renovar().expect(403);
+      await request(app).get('/api/preflight')
+        .set({ Authorization: `Bearer ${parcial.body.token}` }).expect(403);
+      const actual = await prisma.credencialApiDocente.findUniqueOrThrow({ where });
+      expect(actual.expiresAt).toEqual(previa.expiresAt);
+    }
   });
 
   it('reutiliza una credencial de cliente, consolida duplicadas y desliza su expiración al renovarla', async () => {

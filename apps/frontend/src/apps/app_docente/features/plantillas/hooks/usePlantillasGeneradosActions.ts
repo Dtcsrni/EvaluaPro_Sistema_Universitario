@@ -61,7 +61,7 @@ function iniciarDescargaEnNavegador(blob: Blob, nombre: string, formato: 'PDF co
   emitToast({
     level: 'ok',
     title: 'Descarga iniciada',
-    message: `EvaluaPro preparó el ${formato} y solicitó la descarga al navegador. Revisa Descargas si no aparece.`,
+    message: `Xadiva Pro preparó el ${formato} y solicitó la descarga al navegador. Revisa Descargas si no aparece.`,
     durationMs: 4200
   });
 }

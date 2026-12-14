@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { execFileSync } from 'node:child_process';
+import { planOmr, significantFiles } from './omr-impact.mjs';
 import { pathToFileURL } from 'node:url';
 
 const ESCALATION_WEIGHT = {
@@ -85,14 +86,15 @@ function matchPaths(paths, changedFiles, excludePaths = []) {
   );
 }
 
-export function evaluateAffectedChangeSet(config, changedFiles) {
+export function evaluateAffectedChangeSet(config, changedFiles, omr = planOmr(changedFiles)) {
   const matchedGroups = {};
   const selectedGroups = [];
   let escalation = 'affected';
   const commands = new Set();
 
   for (const [groupName, group] of Object.entries(config.groups || {})) {
-    const matched = matchPaths(group.paths, changedFiles, group.excludePaths);
+    const matched = groupName === 'backend_omr' ? omr.modules.length > 0 :
+      matchPaths(group.paths, changedFiles, group.excludePaths);
     matchedGroups[groupName] = matched;
     if (!matched) continue;
     selectedGroups.push(groupName);
@@ -106,7 +108,8 @@ export function evaluateAffectedChangeSet(config, changedFiles) {
   const selectedGates = [];
   for (const [gateName, gate] of Object.entries(config.gates || {})) {
     const groups = Array.isArray(gate.groups) ? gate.groups : [];
-    const matched = groups.some((groupName) => matchedGroups[groupName] === true);
+    const matched = gateName === 'omr-tv-extended-gate' ? omr.extended :
+      groups.some((groupName) => matchedGroups[groupName] === true);
     matchedGates[gateName] = matched;
     if (matched) {
       selectedGates.push(gateName);
@@ -129,6 +132,7 @@ export function evaluateAffectedChangeSet(config, changedFiles) {
 
   return {
     changedFiles,
+    omr,
     selectedGroups,
     selectedGates,
     selectedJobs,
@@ -166,10 +170,14 @@ function appendGitHubOutputs(filePath, result) {
 export function resolveAffectedFromGit(options = {}) {
   const root = options.root || process.cwd();
   const config = options.config || readConfig(root);
-  const baseRef = options.baseRef || getArg('base', process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : 'HEAD~1');
+  const before = process.env.CI_BEFORE_SHA;
+  const previous = /^[a-f0-9]{40}$/i.test(before || '') && !/^0+$/.test(before) ? before : 'HEAD~1';
+  const baseRef = options.baseRef || getArg('base', process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : previous);
   const headRef = options.headRef || getArg('head', process.env.GITHUB_SHA || 'HEAD');
   const changedFiles = options.changedFiles || getChangedFiles(baseRef, headRef);
-  const result = evaluateAffectedChangeSet(config, changedFiles);
+  const effective = options.changedFiles ?? (process.env.GITHUB_EVENT_NAME === 'schedule'
+    ? [] : significantFiles(changedFiles, baseRef, headRef));
+  const result = evaluateAffectedChangeSet(config, changedFiles, planOmr(effective));
   return {
     baseRef,
     headRef,

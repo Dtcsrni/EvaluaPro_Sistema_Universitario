@@ -39,14 +39,17 @@ test('el payload Windows exige todos los archivos runtime del cliente API local'
     'el empaquetador debe validar el staging antes de crear el ZIP'
   );
   const archiveFilter = archiveFunction.match(
-    /\$isInstallerOnlyScript\s*=\s*([^\r\n]+)[\s\S]*?\$isRuntimeApiCredentialHelper\s*=\s*([^\r\n]+)[\s\S]*?if\s*\(\$isInstallerOnlyScript\s*-and\s*-not\s+\$isRuntimeApiCredentialHelper\)\s*\{\s*continue\s*\}/
+    /\$isInstallerOnlyScript\s*=\s*([^\r\n]+)[\s\S]*?\$isRequiredRuntimeScript\s*=\s*([^\r\n]+)[\s\S]*?if\s*\(\$isInstallerOnlyScript\s*-and\s*-not\s+\$isRequiredRuntimeScript\)\s*\{\s*continue\s*\}/
   );
   assert.ok(archiveFilter, 'el empaquetador debe excluir scripts de instalación y preservar el helper API runtime');
   assert.match(
     archiveFilter[2],
-    /\$relative\s*-ieq\s*['"]scripts\/api\/credential-manager\.ps1['"]/,
+    /\$required\s+-contains\s+\$relative/,
     'el helper del cliente API debe sobrevivir al filtro de scripts de instalación'
   );
+
+  assert.ok(containsPath(archiveRequired[1], 'scripts/verify-update-installer-signature.ps1'));
+  assert.match(archiveFunction, /\$archive\.GetEntry\(\$relativePath\)/);
 
   const versionedApiRequirements = installerPayload.match(
     /if\s*\(\$payloadVersion\s*-ge\s*\[version\]'1\.2\.32'\)\s*\{\s*\$requiredPayloadFiles\s*\+=\s*@\(([\s\S]*?)\)\s*\}/

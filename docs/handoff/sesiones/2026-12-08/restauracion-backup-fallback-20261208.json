@@ -1,0 +1,197 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "restauracion-backup-fallback-20261208",
+  "status": "final",
+  "generatedAt": "2026-12-08T09:39:39.721Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "assistant",
+    "channel": "API"
+  },
+  "request": {
+    "summary": "Demostrar el respaldo local aislado y corregir el desajuste de ruta de artefactos en instantáneas."
+  },
+  "objective": "Alinear las instantáneas con el almacenamiento de PDF y demostrar que una copia local de la base, artefactos y configuración instalada puede restaurarse y arrancar con el backend candidato sin tocar producción.",
+  "scope": [
+    "Resolvedor compartido de directorio de exámenes",
+    "Pruebas focales y SPEC-147",
+    "Respaldo/restauración SQLite, 38 PDF y configuración instalada",
+    "Arranque aislado del backend con entorno sintético"
+  ],
+  "constraints": [
+    "No modificar ni reiniciar el runtime docente activo.",
+    "No cargar .env ni credenciales productivas en QA.",
+    "No modificar materias reales ni usar Classroom.",
+    "No crear instalador ni publicar; dejar spa.traineddata intacto."
+  ],
+  "actions": [
+    {
+      "type": "backup",
+      "summary": "Respaldé mediante SQLite Backup API y verifiqué integridad, relaciones, artefactos y configuración por SHA-256/EFS.",
+      "timestamp": "2026-12-08T09:39:15.098Z",
+      "status": "ok"
+    },
+    {
+      "type": "fix",
+      "summary": "Centralicé el resolvedor de artefactos para que almacenamiento y snapshots compartan fallback y override.",
+      "timestamp": "2026-12-08T09:39:15.098Z",
+      "status": "ok"
+    },
+    {
+      "type": "restore-smoke",
+      "summary": "Arranqué la API candidata en una copia adicional aislada y consulté readiness/version.",
+      "timestamp": "2026-12-08T09:39:15.098Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "apps/backend/src/infraestructura/archivos/almacenLocal.ts",
+      "apps/backend/src/modulos/modulo_sincronizacion_nube/domain/instantaneaLocal.ts",
+      "apps/backend/src/modulos/modulo_sincronizacion_nube/domain/instantaneaLocalStreaming.ts",
+      "apps/backend/tests/sincronizacion.snapshot.test.ts",
+      "docs/specs/SPEC-147_instantaneas_local_streaming.spec.md"
+    ],
+    "changed": [
+      "apps/backend/src/infraestructura/archivos/almacenLocal.ts",
+      "apps/backend/src/modulos/modulo_sincronizacion_nube/domain/instantaneaLocal.ts",
+      "apps/backend/src/modulos/modulo_sincronizacion_nube/domain/instantaneaLocalStreaming.ts",
+      "apps/backend/tests/sincronizacion.snapshot.test.ts",
+      "docs/specs/SPEC-147_instantaneas_local_streaming.spec.md",
+      "docs/handoff/sesiones/2026-12-08/restauracion-backup-fallback-20261208.json",
+      "docs/handoff/sesiones/2026-12-08/restauracion-backup-fallback-20261208.md"
+    ],
+    "artifacts": [
+      "Evidencia privada de respaldo/restauración EFS; sin PII ni credenciales."
+    ]
+  },
+  "commands": [
+    {
+      "name": "snapshot_focused_tests",
+      "command": "npm -C apps/backend run test -- tests/sincronizacion.snapshot.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 19240,
+      "resultSummary": "11 aprobadas, 1 omitida; incluye fallback predeterminado RED/GREEN y override.",
+      "timestamp": "2026-12-08T09:39:15.098Z"
+    },
+    {
+      "name": "backend_lint_focal",
+      "command": "npx eslint apps/backend/src/infraestructura/archivos/almacenLocal.ts apps/backend/src/modulos/modulo_sincronizacion_nube/domain/instantaneaLocal.ts apps/backend/src/modulos/modulo_sincronizacion_nube/domain/instantaneaLocalStreaming.ts apps/backend/tests/sincronizacion.snapshot.test.ts --max-warnings=0",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4365,
+      "resultSummary": "Sin errores ni advertencias.",
+      "timestamp": "2026-12-08T09:39:15.098Z"
+    },
+    {
+      "name": "backend_typecheck",
+      "command": "npm -C apps/backend run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 5045,
+      "resultSummary": "Prisma Client generado; TypeScript sin errores.",
+      "timestamp": "2026-12-08T09:39:15.098Z"
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2331,
+      "resultSummary": "8/8 contratos de exclusión aprobados; deuda validada.",
+      "timestamp": "2026-12-08T09:39:15.098Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1248,
+      "resultSummary": "Todas las especificaciones válidas.",
+      "timestamp": "2026-12-08T09:39:15.098Z"
+    },
+    {
+      "name": "pipeline_contract",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2885,
+      "resultSummary": "Contrato aprobado; 94/94 pruebas. Un fallo aparece solo en fixture que verifica el cierre ante QA fallido.",
+      "timestamp": "2026-12-08T09:39:15.098Z"
+    },
+    {
+      "name": "traceability_tests",
+      "command": "npm run test:ia:traceability",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 952,
+      "resultSummary": "7/7 pruebas aprobadas.",
+      "timestamp": "2026-12-08T09:39:15.098Z"
+    },
+    {
+      "name": "handoff_tests",
+      "command": "npm run test:ia:handoff",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 772,
+      "resultSummary": "11/11 pruebas aprobadas.",
+      "timestamp": "2026-12-08T09:39:15.098Z"
+    },
+    {
+      "name": "restore_file_parity",
+      "command": "Auditoría local de hashes de respaldo/restauración",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 10000,
+      "resultSummary": "38 PDF y 11 archivos de configuración instalados coinciden por SHA-256; EFS activo.",
+      "timestamp": "2026-12-08T09:39:15.098Z"
+    },
+    {
+      "name": "restore_candidate_smoke",
+      "command": "Harness backend aislado con DB restaurada y entorno sintético",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4744,
+      "resultSummary": "API candidata 1.2.34: readiness 200 y version 200; 0 referencias a rutas productivas, SQLite íntegra, 0 violaciones FK.",
+      "timestamp": "2026-12-08T09:39:15.098Z"
+    },
+    {
+      "name": "runtime_read_only_probe",
+      "command": "GET local salud/version API y estado Hub",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 547,
+      "resultSummary": "Instalación 1.2.33, build 47e8582d-cfdf-42dd-93fa-ace26bc8ff43; Hub 1.2.33 idle; HTTP 200.",
+      "timestamp": "2026-12-08T09:39:15.098Z"
+    }
+  ],
+  "decisions": [
+    "La ruta de adjuntos debe depender del mismo resolvedor que usa la generación de PDF, no de la ubicación de SQLite.",
+    "La configuración instalada se conserva en un suplemento propio; el manifiesto anterior contenía configuración del checkout 1.2.34.",
+    "Los 73 PDF faltantes pertenecen a periodos archivados y ya faltaban en la fuente; se conserva ese estado sin reconstruir ni reasignar.",
+    "No se instala ni empaqueta hasta completar pruebas locales de estabilidad y gates de release."
+  ],
+  "assumptions": [
+    "La restauración local EFS sirve para reversión en este mismo Windows; no se ha probado recuperación EFS en otra máquina."
+  ],
+  "risks": [
+    "Los secretos reales de .env se conservaron cifrados y se verificaron por hash, pero no se cargaron en el clon.",
+    "No se validaron GUI, OMR físico, flujos docentes completos, Classroom ni rollback de renombre/rutas.",
+    "No se probó el instalador ni la versión estable final."
+  ],
+  "nextStep": "Continuar con pruebas locales modulares de los cinco flujos docentes y reversibilidad del cambio de marca/rutas; preparar instalador solo tras los gates completos.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": ".",
+    "branch": "main",
+    "commit": "7a73a3c7",
+    "workingTreeStatus": "M apps/backend/src/infraestructura/archivos/almacenLocal.ts\n M apps/backend/src/modulos/modulo_sincronizacion_nube/domain/instantaneaLocal.ts\n M apps/backend/src/modulos/modulo_sincronizacion_nube/domain/instantaneaLocalStreaming.ts\n M apps/backend/tests/sincronizacion.snapshot.test.ts\n M docs/specs/SPEC-147_instantaneas_local_streaming.spec.md\n?? apps/backend/spa.traineddata"
+  }
+}

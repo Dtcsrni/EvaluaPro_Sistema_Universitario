@@ -74,6 +74,52 @@ describe('autocalificación OMR por lote', () => {
     expect(payloadEnviado.paginasOmr).toEqual([{ numeroPagina: 1, imagenBase64: imagenOriginal }]);
   });
 
+  it('no invoca ni persiste autocalificación si la candidata conserva bajo contraste', async () => {
+    const calificador = vi.fn(async () => ({
+      statusCode: 201,
+      body: { calificacion: { id: 'grade-weak-candidate', aciertos: 1, totalReactivos: 1, calificacionExamenFinalTexto: '5' } }
+    }));
+    configurarCalificadorAutomaticoOmr(calificador);
+
+    const resultado = await calificarGrupoIngestaOmr({
+      docenteId: 'docente-marca-debil',
+      exam: {
+        id: 'exam-marca-debil',
+        folio: 'FOL-MARCA-DEBIL',
+        alumnoId: 'alumno-marca-debil',
+        mapaOmr: JSON.stringify({ templateVersion: 4, paginas: [{ numeroPagina: 1, preguntas: [{ numeroPregunta: 1 }] }] }),
+        mapaVariante: JSON.stringify({ ordenPreguntas: [1] })
+      },
+      paginasOmr: [{ numeroPagina: 1, imagenBase64: 'data:image/png;base64,aW1hZ2VuLW9yaWdpbmFs' }],
+      pages: [{
+        examPage: 1,
+        scanStatus: 'accepted',
+        autoGradable: true,
+        manualReviewRequired: false,
+        responses: [{ numeroPregunta: 1, opcion: 'B', confianza: 0.99, estadoRespuesta: 'respondida', flags: ['bajo_contraste'], candidatas: [] }],
+        autoGradingEvidence: [{
+          numeroPregunta: 1,
+          opcion: 'B',
+          confianza: 0.99,
+          estadoRespuesta: 'respondida',
+          flags: ['bajo_contraste'],
+          scoresPorOpcion: ['A', 'B', 'C', 'D', 'E'].map((opcion) => opcion === 'B'
+            ? { opcion, score: 0.99, fillRatioCore: 0.98, nucleusFillRatio: 0.96, centroidOffsetRatio: 0.05, markConfidence: 0.99, shapeCompactness: 0.9, contraste: 0.8, estadoMarca: 'marcada' }
+            : { opcion, score: 0.01, fillRatioCore: 0.02, nucleusFillRatio: 0, centroidOffsetRatio: 0.5, markConfidence: 0.01, shapeCompactness: 0.01, contraste: 0.01, estadoMarca: 'no_marcada' })
+        }],
+        omrAnalysis: {
+          estadoAnalisis: 'ok', calidadPagina: 0.99, confianzaPromedioPagina: 0.99, ratioAmbiguas: 0,
+          motivosRevision: [], engineVersion: 'test', geomQuality: 1, photoQuality: 1, decisionPolicy: 'test', qrTexto: 'test'
+        }
+      }]
+    });
+
+    expect(resultado).toMatchObject({ status: 'needs_review' });
+    expect(resultado.reasonCodes).toContain('OMR_MARCA_DEBIL_REQUIERE_REVISION');
+    expect(calificador).not.toHaveBeenCalled();
+    expect(await prisma.calificacion.count({ where: { docenteId: 'docente-marca-debil', examenGeneradoId: 'exam-marca-debil' } })).toBe(0);
+  });
+
   it('aísla una hoja pendiente y no escribe calificación para ese examen', async () => {
     const docenteId = 'docente-lote-omr';
     const periodoId = 'periodo-lote-omr';

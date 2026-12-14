@@ -1,0 +1,207 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "estabilidad-local-config-qa-2026-12-08",
+  "status": "final",
+  "generatedAt": "2026-12-08T11:07:49.620Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "unknown",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "unknown",
+    "channel": "unknown"
+  },
+  "request": {
+    "summary": "Continuar estabilización local con respaldo de configuración restaurable y verificación modular de banco/lista."
+  },
+  "objective": "Avanzar Xadiva Pro local sin alterar materias reales, preservando reversión y validando el límite API candidato.",
+  "scope": [
+    "Respaldo y restauración de configuración instalada en copia QA local",
+    "Verificación del límite API del candidato 1.2.34",
+    "Pruebas focales sintéticas de banco y listas académicas",
+    "Preflight Classroom solo lectura",
+    "Renombrado reversible de la carpeta QA completa y arranque del backend candidato bajo XadivaPro"
+  ],
+  "constraints": [
+    "No cargar el .env productivo en el runtime QA",
+    "No cambiar ni reiniciar la instalación activa",
+    "Sin escrituras en materias reales ni en Google Classroom",
+    "No crear instalador ni publicar"
+  ],
+  "actions": [
+    {
+      "type": "validation",
+      "summary": "Ejecucion de backup_config_dpapi_restore",
+      "timestamp": "2026-12-08T10:54:53.768Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de candidate_rate_limit_smoke",
+      "timestamp": "2026-12-08T10:54:53.768Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de backend_bank_list_focal",
+      "timestamp": "2026-12-08T10:54:53.768Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de frontend_bank_list_focal",
+      "timestamp": "2026-12-08T10:54:53.768Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de classroom_readonly_preflight",
+      "timestamp": "2026-12-08T10:54:53.768Z",
+      "status": "omitido"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de active_runtime_readonly",
+      "timestamp": "2026-12-08T10:54:53.768Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "docs/specs/SPEC-147_instantaneas_local_streaming.spec.md",
+      "scripts/api/evaluapro-client.mjs",
+      "scripts/api/credential-store.windows.mjs",
+      "apps/backend/tests/bancoPreguntas.controlador.test.ts",
+      "apps/backend/tests/reactivosContrato.test.ts",
+      "apps/backend/tests/listaAcademicaContratos.test.ts",
+      "apps/backend/tests/listaAcademicaResumen.test.ts",
+      "apps/backend/tests/utils/sqliteTestDatabase.ts",
+      "apps/backend/src/infraestructura/baseDatos/sqlite.ts"
+    ],
+    "changed": [],
+    "artifacts": [
+      "Local QA encrypted DPAPI CurrentUser configuration archive; restore manifest confirms parity and memory-only restore.",
+      "QA folder move round-trip and backend smoke under XadivaPro; original QA folder restored; no production runtime changes."
+    ]
+  },
+  "commands": [
+    {
+      "name": "backup_config_dpapi_restore",
+      "command": "Local QA: DPAPI CurrentUser round-trip of installed config archive",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1600,
+      "resultSummary": "11/11 files; source parity; 10 JSON valid; .env syntax valid; no plaintext written or loaded into QA runtime.",
+      "timestamp": "2026-12-08T10:54:53.768Z"
+    },
+    {
+      "name": "candidate_rate_limit_smoke",
+      "command": "node backend-rate-limit-default-smoke.mjs (QA isolated)",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4600,
+      "resultSummary": "Candidate 1.2.34 readiness/version HTTP 200; RateLimit-Limit=5000 with RATE_LIMIT_LIMIT unset.",
+      "timestamp": "2026-12-08T10:54:53.768Z"
+    },
+    {
+      "name": "backend_bank_list_focal",
+      "command": "npm test -- tests/bancoPreguntas.controlador.test.ts tests/reactivosContrato.test.ts tests/listaAcademicaResumen.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2848,
+      "resultSummary": "Vitest reported 3 files / 33 tests passed.",
+      "timestamp": "2026-12-08T10:54:53.768Z"
+    },
+    {
+      "name": "frontend_bank_list_focal",
+      "command": "npm test -- tests/bancoListadoPreguntas.test.tsx tests/seccionPeriodos.listasInstitucionales.test.tsx",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3946,
+      "resultSummary": "2 files / 8 tests passed.",
+      "timestamp": "2026-12-08T10:54:53.768Z"
+    },
+    {
+      "name": "classroom_readonly_preflight",
+      "command": "Official EvaluaproClient recovery disabled for delete/set; existing Windows credential lookup and read-only session preflight",
+      "status": "omitido",
+      "exitCode": 0,
+      "durationMs": 700,
+      "resultSummary": "No saved API credential; no Classroom request, OAuth flow, or write performed.",
+      "timestamp": "2026-12-08T10:54:53.768Z"
+    },
+    {
+      "name": "active_runtime_readonly",
+      "command": "GET /api/salud/live, GET /api/version, GET UI /",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 500,
+      "resultSummary": "API/UI HTTP 200; active runtime 1.2.33 build 47e8582d; active RateLimit-Limit=2000.",
+      "timestamp": "2026-12-08T10:54:53.768Z"
+    },
+    {
+      "name": "backend_list_contract_integration",
+      "command": "npm test -- tests/integracion/listaAcademicaContratos.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 27190,
+      "resultSummary": "1 file / 11 tests passed; isolated SQLite test directory under OS temp.",
+      "timestamp": "2026-12-08T10:57:38.325Z"
+    },
+    {
+      "name": "qa_folder_rename_roundtrip",
+      "command": "Same-volume Directory.Move QA root to XadivaPro and back; compare DB/config hashes and artifact inventory",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 5800,
+      "resultSummary": "Database hash and protected config ciphertext preserved; 38 attachment inventory entries unchanged; old QA root restored, no runtime started.",
+      "timestamp": "2026-12-08T11:07:49.620Z"
+    },
+    {
+      "name": "candidate_api_xadiva_path_smoke",
+      "command": "node backend-xadiva-path-smoke.mjs while QA root is temporarily XadivaPro",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 8300,
+      "resultSummary": "Candidate 1.2.34 ready/version HTTP 200 and RateLimit-Limit=5000; database hash unchanged; folder rolled back.",
+      "timestamp": "2026-12-08T11:07:49.620Z"
+    },
+    {
+      "name": "active_runtime_after_qa",
+      "command": "GET local API health and UI root after QA round-trip",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 400,
+      "resultSummary": "Active API/UI remain HTTP 200; active installation not touched.",
+      "timestamp": "2026-12-08T11:07:49.620Z"
+    }
+  ],
+  "decisions": [
+    "Use DPAPI CurrentUser because installed .env is not EFS encrypted; retain only ciphertext in the isolated QA directory and verify restoration in a separate PowerShell process.",
+    "Keep live Classroom blocked when no saved API credential exists; do not initiate OAuth or attempt another transport.",
+    "Do not install candidate yet; active runtime and candidate are version-divergent.",
+    "For the first route-migration proof, rename the existing isolated QA directory on the same volume rather than duplicating its 1.9 GB database and attachments; restore the original path in finally.",
+    "Run the candidate API only against the moved QA path with empty.env and external integrations disabled; no installer, Hub, services, registry, or production paths are changed."
+  ],
+  "assumptions": [
+    "DPAPI CurrentUser archive is intended for recovery under the same Windows user profile on Tezkatli."
+  ],
+  "risks": [
+    "Classroom live read remains unverified because no API credential is present in Windows Credential Manager.",
+    "The candidate code is committed locally but the active runtime remains 1.2.33 with limit 2000.",
+    "This turn does not validate branding/folder migration rollback, full five-flow E2E, physical OMR, or release gates.",
+    "The QA directory move proves filesystem reversibility and backend startup under the new QA root, not the full production migration of Hub/services/shortcuts/registry or rollback of an installed build.",
+    "A one-off QA path smoke script remains in the isolated QA folder because automatic review rejected its cleanup; it uses a synthetic test JWT only and is not committed."
+  ],
+  "nextStep": "Implement and test the product-level path migrator for installation/data/Hub identity with explicit preflight, staging, verification, rollback, and startup after restart; keep Tezkatli production unchanged until that migration and the remaining flow gates pass.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": ".",
+    "branch": "main",
+    "commit": "20cf92da",
+    "workingTreeStatus": "?? apps/backend/spa.traineddata (preexisting file preserved)"
+  }
+}

@@ -33,6 +33,61 @@ export type ToastApi = {
   push: (payload: ToastPayload) => void;
 };
 
+const CLAVE_REGISTRO_TOASTS = Symbol.for('xadiva.toast-provider.dedupe.v1');
+type RegistroToastGlobal = Map<string, { propietario: object; expiraEn: number }>;
+
+function obtenerRegistroToastsGlobal(): RegistroToastGlobal {
+  const existente: unknown = Reflect.get(document, CLAVE_REGISTRO_TOASTS);
+  if (existente instanceof Map) return existente as RegistroToastGlobal;
+  const nuevo: RegistroToastGlobal = new Map();
+  Reflect.set(document, CLAVE_REGISTRO_TOASTS, nuevo);
+  return nuevo;
+}
+
+function registrarToastGlobal(id: string, propietario: object, duracionMs: number): boolean {
+  const registro = obtenerRegistroToastsGlobal();
+  const ahora = Date.now();
+  const entrada = registro.get(id);
+  if (entrada && entrada.expiraEn > ahora && entrada.propietario !== propietario) return false;
+
+  registro.set(id, { propietario, expiraEn: ahora + Math.max(duracionMs, 60_000) });
+  if (registro.size > 256) {
+    for (const [idRegistrado, item] of registro) {
+      if (item.expiraEn <= ahora) registro.delete(idRegistrado);
+    }
+    while (registro.size > 256) {
+      const masAntiguo = registro.keys().next().value as string | undefined;
+      if (!masAntiguo) break;
+      registro.delete(masAntiguo);
+    }
+  }
+  return true;
+}
+
+function aceptarToastConId(id: string | undefined, propietario: object, duracionMs: number): boolean {
+  return !id || registrarToastGlobal(id, propietario, duracionMs);
+}
+
+function liberarToastsGlobales(propietario: object) {
+  const registro = obtenerRegistroToastsGlobal();
+  for (const [id, entrada] of registro) {
+    if (entrada.propietario === propietario) registro.delete(id);
+  }
+}
+
+function anunciarToastSiProcede(
+  toast: ToastItem,
+  anunciar: (texto: string) => void,
+  texto: string,
+  textoError?: string
+) {
+  if (toast.level === 'error') {
+    if (textoError) anunciar(textoError);
+    return;
+  }
+  anunciar(texto);
+}
+
 function configurarHostFlujo(host: HTMLDivElement) {
   host.dataset.placement = 'flow';
   host.style.width = '100%';
@@ -338,6 +393,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const startedAt = useRef<Map<string, number>>(new Map());
   const pauseReasons = useRef<Map<string, Set<string>>>(new Map());
   const nextKey = useRef(0);
+  const propietarioToasts = useRef<object>({}).current;
   const viewportRef = useRef<HTMLDivElement>(null);
   const ultimoFocoFueraDeToast = useRef<HTMLElement | null>(null);
   const dismissRef = useRef<(key: string, restaurarFoco?: boolean) => void>(() => {});
@@ -667,11 +723,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       accionesEnCurso.current.has(key)
     );
     if (!item) return;
+    if (!aceptarToastConId(id, propietarioToasts, item.durationMs)) return;
 
     if (pendientesRef.current.some((toast) => toast.key === key)) {
       remaining.current.delete(key);
       reemplazarPendientes(pendientesRef.current.map((toast) => toast.key === key ? item : toast));
-      if (item.level !== 'error') anunciarCortes(`${item.title}. ${item.message}`);
+      anunciarToastSiProcede(item, anunciarCortes, `${item.title}. ${item.message}`);
       return;
     }
     const estabaVisible = toastsRef.current.some((toast) => toast.key === key);
@@ -683,13 +740,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       const textoEspera = cuenta === 1
         ? 'Hay 1 notificación más en espera.'
         : `Hay ${cuenta} notificaciones más en espera.`;
-      anunciarCortes(item.level === 'error' ? textoEspera : `${item.title}. ${item.message}. ${textoEspera}`);
+      anunciarToastSiProcede(item, anunciarCortes, `${item.title}. ${item.message}. ${textoEspera}`, textoEspera);
       return;
     }
     reemplazarToasts([item, ...visiblesPrevios]);
     schedule(key, item.durationMs, item.persistent);
-    if (item.level !== 'error') anunciarCortes(`${item.title}. ${item.message}`);
-  }, [anunciarCortes, reemplazarPendientes, reemplazarToasts, schedule]);
+    anunciarToastSiProcede(item, anunciarCortes, `${item.title}. ${item.message}`);
+  }, [anunciarCortes, propietarioToasts, reemplazarPendientes, reemplazarToasts, schedule]);
 
   const ejecutarAccion = useCallback((key: string, accion?: () => void | Promise<unknown>) => {
     if (accionesEnCurso.current.has(key)) return;
@@ -719,6 +776,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, [dismiss, marcarAccionEnCurso, push]);
 
   useEffect(() => onToast(push), [push]);
+
+  useEffect(() => () => liberarToastsGlobales(propietarioToasts), [propietarioToasts]);
 
   useEffect(() => {
     const onError = () => {

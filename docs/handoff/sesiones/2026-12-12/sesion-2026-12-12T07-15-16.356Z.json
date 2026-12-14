@@ -1,0 +1,225 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "sesion-2026-12-12T07-15-16.356Z",
+  "status": "draft",
+  "generatedAt": "2026-12-12T07:15:16.356Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "unknown",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "unknown",
+    "channel": "unknown"
+  },
+  "request": {
+    "summary": "Pendiente de completar por el agente."
+  },
+  "objective": "Pendiente de completar por el agente.",
+  "scope": [],
+  "constraints": [],
+  "actions": [
+    {
+      "type": "validation",
+      "summary": "Ejecucion de lint",
+      "timestamp": "2026-12-12T07:15:16.356Z",
+      "status": "omitido"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de typecheck",
+      "timestamp": "2026-12-12T07:15:16.356Z",
+      "status": "omitido"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de test_frontend_ci",
+      "timestamp": "2026-12-12T07:15:16.356Z",
+      "status": "omitido"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de test_coverage_ci",
+      "timestamp": "2026-12-12T07:15:16.356Z",
+      "status": "omitido"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de test_tdd_enforcement_ci",
+      "timestamp": "2026-12-12T07:15:16.356Z",
+      "status": "omitido"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de test_backend_ci",
+      "timestamp": "2026-12-12T07:15:16.356Z",
+      "status": "omitido"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de test_portal_ci",
+      "timestamp": "2026-12-12T07:15:16.356Z",
+      "status": "omitido"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de perf_check",
+      "timestamp": "2026-12-12T07:15:16.356Z",
+      "status": "omitido"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de pipeline_contract_check",
+      "timestamp": "2026-12-12T07:15:16.356Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de docs_check",
+      "timestamp": "2026-12-12T07:15:16.356Z",
+      "status": "falla"
+    }
+  ],
+  "files": {
+    "read": [],
+    "changed": [
+      "apps/backend/src/index.ts",
+      "apps/frontend/src/App.tsx",
+      "apps/frontend/src/apps/app_docente/AppDocente.tsx",
+      "apps/frontend/src/apps/app_docente/SeccionPlantillas.tsx",
+      "apps/frontend/src/apps/app_docente/SeccionSincronizacion.tsx",
+      "apps/frontend/src/apps/app_docente/hooks/useEstadoSincronizacion.ts",
+      "apps/frontend/src/servicios_api/clienteApi.ts",
+      "apps/frontend/src/servicios_api/clienteComun.ts",
+      "apps/frontend/tests/app.selector.test.tsx",
+      "apps/frontend/tests/appDocente.test.tsx",
+      "apps/frontend/tests/clienteApi.test.tsx",
+      "apps/frontend/tests/clienteComun.test.ts",
+      "apps/frontend/tests/plantillas.refactor.test.tsx",
+      "docs/specs/docente_release_smoke_runtime.spec.md",
+      "apps/backend/spa.traineddata",
+      "apps/backend/src/arranqueMantenimiento.ts",
+      "apps/backend/tests/arranqueMantenimiento.test.ts",
+      "apps/frontend/tests/useEstadoSincronizacion.test.tsx",
+      "docs/handoff/sesiones/2026-12-08/local-gui-journey-2026-12-08.json",
+      "docs/handoff/sesiones/2026-12-08/local-gui-journey-2026-12-08.md",
+      "docs/specs/SPEC-183_eficiencia_solicitudes_api.spec.md"
+    ],
+    "artifacts": [
+      "docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T07-15-16.356Z.json",
+      "docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T07-15-16.356Z.md"
+    ]
+  },
+  "commands": [
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-12-12T07:15:16.356Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-12-12T07:15:16.356Z"
+    },
+    {
+      "name": "test_frontend_ci",
+      "command": "npm run test:frontend:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-12-12T07:15:16.356Z"
+    },
+    {
+      "name": "test_coverage_ci",
+      "command": "npm run test:coverage:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-12-12T07:15:16.356Z"
+    },
+    {
+      "name": "test_tdd_enforcement_ci",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-12-12T07:15:16.356Z"
+    },
+    {
+      "name": "test_backend_ci",
+      "command": "npm run test:backend:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-12-12T07:15:16.356Z"
+    },
+    {
+      "name": "test_portal_ci",
+      "command": "npm run test:portal:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-12-12T07:15:16.356Z"
+    },
+    {
+      "name": "perf_check",
+      "command": "npm run perf:check",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-12-12T07:15:16.356Z"
+    },
+    {
+      "name": "pipeline_contract_check",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2629,
+      "resultSummary": "✔ Stable Gate invoca el mismo guard para checkout inicial, checkpoints y guard final (3.4744ms) | ▶ el guard del checkout candidato solo permite EOL sin cambios semánticos | ✔ acepta diferencias CRLF/LF sin contenido distinto (429.4332ms) | ✔ acepta EOL-only en JSON de evidencia fuera de la allowlist histórica (348.0136ms) | ... | npm notice run evaluapro@1.2.34 pipeline:contract:check | npm notice run node scripts/pipeline-contract-check.mjs",
+      "timestamp": "2026-12-12T07:15:16.356Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 1231,
+      "resultSummary": "npm notice run evaluapro@1.2.34 docs:check | npm notice run node scripts/docs.mjs --check | [docs] desactualizado: docs/AUTO_ENV.md | [docs] corre: npm run docs:generate",
+      "timestamp": "2026-12-12T07:15:16.356Z"
+    }
+  ],
+  "decisions": [],
+  "assumptions": [],
+  "risks": [],
+  "nextStep": "Pendiente de completar por el agente.",
+  "completion": {
+    "isComplete": false,
+    "pendingFields": [
+      "request.summary",
+      "objective",
+      "scope",
+      "decisions",
+      "risks",
+      "nextStep"
+    ]
+  },
+  "repo": {
+    "rootDir": ".",
+    "branch": "main",
+    "commit": "51cb570b",
+    "workingTreeStatus": "M apps/backend/src/index.ts\n M apps/frontend/src/App.tsx\n M apps/frontend/src/apps/app_docente/AppDocente.tsx\n M apps/frontend/src/apps/app_docente/SeccionPlantillas.tsx\n M apps/frontend/src/apps/app_docente/SeccionSincronizacion.tsx\n M apps/frontend/src/apps/app_docente/hooks/useEstadoSincronizacion.ts\n M apps/frontend/src/servicios_api/clienteApi.ts\n M apps/frontend/src/servicios_api/clienteComun.ts\n M apps/frontend/tests/app.selector.test.tsx\n M apps/frontend/tests/appDocente.test.tsx\n M apps/frontend/tests/clienteApi.test.tsx\n M apps/frontend/tests/clienteComun.test.ts\n M apps/frontend/tests/plantillas.refactor.test.tsx\n M docs/specs/docente_release_smoke_runtime.spec.md\n?? apps/backend/spa.traineddata\n?? apps/backend/src/arranqueMantenimiento.ts\n?? apps/backend/tests/arranqueMantenimiento.test.ts\n?? apps/frontend/tests/useEstadoSincronizacion.test.tsx\n?? docs/handoff/sesiones/2026-12-08/local-gui-journey-2026-12-08.json\n?? docs/handoff/sesiones/2026-12-08/local-gui-journey-2026-12-08.md\n?? docs/specs/SPEC-183_eficiencia_solicitudes_api.spec.md"
+  }
+}

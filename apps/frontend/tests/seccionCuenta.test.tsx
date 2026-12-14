@@ -118,7 +118,7 @@ describe('SeccionCuenta', () => {
       ['Seguridad', 'Seguridad de acceso'],
       ['PDF institucional', 'PDF institucional'],
       ['Retención', 'Retención de parciales archivados'],
-      ['Actualizaciones', 'Buscar actualizaciones de EvaluaPro'],
+      ['Actualizaciones', 'Buscar actualizaciones de Xadiva Pro'],
       ['Accesos del escritorio', 'Accesos del escritorio']
     ];
 
@@ -180,7 +180,7 @@ describe('SeccionCuenta', () => {
     await waitFor(() => {
       expect(clienteApi.enviar).toHaveBeenCalledWith('/autenticacion/accesos-directos/regenerar', {});
     });
-    expect(await screen.findByText('Accesos directos de EvaluaPro y Hub actualizados en Escritorio y Menú Inicio.')).toBeInTheDocument();
+    expect(await screen.findByText('Accesos directos de Xadiva Pro y Hub actualizados en Escritorio y Menú Inicio.')).toBeInTheDocument();
     expect(emitToast).not.toHaveBeenCalled();
   });
 
@@ -520,7 +520,7 @@ describe('SeccionCuenta', () => {
       />
     );
 
-    expect(screen.getByText('Falta un método para confirmar el cambio: contraseña local o Google vinculado. Pide a quien administra EvaluaPro que revise tu acceso.')).toBeInTheDocument();
+    expect(screen.getByText('Falta un método para confirmar el cambio: contraseña local o Google vinculado. Pide a quien administra Xadiva Pro que revise tu acceso.')).toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'Cambiar contraseña' })).not.toBeInTheDocument();
   });
 
@@ -717,7 +717,7 @@ describe('SeccionCuenta', () => {
       expect(clienteApi.enviar).toHaveBeenCalledWith('/autenticacion/accesos-directos/regenerar', {});
     });
 
-    const resultado = await screen.findByText('Accesos directos de EvaluaPro y Hub actualizados en Escritorio y Menú Inicio.');
+    const resultado = await screen.findByText('Accesos directos de Xadiva Pro y Hub actualizados en Escritorio y Menú Inicio.');
     expect(resultado.closest('[role="status"]')).toBeInTheDocument();
     expect(resultado.closest('.cuenta-accesos')).toBeInTheDocument();
     expect(emitToast).not.toHaveBeenCalled();
@@ -829,7 +829,7 @@ describe('SeccionCuenta', () => {
       />
     );
 
-    expect(screen.getByRole('heading', { name: /Buscar actualizaciones de EvaluaPro/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Buscar actualizaciones de Xadiva Pro/i })).toBeInTheDocument();
     expect(screen.getByText(/Esta pantalla no instala la actualización, verifica el archivo ni crea un respaldo/i)).toBeInTheDocument();
     expect(screen.getAllByText(/v1.1.1 Estable/i).length).toBeGreaterThanOrEqual(1);
 

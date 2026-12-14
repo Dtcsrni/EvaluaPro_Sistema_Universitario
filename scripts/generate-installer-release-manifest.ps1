@@ -260,15 +260,13 @@ function Resolve-InstallerArtifactPath {
 
 $artifactIndex = @{}
 $artifacts = @()
-$allArtifacts = @(
-  [ordered]@{ name = 'EvaluaPro-release-manifest.json'; flavorId = ''; preferInternal = $false }
-)
+# El manifiesto no puede incluir el digest de su propia version anterior.
+$allArtifacts = @()
 foreach ($flavor in $selectedFlavors) {
   $flavorId = [string]$flavor.flavorId
   $versionedHubName = Get-VersionedArtifactName -BaseName ([string]$flavor.installerHubExeName) -VersionTag $versionTag
   $allArtifacts += @(
     [ordered]@{ name = [string]$flavor.msiName; flavorId = $flavorId; preferInternal = $true },
-    [ordered]@{ name = [string]$flavor.installerHubExeName; flavorId = $flavorId; preferInternal = $false },
     [ordered]@{ name = [string]$versionedHubName; flavorId = $flavorId; preferInternal = $false }
   )
 }

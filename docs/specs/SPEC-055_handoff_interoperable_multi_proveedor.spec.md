@@ -29,7 +29,11 @@ interno, secretos ni rutas absolutas del entorno emisor.
 - **REQ-010:** AGENTS y Caveman deben distinguir configuración, instalación, smoke y activación verificable; no declarar activo un plugin por coincidencia textual.
 - **REQ-011:** La integración debe dejar configurada la autoactivación por sesión mediante `AGENTS.md` y `SessionStart`, sin afirmar `active` cuando solo existe evidencia estática.
 
+- **REQ-012:** El agente debe identificar el alcance desde un commit base y detener la validación ante conflictos, rutas desconocidas o falta de evidencia de regresión en la aplicación modificada.
+
 ## Criterios de Aceptación
+
+- El plan distingue comandos ejecutados y revisión adicional. Una prueba eliminada, la prueba de otra aplicación o un proceso interrumpido no acreditan el cambio.
 
 1. Un envelope válido se serializa de forma determinista y compacta.
 2. La validación rechaza rutas absolutas, `..`, estados inválidos, IDs vacíos y hashes inválidos.
@@ -50,6 +54,7 @@ interno, secretos ni rutas absolutas del entorno emisor.
 | REQ-009 | Métricas de bytes y puntos de medición | `scripts/tests/ia-handoff-envelope.test.mjs` | Completado |
 | REQ-010 | Estados verificables de Caveman y hook compacto | `scripts/tests/ai-caveman-status.test.mjs` | Completado |
 | REQ-011 | Autoactivación persistente y diagnóstico honesto de runtime | `scripts/tests/ai-caveman-status.test.mjs` | Completado |
+| REQ-012 | Plan local y bloqueo de validaciones incompletas | `scripts/tests/agent-check.test.mjs` | Implementado |
 
 ## Riesgos y limites
 

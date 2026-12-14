@@ -123,7 +123,7 @@ export function SeccionConfiguracionSincronizacion({
             <span>Datos y sincronización</span>
           </span>
           <h3 id={headingId} tabIndex={headingId ? -1 : undefined} className="entregas-title-heading"><Icono nombre="recargar" /> Carpeta de sincronización</h3>
-          <p className="nota" id="sincronizacion-carpeta-ayuda">Define una carpeta local por cuenta. OneDrive la sincroniza entre tus equipos; EvaluaPro guarda allí copias cifradas y datos necesarios para coordinar la sincronización.</p>
+          <p className="nota" id="sincronizacion-carpeta-ayuda">Define una carpeta local por cuenta. OneDrive la sincroniza entre tus equipos; Xadiva Pro guarda allí copias cifradas y datos necesarios para coordinar la sincronización.</p>
         </div>
         <span className={`estado-chip ${claseEstado}`} role="status">
           {etiquetaEstado}

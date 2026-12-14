@@ -78,6 +78,13 @@ describe('SeccionSincronizacion: estado e historial', () => {
     expect(screen.getByText(/^Datos locales cargados:/)).toBeInTheDocument();
   });
 
+  it('anuncia la cadencia real del sondeo automático del historial', () => {
+    render(<SeccionSincronizacion {...propsBase()} />);
+
+    expect(screen.getByRole('checkbox', { name: 'Auto-actualizar (1 min)' })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Auto-actualizar (45s)' })).not.toBeInTheDocument();
+  });
+
   it('muestra carga inicial antes de confirmar que el historial está vacío', async () => {
     vi.mocked(clienteApi.obtener).mockReturnValue(new Promise(() => {}) as never);
     render(<SeccionSincronizacion {...propsBase()} />);

@@ -199,10 +199,10 @@ export function SeccionClassroom({
               <b>Cuenta Classroom no conectada</b>
               {errorConsultaEstado && <div className="nota" role="status">Último estado confirmado: no conectada. No se pudo actualizar; vuelve a consultar para verificar si cambió.</div>}
               <p className="nota classroom-login-guidance">{puedeClassroomConectar
-                ? 'Autoriza con la misma cuenta que usas en EvaluaPro. Google puede sugerirla; las demás cuentas se rechazan.'
-                : 'Tu cuenta puede consultar el estado, pero no tiene permiso para vincular Google Classroom. Solicita acceso a quien administra los permisos de EvaluaPro.'}</p>
+                ? 'Autoriza con la misma cuenta que usas en Xadiva Pro. Google puede sugerirla; las demás cuentas se rechazan.'
+                : 'Tu cuenta puede consultar el estado, pero no tiene permiso para vincular Google Classroom. Solicita acceso a quien administra los permisos de Xadiva Pro.'}</p>
               <div className="classroom-login-identity">
-                <span>Cuenta de inicio en EvaluaPro</span>
+                <span>Cuenta de inicio en Xadiva Pro</span>
                 <strong dir="ltr">{estado.correoLogin || 'Inicia sesión con tu cuenta Google docente'}</strong>
               </div>
               {estado.correoGoogle && estado.identidadCoincidente === false && (
@@ -222,7 +222,7 @@ export function SeccionClassroom({
 
       <div className="cuenta-subpanel">
         <h3>Datos sincronizados</h3>
-        <p className="nota">EvaluaPro consulta y vincula información del curso para revisión docente. No crea copias de las actividades ni modifica entregas o calificaciones en Google Classroom.</p>
+        <p className="nota">Xadiva Pro consulta y vincula información del curso para revisión docente. No crea copias de las actividades ni modifica entregas o calificaciones en Google Classroom.</p>
         {puedeConsultarCalificaciones ? (
           <Boton type="button" className="classroom-sync__primary-action" variante="primario" icono={<Icono nombre="calificar" />} onClick={onAbrirCalificaciones}>
             Revisar en Calificaciones

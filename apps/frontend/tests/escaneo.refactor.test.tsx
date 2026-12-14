@@ -87,7 +87,7 @@ describe('escaneo refactor comportamiento', () => {
       />
     );
 
-    const descripcionPermiso = 'Tu perfil no tiene permiso para analizar exámenes. Pide a quien administra EvaluaPro que habilite el permiso de análisis OMR.';
+    const descripcionPermiso = 'Tu perfil no tiene permiso para analizar exámenes. Pide a quien administra Xadiva Pro que habilite el permiso de análisis OMR.';
     for (const nombre of ['Analizar página', 'Analizar lote (0)']) {
       const boton = screen.getByRole('button', { name: nombre });
       expect(boton).toBeDisabled();
@@ -121,7 +121,7 @@ describe('escaneo refactor comportamiento', () => {
     );
 
     const analizarLote = screen.getByRole('button', { name: 'Analizar lote (0)' });
-    const descripcionPermiso = 'Tu perfil no tiene permiso para procesar calificaciones en lote. Pide a quien administra EvaluaPro que habilite el permiso de calificación.';
+    const descripcionPermiso = 'Tu perfil no tiene permiso para procesar calificaciones en lote. Pide a quien administra Xadiva Pro que habilite el permiso de calificación.';
     expect(analizarLote).toBeDisabled();
     expect(analizarLote).toHaveAccessibleDescription(descripcionPermiso);
     expect(screen.getByText(descripcionPermiso)).toBeVisible();

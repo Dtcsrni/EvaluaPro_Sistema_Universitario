@@ -12,18 +12,33 @@ import { ErrorOmrCvNoDisponible, ejecutarSmokeTestOmrCv, recuperarIngestasPdfOmr
 import { iniciarSchedulerCobranzaAutomatica } from './modulos/modulo_comercial_core/composition.js';
 import { iniciarSchedulerRetencionExamenes } from './modulos/modulo_generacion_pdf/composition.js';
 import { recuperarJobsImportacionClassroom } from './modulos/modulo_integraciones_classroom/composition.js';
+import {
+  conectarPersistenciaTrasPreflightQa,
+  ejecutarMantenimientoInicio,
+  esModoQaSinTareasInicio,
+  iniciarSchedulersInicio
+} from './arranqueMantenimiento.js';
 
 async function iniciar() {
-  await conectarSqlite();
-  const jobsClassroomRecuperados = await recuperarJobsImportacionClassroom();
+  await conectarPersistenciaTrasPreflightQa(process.env, conectarSqlite);
+  const tareasInicio = await ejecutarMantenimientoInicio(process.env, {
+    recuperarJobsClassroom: recuperarJobsImportacionClassroom,
+    recuperarIngestasOmr: recuperarIngestasPdfOmrInterrumpidas,
+    seedAdminDocente,
+    iniciarSchedulerCobranza: iniciarSchedulerCobranzaAutomatica,
+    iniciarSchedulerRetencion: iniciarSchedulerRetencionExamenes
+  });
+  if (tareasInicio.omitidoPorQa) {
+    log('warn', 'Arranque QA aislado: recuperaciones, seed y schedulers omitidos');
+  }
+  const jobsClassroomRecuperados = tareasInicio.jobsClassroom;
   if (jobsClassroomRecuperados > 0) {
     log('warn', 'Se reanudan importaciones Classroom pendientes', { cantidad: jobsClassroomRecuperados });
   }
-  const ingestasRecuperadas = await recuperarIngestasPdfOmrInterrumpidas();
+  const ingestasRecuperadas = tareasInicio.ingestasOmr;
   if (ingestasRecuperadas > 0) {
     log('warn', 'Se recuperaron ingestas OMR interrumpidas', { cantidad: ingestasRecuperadas });
   }
-  await seedAdminDocente();
   
   const smokeCv = await ejecutarSmokeTestOmrCv();
   if (smokeCv.enabled && !smokeCv.cvDisponible) {
@@ -40,11 +55,18 @@ async function iniciar() {
   });
 
   const app = crearApp();
-  iniciarSchedulerCobranzaAutomatica();
-  iniciarSchedulerRetencionExamenes();
-  app.listen(configuracion.puerto, () => {
-    log('ok', 'API docente escuchando', { puerto: configuracion.puerto });
+  iniciarSchedulersInicio(process.env, {
+    iniciarSchedulerCobranza: iniciarSchedulerCobranzaAutomatica,
+    iniciarSchedulerRetencion: iniciarSchedulerRetencionExamenes
   });
+  const alEscuchar = () => {
+    log('ok', 'API docente escuchando', { puerto: configuracion.puerto });
+  };
+  if (esModoQaSinTareasInicio(process.env)) {
+    app.listen(configuracion.puerto, '127.0.0.1', alEscuchar);
+  } else {
+    app.listen(configuracion.puerto, alEscuchar);
+  }
 }
 
 iniciar().catch((error) => {

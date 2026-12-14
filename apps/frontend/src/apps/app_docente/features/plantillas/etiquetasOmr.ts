@@ -20,3 +20,10 @@ export function etiquetaFlagOmr(flag: string) {
   return ETIQUETAS_FLAG_OMR[normalizado.toLowerCase()]
     ?? normalizado.replace(/[_-]+/g, ' ').replace(/^\w/, (letra) => letra.toUpperCase());
 }
+
+export function mensajeMotivoCalificacionOmr(codigos: readonly string[]) {
+  if (codigos.includes('OMR_MARCA_DEBIL_REQUIERE_REVISION')) {
+    return 'Revisión requerida: una marca tiene bajo contraste. Revisa la página original; no se guardó la calificación automática.';
+  }
+  return `Códigos: ${codigos.join(', ')}`;
+}

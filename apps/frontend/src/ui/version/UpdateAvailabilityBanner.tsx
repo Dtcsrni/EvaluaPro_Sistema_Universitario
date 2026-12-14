@@ -88,6 +88,8 @@ export function UpdateAvailabilityBanner() {
   const [postponed, setPostponed] = useState(false);
 
   useEffect(() => {
+    if (import.meta.env.VITE_DISABLE_UPDATE_CHECK === '1') return;
+
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 8000);
 
@@ -129,10 +131,10 @@ export function UpdateAvailabilityBanner() {
     <div className="mensaje update-availability-banner" role="status" aria-live="polite">
       <span className="mensaje__icono" aria-hidden="true"><Icono nombre="info" /></span>
       <span className="mensaje__contenido">
-        Hay una actualización coordinada de EvaluaPro disponible: <strong>App v{release.appVersion} · Hub v{release.hubVersion}</strong>.
+        Hay una actualización coordinada de Xadiva Pro disponible: <strong>App v{release.appVersion} · Hub v{release.hubVersion}</strong>.
       </span>
       <button type="button" className="btn btn-secundario" onClick={openHub}>
-        Actualizar EvaluaPro
+        Actualizar Xadiva Pro
       </button>
       <a href={release.url} target="_blank" rel="noopener noreferrer">
         Ver novedades

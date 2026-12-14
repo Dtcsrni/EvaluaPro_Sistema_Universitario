@@ -17,11 +17,13 @@ import fs from 'fs';
 import path from 'path';
 import net from 'net';
 import process from 'node:process';
+import { officialFeed, officialAsset, verifyDownload, hashInstaller } from './release-integrity.mjs';
 import { X509Certificate, randomUUID } from 'node:crypto';
 import { spawn, spawnSync, execSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { createUpdateManager } from './update-manager.mjs';
 import { PUERTOS_RUNTIME } from './runtime-profiles.mjs';
+import { DASHBOARD_REFRESH_DEFAULTS, normalizarIntervalosRefrescoDashboard } from './dashboard-refresh-policy.mjs';
 
 // Resolve paths relative to this script.
 const __filename = fileURLToPath(import.meta.url);
@@ -135,8 +137,7 @@ const dashboardConfigDefaults = Object.freeze({
   showFullLogs: Boolean(fullLogs),
   autoScroll: true,
   pauseUpdates: false,
-  refreshForegroundMs: 3000,
-  refreshBackgroundMs: 20000
+  ...DASHBOARD_REFRESH_DEFAULTS
 });
 let dashboardConfig = loadDashboardConfig();
 let autoRestart = dashboardConfig.autoRestart;
@@ -451,7 +452,7 @@ function readUpdateConfig() {
   if (process.env.EVALUAPRO_UPDATE_CHANNEL) cfg.channel = String(process.env.EVALUAPRO_UPDATE_CHANNEL);
   if (process.env.EVALUAPRO_UPDATE_ASSET) cfg.assetName = String(process.env.EVALUAPRO_UPDATE_ASSET);
   if (process.env.EVALUAPRO_UPDATE_SHA_ASSET) cfg.sha256AssetName = String(process.env.EVALUAPRO_UPDATE_SHA_ASSET);
-  if (process.env.EVALUAPRO_UPDATE_FEED_URL) cfg.feedUrl = String(process.env.EVALUAPRO_UPDATE_FEED_URL);
+  cfg.feedUrl = officialFeed;
   if (process.env.EVALUAPRO_UPDATE_REQUIRE_SHA256) cfg.requireSha256 = /^(1|true|yes|si)$/i.test(String(process.env.EVALUAPRO_UPDATE_REQUIRE_SHA256));
   if (process.env.EVALUAPRO_UPDATE_AUTOCHECK) cfg.autoCheckEnabled = /^(1|true|yes|si)$/i.test(String(process.env.EVALUAPRO_UPDATE_AUTOCHECK));
   if (process.env.EVALUAPRO_UPDATE_CHECK_INTERVAL_MS) cfg.checkIntervalMs = Number(process.env.EVALUAPRO_UPDATE_CHECK_INTERVAL_MS);
@@ -929,15 +930,7 @@ function readJsonFile(filePath) {
 
 function sanitizeDashboardConfig(raw = null) {
   const source = raw && typeof raw === 'object' ? raw : {};
-  const normalizeMs = (value, fallback, min, max) => {
-    const numeric = Number(value);
-    if (!Number.isFinite(numeric)) return fallback;
-    const rounded = Math.round(numeric);
-    return Math.min(max, Math.max(min, rounded));
-  };
-  const refreshForegroundMs = normalizeMs(source.refreshForegroundMs, dashboardConfigDefaults.refreshForegroundMs, 1000, 15000);
-  const refreshBackgroundMsRaw = normalizeMs(source.refreshBackgroundMs, dashboardConfigDefaults.refreshBackgroundMs, 3000, 120000);
-  const refreshBackgroundMs = Math.max(refreshBackgroundMsRaw, refreshForegroundMs);
+  const { refreshForegroundMs, refreshBackgroundMs } = normalizarIntervalosRefrescoDashboard(source);
   const next = {
     autoRestart: Boolean(source.autoRestart),
     showFullLogs: Boolean(source.showFullLogs),
@@ -1776,7 +1769,7 @@ async function startTasksAfterUpdate(runningBefore = []) {
   return { ok: true, restarted: toStart };
 }
 
-async function runInstallerForUpdate(filePath) {
+async function runInstallerForUpdate(filePath, { checkedHash, checkOnly = false }) {
   if (process.platform !== 'win32') {
     return { ok: false, error: 'Actualización automática soportada solo en Windows.' };
   }
@@ -1793,6 +1786,10 @@ async function runInstallerForUpdate(filePath) {
   if (!signature.ok) {
     return { ok: false, error: 'Windows no validó la firma Authenticode del mismo editor del Hub instalado; se bloqueó la actualización.' };
   }
+  if (!checkedHash || await hashInstaller(installerPath) !== checkedHash) {
+    return { ok: false, error: 'El instalador ya no corresponde al manifiesto firmado.' };
+  }
+  if (checkOnly) return { ok: true };
   const legacyProfilePath = path.join(root, 'webview2-profile');
   const stableProfilePath = path.join(path.dirname(root), 'EvaluaPro-UserData', 'webview2-profile');
   try {
@@ -1840,7 +1837,14 @@ const updateManager = createUpdateManager({
   assetName: updateConfig.assetName,
   flavorId: updateConfig.flavorId,
   sha256AssetName: updateConfig.sha256AssetName,
-  requireSha256: updateConfig.requireSha256,
+  requireSha256: true,
+  async verifyDownload(version, filePath) {
+    const checkedHash = await verifyDownload(version, filePath);
+    const signature = await runInstallerForUpdate(filePath, { checkedHash, checkOnly: true });
+    if (!signature.ok) throw new Error(signature.error);
+    return checkedHash;
+  },
+  officialAsset,
   feedUrl: updateConfig.feedUrl,
   statePath: updateStatePath,
   downloadRoot: path.join(logDir, 'updates'),

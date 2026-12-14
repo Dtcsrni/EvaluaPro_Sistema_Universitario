@@ -3,6 +3,7 @@ import { evaluarCierreJobOmr, type EntradaEvaluarCierreJobOmr } from '../src/mod
 
 const paginaEsperada = {
   numeroPagina: 1,
+  expectedQrText: 'SIGNED:EXAM-A:FOL-1:P1',
   preguntas: [{ numeroPregunta: 1 }, { numeroPregunta: 2 }]
 };
 
@@ -10,6 +11,7 @@ function pagina(overrides: Partial<EntradaEvaluarCierreJobOmr['pages'][number]> 
   return {
     sheetSerial: 'FOL-OMR-P1',
     pageIndex: 1,
+    observedQrText: 'SIGNED:EXAM-A:FOL-1:P1',
     scanStatus: 'accepted',
     autoGradable: true,
     manualReviewRequired: false,
@@ -42,11 +44,12 @@ describe('política de cierre de jobs OMR', () => {
     const caraVacia = pagina({
       sheetSerial: 'FOL-OMR-P2',
       pageIndex: 2,
+      observedQrText: 'SIGNED:EXAM-A:FOL-1:P2',
       autoGradable: false,
       responses: []
     });
     const resultado = evaluarCierreJobOmr(entrada({
-      expectedPages: [paginaEsperada, { numeroPagina: 2, preguntas: [] }],
+      expectedPages: [paginaEsperada, { numeroPagina: 2, expectedQrText: 'SIGNED:EXAM-A:FOL-1:P2', preguntas: [] }],
       pages: [pagina(), caraVacia]
     }));
     expect(resultado).toEqual({ canFinalize: true, reasonCodes: [] });
@@ -54,16 +57,40 @@ describe('política de cierre de jobs OMR', () => {
 
   it('rechaza un mapa sin ningún reactivo calificable', () => {
     const resultado = evaluarCierreJobOmr(entrada({
-      expectedPages: [{ numeroPagina: 1, preguntas: [] }],
+      expectedPages: [{ numeroPagina: 1, expectedQrText: 'SIGNED:EXAM-A:FOL-1:P1', preguntas: [] }],
       pages: [pagina({ responses: [] })]
     }));
     expect(resultado.canFinalize).toBe(false);
     expect(resultado.reasonCodes).toContain('OMR_MAPA_PREGUNTAS_INVALIDO');
   });
 
+  it('rechaza el cierre cuando una página conserva una firma QR inválida', () => {
+    const resultado = evaluarCierreJobOmr(entrada({
+      pages: [pagina({ qrSignatureInvalid: true })]
+    }));
+    expect(resultado.canFinalize).toBe(false);
+    expect(resultado.reasonCodes).toContain('OMR_QR_FIRMA_INVALIDA');
+  });
+
+  it('rechaza contenido QR discordante con el examen y la página esperados', () => {
+    const observedPage = pagina({ observedQrText: 'SIGNED:EXAM-B:FOL-9:P2' });
+    const resultado = evaluarCierreJobOmr(entrada({ expectedPages: [paginaEsperada], pages: [observedPage] }));
+
+    expect(resultado.canFinalize).toBe(false);
+    expect(resultado.reasonCodes).toContain('OMR_QR_NO_CORRESPONDE');
+  });
+
+  it('rechaza QR con bytes adicionales aunque el texto sea igual al recortarlo', () => {
+    const observedPage = pagina({ observedQrText: `${paginaEsperada.expectedQrText} ` });
+    const resultado = evaluarCierreJobOmr(entrada({ expectedPages: [paginaEsperada], pages: [observedPage] }));
+
+    expect(resultado.canFinalize).toBe(false);
+    expect(resultado.reasonCodes).toContain('OMR_QR_NO_CORRESPONDE');
+  });
+
   it('rechaza reactivos repetidos entre páginas del mismo mapa', () => {
     const resultado = evaluarCierreJobOmr(entrada({
-      expectedPages: [paginaEsperada, { numeroPagina: 2, preguntas: [{ numeroPregunta: 2 }] }],
+      expectedPages: [paginaEsperada, { numeroPagina: 2, expectedQrText: 'SIGNED:EXAM-A:FOL-1:P2', preguntas: [{ numeroPregunta: 2 }] }],
       pages: [pagina(), pagina({ sheetSerial: 'FOL-OMR-P2', pageIndex: 2, responses: [
         { numeroPregunta: 2, opcion: 'A', estadoRespuesta: 'respondida', flags: [] }
       ] })]
@@ -113,5 +140,24 @@ describe('política de cierre de jobs OMR', () => {
       reviewResolutions: [{ sheetSerial: manual.sheetSerial, resolutionReason: 'Cotejo de cada respuesta con el original.' }]
     }));
     expect(resultado).toEqual({ canFinalize: true, reasonCodes: [] });
+  });
+
+  it('mantiene bloqueado un QR de otro examen aunque identidad y respuestas se resuelvan manualmente', () => {
+    const manual = pagina({
+      observedQrText: 'SIGNED:EXAM-B:FOL-9:P1',
+      autoGradable: false,
+      manualReviewRequired: false,
+      responses: [
+        { numeroPregunta: 1, opcion: 'B', estadoRespuesta: 'manual_review', flags: ['doble_marca'] },
+        { numeroPregunta: 2, opcion: null, estadoRespuesta: 'manual_review', flags: [] }
+      ]
+    });
+    const resultado = evaluarCierreJobOmr(entrada({
+      pages: [manual],
+      reviewResolutions: [{ sheetSerial: manual.sheetSerial, resolutionReason: 'Cotejo de respuestas con el original.' }]
+    }));
+
+    expect(resultado.canFinalize).toBe(false);
+    expect(resultado.reasonCodes).toContain('OMR_QR_NO_CORRESPONDE');
   });
 });

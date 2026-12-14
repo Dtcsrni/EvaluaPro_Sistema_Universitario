@@ -1,8 +1,8 @@
 ---
 id: SPEC-158
 titulo: Ejecución local segura de pruebas por lotes
-version: 1.5.2
-fecha: 2026-12-03
+version: 1.7.0
+fecha: 2026-12-08
 autor: Codex
 modulo: testing
 estado: approved
@@ -29,6 +29,10 @@ Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin s
 - REQ-013: Las configuraciones Vitest de frontend, backend y portal asignan `fsModuleCachePath` en una carpeta local, exclusiva e ignorada por workspace, fuera de `node_modules`; workspaces y worktrees simultáneos no escriben en el junction compartido ni en una caché común de la raíz.
 - REQ-014: Cada resumen del runner backend registra el SHA `HEAD` y una huella SHA-256 del árbol de trabajo al inicio de la corrida, incluyendo cambios staged, unstaged y archivos nuevos no ignorados. Guarda solo identidad, estado limpio/sucio, cantidad de rutas y hashes; nunca contenido. Si no puede obtener la identidad, declara `unavailable` explícitamente y el resultado no puede presentarse como evidencia ligada a una candidata.
 - REQ-015: Los cambios al runner o a su helper de identidad seleccionan las pruebas focales de infraestructura, sin activar por sí solos toda la suite backend ni el gate OMR extendido.
+- REQ-016: Cada E2E docente crea un sandbox marcado, exclusivo por ejecución, bajo TEMP autorizado; las bases SQLite y sus sidecars/esquemas solo pueden crearse en ese sandbox y los archivos previos se rechazan sin borrarlos.
+- REQ-017: El arranque E2E no lee el `.env` del checkout ni hereda credenciales sensibles o puertos predeterminados del runtime. Usa un JWT aleatorio de prueba y bases efímeras en el sandbox. API, UI docente, portal y UI alumno usan puertos distintos de los puertos locales reservados.
+- REQ-018: Antes de cualquier prueba de interfaz con posibles escrituras, Playwright confirma que la API responde con modo E2E y el mismo `E2E_RUN_ID`; una API ajena, no E2E o con identidad distinta bloquea el recorrido.
+- REQ-019: Los builds E2E desactivan consultas opcionales de actualización a servicios externos, y el fixture Playwright bloquea y reporta cualquier solicitud HTTP(S) no local que no esté simulada por la propia prueba.
 
 ## Criterios de Aceptación
 
@@ -48,6 +52,8 @@ Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin s
 14. Pruebas con un repositorio Git temporal verifican que el resumen identifica `HEAD`, que cambios tracked/untracked cambian la huella, que la huella se repite para el mismo árbol y que no contiene rutas ni contenido del diff.
 15. El resolver de pruebas afectadas selecciona el grupo focal de runner/cobertura y sus contratos cuando cambian esos archivos; el grupo no incluye `test:backend:ci` ni el gate OMR extendido.
 16. El `fsModuleCachePath` de cada workspace está fuera de `node_modules`, sus rutas son distintas y `.gitignore` excluye las carpetas locales; los runners pueden crear la caché sin atravesar un junction compartido.
+17. Pruebas de sandbox demuestran aislamiento por ejecución, rechazo de raíces externas, preservación de DB preexistente, rechazo de puertos del runtime y fallo ante identidad incorrecta; `salud.test.ts` comprueba que el endpoint de identidad da 404 fuera de E2E.
+18. Una prueba de componente verifica que el build con `VITE_DISABLE_UPDATE_CHECK=1` no consulta releases; el fixture GUI bloquea cualquier origen HTTP(S) que no sea loopback y hace fallar una prueba que termina en verde si hubo intento de salida.
 
 ## Matriz de Trazabilidad
 
@@ -66,6 +72,8 @@ Las pruebas locales deben anticipar fallos de CI y aprovechar concurrencia sin s
 | REQ-013 | Caché filesystem aislada por workspace fuera de `node_modules` | `scripts/tests/vitest-cache-isolation.test.mjs` | TDD rojo por la ruta bajo el junction `node_modules`; verde 2/2 tras usar `.vitest-cache` local ignorada por Git. Frontend CI 112/112 archivos y 968/968; portal CI 11/11 archivos y 32/32 fuera del sandbox. |
 | REQ-014 | Procedencia reproducible de cada resumen de cobertura backend | `scripts/tests/source-tree-identity.test.mjs`; `scripts/tests/backend-test-batches.test.mjs` | TDD rojo por helper ausente; verde 2/2 con repo Git temporal. Captura SHA, staged/unstaged/untracked, huella repetible y estado no disponible sin persistir rutas ni contenido. El runner enlaza la huella en sus cuatro rutas de resumen y falla cerrado si no puede capturarla. |
 | REQ-015 | Selección modular del contrato del runner de cobertura | `scripts/tests/affected-ci-resolver.test.mjs` | TDD rojo por grupo ausente y escalación causada por el glob amplio de `ci_tooling`; verde 14/14 tras añadir `excludePaths` y seleccionar solo contratos focales. |
+| REQ-016, REQ-017, REQ-018 | Sandbox aislado, bases no destructivas, credenciales de prueba, puertos separados e identidad API antes del E2E | `scripts/tests/e2e-sandbox.test.mjs`; `apps/backend/tests/salud.test.ts` | TDD rojo: el contrato detectó la eliminación best-effort de DB/sidecars configurados y la ausencia del handshake de identidad; verde local: sandbox 8/8, salud 8/8 y recorrido Playwright docente 1/1 en run efímero. |
+| REQ-019 | Sin egress de Internet en E2E: desactivar el updater, no montar Google OAuth sin Client ID y bloquear solicitudes HTTP(S) no locales | `apps/frontend/tests/updateAvailabilityBanner.test.tsx`; `apps/frontend/tests/app.selector.test.tsx`; `tests/gui-responsive/visual-fixtures.ts`; `scripts/tests/native-startup.contract.test.mjs` | TDD rojo: el updater ignoró el flag E2E y el app shell montó Google OAuth sin Client ID. Verde: frontend focal 22/22, launcher 7/7, typecheck/lint/WCAG/documentación/TDD aprobados; journey integral Playwright 1/1 (2.2 min) en sandbox `843059c5-0a2a-451d-a9fa-f73a773bcf11`, solicitudes externas observadas 0 y puertos QA liberados (0 listeners). |
 
 ### Cierre de cobertura global (2026-12-01)
 

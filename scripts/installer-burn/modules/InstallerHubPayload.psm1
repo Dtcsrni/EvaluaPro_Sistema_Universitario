@@ -118,6 +118,19 @@ function Invoke-EvaluaProPayloadPromotion {
     if ($payloadVersion -ge [version]'1.2.33') {
       $requiredPayloadFiles += 'config\build-info.json'
     }
+    if ($payloadVersion -ge [version]'1.2.34') {
+      $requiredPayloadFiles += @(
+        'scripts\testing\e2e-sandbox.mjs',
+        'scripts\release-integrity.mjs',
+        'scripts\release-trust.json',
+        'scripts\verify-update-installer-signature.ps1',
+        'scripts\dashboard-refresh-policy.mjs',
+        'scripts\runtime-profiles.mjs',
+        'scripts\update-manager.mjs',
+        'scripts\dashboard.html',
+        'scripts\launcher-dashboard.mjs'
+      )
+    }
     foreach ($relativePath in $requiredPayloadFiles) {
       if (-not (Test-Path -LiteralPath (Join-Path $payloadStage $relativePath) -PathType Leaf)) {
         throw "Payload nativo incompleto: falta $relativePath"

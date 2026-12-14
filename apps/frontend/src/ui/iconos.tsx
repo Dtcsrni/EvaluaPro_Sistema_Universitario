@@ -1,4 +1,4 @@
-/** Sistema compartido de iconos de producto de EvaluaPro. */
+/** Sistema compartido de iconos de producto de Xadiva Pro. */
 import {
   BookOpenText, CalendarCheck, CalendarDays, ChartNoAxesColumnIncreasing, ChevronDown, ChevronUp, CircleCheck,
   CirclePlus, CircleUserRound, ClipboardCheck, ClipboardList, Copy, Download,

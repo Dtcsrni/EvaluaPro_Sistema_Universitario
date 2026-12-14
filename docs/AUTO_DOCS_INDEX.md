@@ -18,6 +18,7 @@ No editar a mano: los cambios se pisan al regenerar.
 - [ESTABILIZACION_FALLOS_Y_APRENDIZAJES.md](ESTABILIZACION_FALLOS_Y_APRENDIZAJES.md) — Estabilizacion: Fallos Y Aprendizajes
 - [ESTILO_AVANZADO_Y_ANIMACIONES.md](ESTILO_AVANZADO_Y_ANIMACIONES.md) — Guía de Estilo Avanzado, Transparencias y Animaciones
 - [FILES.md](FILES.md) — Mapa de archivos
+- [FIRMA_PRIVADA.md](FIRMA_PRIVADA.md) — Xadiva Pro · Firma de versiones para Windows
 - [FLUJO_EXAMEN.md](FLUJO_EXAMEN.md) — Flujo de examen
 - [FORMATO_PDF.md](FORMATO_PDF.md) — Formato PDF y OMR
 - [GUIA_FORMULARIOS.md](GUIA_FORMULARIOS.md) — Guía para llenar formularios (UI)
@@ -28,11 +29,14 @@ No editar a mano: los cambios se pisan al regenerar.
 - [INSTANCE_LIFECYCLE.md](INSTANCE_LIFECYCLE.md) — Ciclo de vida de instancias EvaluaPro
 - [INVENTARIO_CODIGO_EXHAUSTIVO.md](INVENTARIO_CODIGO_EXHAUSTIVO.md) — Inventario Exhaustivo de Codigo
 - [INVENTARIO_PROYECTO.md](INVENTARIO_PROYECTO.md) — Inventario Tecnico del Proyecto
+- [LOTES_INTEGRACION.md](LOTES_INTEGRACION.md) — Lotes de integración · 13 de diciembre de 2026
 - [MANUAL_UX_CAPTURES.md](MANUAL_UX_CAPTURES.md) — Manual UX/UI de EvaluaPro - Capturas de E2E
 - [OMR_GATE_RUNBOOK.md](OMR_GATE_RUNBOOK.md) — Runbook OMR canónico
 - [OPERACION_EXAMEN_GLOBAL_PROD.md](OPERACION_EXAMEN_GLOBAL_PROD.md) — Operacion de Examen Global en Produccion
 - [OPERATIONAL_SAFE_REBOOT_POLICY.md](OPERATIONAL_SAFE_REBOOT_POLICY.md)
+- [PENDIENTES_INTEGRACION.md](PENDIENTES_INTEGRACION.md) — Xadiva Pro · Pendientes de integración
 - [PILOTO_DIA0_CHECKLIST.md](PILOTO_DIA0_CHECKLIST.md) — Checklist Operativo Dia 0 (Piloto Hibrido)
+- [PLAN_UX_PANTALLAS.md](PLAN_UX_PANTALLAS.md) — Xadiva Pro · Plan de experiencia por pantalla
 - [POLITICA_ECONOMIA_TOKENS_CODEX.md](POLITICA_ECONOMIA_TOKENS_CODEX.md) — Politica Repo-Local de Economia de Tokens para Codex
 - [POLITICA_INGENIERIA_IA_DORA.md](POLITICA_INGENIERIA_IA_DORA.md) — Política de ingeniería asistida por IA
 - [POLITICA_OPTIMIZACION_RECURSOS.md](POLITICA_OPTIMIZACION_RECURSOS.md) — POLITICA_OPTIMIZACION_RECURSOS

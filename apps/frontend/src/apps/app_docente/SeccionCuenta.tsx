@@ -286,8 +286,8 @@ export function SeccionCuenta({
   ));
   const mensajeReautenticacionNoDisponible = !googleOnly && !puedeCambiarContrasena
     ? docente.tieneGoogle
-      ? 'Google está vinculado, pero no está disponible para confirmar este cambio ahora. Pide a la persona administradora de EvaluaPro que revise la configuración de acceso.'
-      : 'Falta un método para confirmar el cambio: contraseña local o Google vinculado. Pide a quien administra EvaluaPro que revise tu acceso.'
+      ? 'Google está vinculado, pero no está disponible para confirmar este cambio ahora. Pide a la persona administradora de Xadiva Pro que revise la configuración de acceso.'
+      : 'Falta un método para confirmar el cambio: contraseña local o Google vinculado. Pide a quien administra Xadiva Pro que revise tu acceso.'
     : '';
 
   async function guardar() {
@@ -430,7 +430,7 @@ export function SeccionCuenta({
       setRegenerandoAccesos(true);
       mostrarMensaje('');
       await clienteApi.enviar('/autenticacion/accesos-directos/regenerar', {});
-      mostrarMensaje('Accesos directos de EvaluaPro y Hub actualizados en Escritorio y Menú Inicio.', 'ok', 'accesos');
+      mostrarMensaje('Accesos directos de Xadiva Pro y Hub actualizados en Escritorio y Menú Inicio.', 'ok', 'accesos');
       registrarAccionDocente('regenerar_accesos_directos', true, Date.now() - inicio);
     } catch (error) {
       const msg = mensajeDeError(error, 'No se pudieron regenerar los accesos directos');
@@ -682,7 +682,7 @@ export function SeccionCuenta({
             <h3 id={anclas.seguridad} tabIndex={-1} className="entregas-title-heading">
               <Icono nombre="ok" /> Seguridad de acceso
             </h3>
-            <p className="nota">Gestiona tu contraseña local y las cuentas vinculadas para acceder a EvaluaPro.</p>
+            <p className="nota">Gestiona tu contraseña local y las cuentas vinculadas para acceder a Xadiva Pro.</p>
           </div>
           <div className="banco-section-side-meta">
             <span className={docente.tieneGoogle ? 'banco-counter-tag banco-counter-tag--emerald' : 'banco-counter-tag'}>
@@ -1012,7 +1012,7 @@ export function SeccionCuenta({
         {mensajeEnContexto('retencion')}
       </div>
 
-      {/* 5. Actualizaciones de EvaluaPro e Installer Hub */}
+      {/* 5. Actualizaciones de Xadiva Pro e Installer Hub */}
       <div className="cuenta-subpanel cuenta-actualizaciones anim-fade-in">
         <div className="banco-section-title">
           <div className="banco-section-title__wrap">
@@ -1021,7 +1021,7 @@ export function SeccionCuenta({
               <span>Mantenimiento y actualizaciones</span>
             </span>
             <h3 id={anclas.actualizaciones} tabIndex={-1} className="entregas-title-heading">
-              <Icono nombre="recargar" /> Buscar actualizaciones de EvaluaPro
+              <Icono nombre="recargar" /> Buscar actualizaciones de Xadiva Pro
             </h3>
             <p className="nota">
               Consulta la release pública y abre sus descargas y notas. Esta pantalla no instala la actualización, verifica el archivo ni crea un respaldo.
@@ -1038,7 +1038,7 @@ export function SeccionCuenta({
                 <strong>Versión instalada</strong>
             </div>
             <div className="nota">
-              EvaluaPro <strong>v{versionActual} Estable</strong> · Canal Oficial GitHub Releases
+              Xadiva Pro <strong>v{versionActual} Estable</strong> · Canal Oficial GitHub Releases
             </div>
           </div>
           <div className="item-glass">
@@ -1147,7 +1147,7 @@ export function SeccionCuenta({
             <h3 id={anclas.accesos} tabIndex={-1} className="entregas-title-heading">
               <Icono nombre="recargar" /> Accesos del escritorio
             </h3>
-            <p className="nota">Reconstruye los accesos directos de EvaluaPro y Hub en Escritorio y Menú Inicio, y solicita a Windows actualizar sus iconos.</p>
+            <p className="nota">Reconstruye los accesos directos de Xadiva Pro y Hub en Escritorio y Menú Inicio, y solicita a Windows actualizar sus iconos.</p>
           </div>
         </div>
 

@@ -139,7 +139,20 @@ describe('controladorPapelera (integracion)', () => {
         itemId: 'plantilla-1',
         datosJson: JSON.stringify({
           plantilla: { id: 'plantilla-1', docenteId: 'docente-1', tipo: 'parcial', titulo: 'Parcial 1', tituloNormalizado: 'parcial 1' },
-          examenes: [{ id: 'examen-1', docenteId: 'docente-1', plantillaId: 'plantilla-1', folio: 'F-1' }],
+          examenes: [{
+            id: 'examen-1', docenteId: 'docente-1', plantillaId: 'plantilla-1', folio: 'F-1',
+            mapaOmr: null,
+            bookletArtifact: null,
+            omrSheetArtifact: null,
+            studentPacketZipArtifact: null,
+            manifestArtifact: null,
+            answerKeyArtifact: null,
+            recoveryManifest: null,
+            reconstructedFrom: null,
+            questionMap: null,
+            answerKeySet: null,
+            statisticsSummary: null
+          }],
           entregas: [{ id: 'entrega-1', docenteId: 'docente-1', examenGeneradoId: 'examen-1', alumnoId: 'alumno-1' }],
           calificaciones: [{ id: 'calif-1', docenteId: 'docente-1', examenGeneradoId: 'examen-1', alumnoId: 'alumno-1', tipoExamen: 'parcial', totalReactivos: 10, aciertos: 9, fraccion: '{}', calificacionExamenTexto: '9', bonoTexto: '0', calificacionExamenFinalTexto: '9' }],
           banderas: [{ id: 'bandera-1', docenteId: 'docente-1', examenGeneradoId: 'examen-1', alumnoId: 'alumno-1', motivo: 'Copia' }]
@@ -158,6 +171,31 @@ describe('controladorPapelera (integracion)', () => {
 
     const restoredExamen = await prisma.examenGenerado.findUnique({ where: { id: 'examen-1' } });
     expect(restoredExamen).toBeDefined();
+    expect({
+      mapaOmr: restoredExamen?.mapaOmr,
+      bookletArtifact: restoredExamen?.bookletArtifact,
+      omrSheetArtifact: restoredExamen?.omrSheetArtifact,
+      studentPacketZipArtifact: restoredExamen?.studentPacketZipArtifact,
+      manifestArtifact: restoredExamen?.manifestArtifact,
+      answerKeyArtifact: restoredExamen?.answerKeyArtifact,
+      recoveryManifest: restoredExamen?.recoveryManifest,
+      reconstructedFrom: restoredExamen?.reconstructedFrom,
+      questionMap: restoredExamen?.questionMap,
+      answerKeySet: restoredExamen?.answerKeySet,
+      statisticsSummary: restoredExamen?.statisticsSummary
+    }).toEqual({
+      mapaOmr: null,
+      bookletArtifact: null,
+      omrSheetArtifact: null,
+      studentPacketZipArtifact: null,
+      manifestArtifact: null,
+      answerKeyArtifact: null,
+      recoveryManifest: null,
+      reconstructedFrom: null,
+      questionMap: null,
+      answerKeySet: null,
+      statisticsSummary: null
+    });
 
     const deletedItem = await prisma.papeleraItem.findFirst({ where: { id: 'papelera-plantilla' } });
     expect(deletedItem).toBeNull();

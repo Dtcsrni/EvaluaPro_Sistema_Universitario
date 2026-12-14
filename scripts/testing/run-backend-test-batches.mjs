@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { readdirSync } from 'node:fs';
+import { extendedTests, isOmrTest, planOmr, selectBatches, significantFiles } from './omr-impact.mjs';
 /**
  * run-backend-test-batches
  *
@@ -18,7 +20,7 @@
  * workers en Windows sin reducir la seleccion de pruebas.
  * Limites: No cambia assertions ni filtros funcionales; solo particiona la ejecucion.
  */
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -74,7 +76,7 @@ function buildBackendTestSelection(changedFiles, diffResolved = true) {
 
   const sourceFiles = changedFiles.filter((file) => file.startsWith('apps/backend/src/'));
   const changedTestFiles = changedFiles.filter((file) => file.startsWith('apps/backend/tests/'));
-  if (sourceFiles.length === 0 && changedTestFiles.length === 0) return { mode: 'skip', args: null };
+  if (sourceFiles.length === 0 && changedTestFiles.every(file => isOmrTest(file.slice('apps/backend/'.length)))) return { mode: 'skip', args: null };
   const focusedArgs = buildFocusedTestArgsForFiles(sourceFiles, changedTestFiles);
   return focusedArgs
     ? { mode: 'focused', args: focusedArgs }
@@ -145,12 +147,41 @@ async function runBatches(batches, concurrency, executeBatch = runBatch) {
   return failureCode;
 }
 
+export function defaultTestExcludes(base = process.env.BACKEND_TEST_CHANGED_FROM || 'HEAD') {
+  const changes = collectBackendChangedFiles(base);
+  if (!changes.resolved) throw new Error('No se pudo determinar el alcance OMR');
+  return excludedOmrTests(planOmr(significantFiles(changes.files, base)));
+}
+
+export function excludedOmrTests(impact) {
+  const excludes = readdirSync(path.join(backendDir, 'tests'), { recursive: true })
+    .map(file => 'tests/' + file.replaceAll('\\', '/'))
+    .filter(file => isOmrTest(file) && !impact.tests.includes(file));
+  return excludes;
+}
+
 async function main() {
-  const changedFrom = process.env.BACKEND_TEST_CHANGED_FROM?.trim();
-  if (changedFrom) {
-    buildChangedTestArgs(changedFrom);
-    const changes = collectBackendChangedFiles(changedFrom);
-    const files = changes.files;
+  const baseArgument = process.argv.find(s => s.startsWith('--base='));
+  const changedFrom = baseArgument
+    ? execFileSync('git', ['rev-parse', '--verify', '--end-of-options', baseArgument.slice(7) + '^{commit}'],
+      { cwd: rootDir, encoding: 'utf8' }).trim()
+    : process.env.BACKEND_TEST_CHANGED_FROM?.trim();
+  if (changedFrom) buildChangedTestArgs(changedFrom);
+  const changes = collectBackendChangedFiles(changedFrom || 'HEAD');
+  if (!changes.resolved) throw new Error('No se pudo verificar el alcance de pruebas. Revisa la base Git.');
+  const files = significantFiles(changes.files, changedFrom || 'HEAD');
+  const impact = planOmr(files);
+  process.stdout.write('[backend-tests] OMR: ' + (impact.modules.join(', ') || 'sin impacto') + '\n');
+  if (process.argv.includes('--omr-only')) {
+    const suite = process.argv.find(arg => arg.startsWith('--extended='));
+    const tests = suite ? extendedTests(impact, suite.slice(11)) : impact.tests;
+    if (!tests.length) return;
+    process.stdout.write(JSON.stringify({ ...impact, tests }) + '\n');
+    if (process.argv.includes('--plan')) return;
+    process.exitCode = await runVitest(['run', ...tests, '--pool=forks', '--reporter=default'], 'omr-affected');
+    return;
+  }
+  if (changedFrom || impact.modules.length) {
     const selection = buildBackendTestSelection(files, changes.resolved);
     if (selection.mode === 'skip') {
       process.stdout.write('[backend-tests] sin cambios backend en src/tests; pruebas omitidas\n');
@@ -162,12 +193,12 @@ async function main() {
       return;
     }
     if (selection.mode === 'related') {
-      process.stdout.write(`[backend-tests] sin perfil focal completo; fallback a suite completa; base=${changedFrom}; paths=${files.length}\n`);
+      process.stdout.write(`[backend-tests] sin perfil focal completo; fallback a suite con filtro OMR; base=${changedFrom}; paths=${files.length}\n`);
     }
-    if (!changes.resolved) process.stdout.write('[backend-tests] no se pudo resolver el diff; fallback a suite completa\n');
   }
 
   const plan = buildCoveragePlan({ cacheNamespace: 'backend-tests' });
+  plan.batches = selectBatches(plan.batches, impact);
   process.stdout.write(`[backend-tests] concurrencia=${batchConcurrency}; lotes=${plan.batches.length}\n`);
   const code = await runBatches(plan.batches, batchConcurrency);
   process.exit(code);

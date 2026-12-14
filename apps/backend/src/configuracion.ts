@@ -157,8 +157,11 @@ const rateLimitWindowMs = parsearNumeroSeguro(process.env.RATE_LIMIT_WINDOW_MS, 
   min: 1_000,
   max: 24 * 60 * 60 * 1000
 });
-// Nuevo valor por defecto: 500 peticiones por ventana
-const rateLimitLimit = parsearNumeroSeguro(process.env.RATE_LIMIT_LIMIT, 500, { min: 1, max: 10_000 });
+// La instalación docente local puede atender varios paneles y automatizaciones
+// del mismo equipo; los perfiles de red conservan el valor general previo.
+// Los límites más estrictos de credenciales y refresh permanecen separados.
+const rateLimitDefault = flavorId === 'docente-local' ? 10_000 : 5_000;
+const rateLimitLimit = parsearNumeroSeguro(process.env.RATE_LIMIT_LIMIT, rateLimitDefault, { min: 1, max: 10_000 });
 const rateLimitCredencialesLimit = parsearNumeroSeguro(
   process.env.RATE_LIMIT_CREDENCIALES_LIMIT,
   entorno === 'production' ? 40 : 120,

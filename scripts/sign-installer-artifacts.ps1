@@ -270,7 +270,9 @@ function Assert-ReleaseArtifactTrusted {
     throw 'Falta el certificado público extraído para validar la confianza del artefacto.'
   }
   Write-Host "[signing] Validando confianza manual de $TargetPath"
-  & $trustHelper -TargetPath $TargetPath -CertificatePath $releaseCertificatePath -OutputDir $InstallerDir
+  $publicPackage = @{}
+  if ($env:GITHUB_ACTIONS -eq 'true') { $publicPackage.OutputDir = $InstallerDir }
+  & $trustHelper -TargetPath $TargetPath -CertificatePath $releaseCertificatePath @publicPackage
 }
 
 function Test-IsBurnBundle {
@@ -341,6 +343,10 @@ try {
   if (-not [string]::IsNullOrWhiteSpace($releaseFlavorId)) {
     $releaseCertificatePath = Join-Path $env:TEMP ('evaluapro-release-signer-' + [Guid]::NewGuid().ToString('N') + '.cer')
     Export-ReleaseSigningCertificate -DestinationPath $releaseCertificatePath
+    if ($releaseFlavorId -eq 'docente-local') {
+      & node (Join-Path $PSScriptRoot 'signing/manifest-key.mjs') check $releaseCertificatePath
+      if ($LASTEXITCODE -ne 0) { throw 'Identidad de firma no autorizada por Xadiva Pro.' }
+    }
   }
   $versionTag = Resolve-VersionTag -RootPath $root
 
@@ -413,6 +419,11 @@ try {
   $hashProcess = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList $hashArgs -NoNewWindow -Wait -PassThru
   if ($hashProcess.ExitCode -ne 0) {
     throw "Fallo regeneracion de hashes/manifest post-firma (exit=$($hashProcess.ExitCode))."
+  }
+
+  if ($releaseFlavorId -eq 'docente-local') {
+    & node (Join-Path $PSScriptRoot 'signing/manifest-key.mjs') sign (Join-Path $InstallerDir 'EvaluaPro-release-manifest.json')
+    if ($LASTEXITCODE -ne 0) { throw 'Firma Ed25519 del manifiesto rechazada.' }
   }
 
   Write-Host '[signing] Firma Authenticode completada; no se usó TSA externo.'

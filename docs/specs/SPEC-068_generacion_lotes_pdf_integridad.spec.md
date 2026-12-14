@@ -1,8 +1,8 @@
 ---
 id: SPEC-068
 titulo: Integridad y recuperación de lotes de exámenes PDF
-version: 1.3.0
-fecha: 2026-11-20
+version: 1.4.0
+fecha: 2026-12-12
 autor: Erick Vega / Codex
 modulo: modulo_generacion_pdf
 estado: approved
@@ -34,6 +34,9 @@ La generación de un lote crea PDFs individuales, persiste registros y manifiest
 - REQ-018: Los exámenes de un lote se generan en el orden persistente `ordenLista` del padrón, conservado desde su importación. La importación agrega la fila de origen como nueva posición; los cambios posteriores no reordenan a los alumnos.
 - REQ-019: Parcial usa exactamente 2 páginas (1 hoja dúplex) y global exactamente 4 páginas (2 hojas engrapadas). `reactivosObjetivo` orienta la estimación, pero no trunca el banco ni impone un conteo uniforme. La selección por examen es determinista usando lote/cohorte/alumno/blueprint; el renderer mide el conjunto que cabe y se persisten su conteo, mapa OMR y snapshot de versiones. En política `shared`, el orden de opciones por reactivo compartido se conserva, mientras la selección y el conteo pueden variar por alumno; al reanudar se verifican y reutilizan las asignaciones guardadas y se comprueba que las claves coincidan en reactivos comunes. La compactación ordena por tema con una variación ponderada y acotada por semilla, seguida de medición real del renderer; es una heurística y no garantiza el óptimo global de empaquetado.
 
+- REQ-020: La retención de un lote consolidado es atómica por `docenteId+loteId`: si cualquier examen miembro no es elegible para expurgo según el mismo alcance y corte, no se purgan los artefactos de ningún miembro ni el PDF consolidado. Si todos son elegibles, se purga el conjunto y se conserva su historial lógico.
+- REQ-021: Una plantilla con un artefacto PDF consolidado asociado no se elimina, aunque falten filas de examen; se responde con conflicto accionable y se conserva el manifiesto para revisión/recuperación.
+
 ## Criterios de Aceptación
 
 - En una prueba de lote con dos alumnos y máximo de cuatro páginas, los dos exámenes conservan el mismo número real de páginas Carta (sin exceder cuatro) y el consolidado coincide exactamente con su suma; cualquier valor divergente bloquea la descarga. La validación unitaria también cubre exceder el máximo y geometría/tamaño incorrectos.
@@ -53,6 +56,9 @@ La generación de un lote crea PDFs individuales, persiste registros y manifiest
 - El lote completo, su PDF consolidado y el lote limitado a un grupo respetan el orden persistido del padrón aunque la matrícula esté en orden inverso; una reimportación preserva la posición previa y una alta nueva se agrega al final.
 - Parciales y globales producen siempre 2 y 4 páginas respectivamente; el renderer rechaza overflow en modo estricto. La previsualización puede confirmar el presupuesto cuando al menos un reactivo cabe y muestra los reactivos elegidos en el propio PDF. Un lote no trunca por `reactivosObjetivo`; reactivos cortos/largos se prueban con banco agotado y sobrante, conteos variables posibles por alumno, reanudación del mismo lote y mapas/clave reproducibles.
 
+- CA-020: En un lote con al menos un examen fuera del corte, el purge no cambia retención, archivos ni disponibilidad de ningún miembro; cuando todos sus miembros son elegibles, el lote se expurga sin eliminar resultados, calificaciones ni historial lógico.
+- CA-021: La eliminación de una plantilla con exámenes o manifiesto de lote devuelve `409 PLANTILLA_TIENE_HISTORIAL`; el manifiesto y los registros restantes no se borran en cascada.
+
 ## Matriz de Trazabilidad
 
 | ID Requisito | Descripción del Caso | Archivo de Test Vinculado | Estado |
@@ -61,11 +67,11 @@ La generación de un lote crea PDFs individuales, persiste registros y manifiest
 | REQ-002 | Conteo y orden del PDF consolidado, hash persistido y descarga | `apps/backend/tests/integracion/recoveryBundleGeneracion.test.ts`; `scripts/tests/migrate-examen-lote-artefactos-pdf-sqlite.test.mjs` | Validado |
 | REQ-003 | Layout de variantes y densidad validada | `apps/backend/tests/pdf.layout.visual.guard.test.ts` | Validado |
 | REQ-004 | Formato de identidad del alumno | `apps/backend/tests/inicialesAlumno.test.ts` | Validado |
-| REQ-005 | Reserva de engrapado y colisiones OMR, con y sin distribución por páginas objetivo | `apps/backend/tests/pdf.ink-sparing-staple.test.ts`; `apps/backend/tests/pdf.extraordinario.dosHojas.test.ts` | Validación focal pendiente |
+| REQ-005 | Reserva de engrapado y colisiones OMR, con y sin distribución por páginas objetivo | `apps/backend/tests/pdf.ink-sparing-staple.test.ts`; `apps/backend/tests/pdf.extraordinario.dosHojas.test.ts` | Validación sintética aprobada en extraordinario de 24 reactivos. Páginas 2 a 4 con distribución activada y desactivada, reserva reflejada con margen de 3 mm, QR, fiduciales, texto y burbujas sin invasión. Etiqueta vertical en portada. Sin impresión física. |
 | REQ-006 | Estados visibles y descarga sólo al completar | `apps/backend/tests/integracion/recoveryBundleGeneracion.test.ts` | Validado |
 | REQ-007 | Fallo en persistencia, recuperación idempotente y sin duplicados | `apps/backend/tests/integracion/recoveryBundleGeneracion.test.ts` | Validado |
 | REQ-008 | Retención del ID y validación de resumen en UI | `apps/frontend/tests/plantillas.loteSesion.test.ts` | Validado |
-| REQ-009 | Descarga de Blob, SHA-256, liberación diferida y sesión | `apps/frontend/tests/plantillas.hooks.test.tsx` | Parcial: SHA y liberación validados; renovación 401 no cubierta |
+| REQ-009 | Descarga de Blob, SHA-256, liberación diferida y sesión | `apps/frontend/tests/plantillas.hooks.test.tsx` | Validación focal aprobada en el historial de lotes. Descarga directa y renovada con SHA-256 y liberación diferida. Sin token renovado o con segundo 401 se informa error sin crear URL ni actualizar historial. |
 | REQ-010 | Render/descarga Edge con fixture sintético | `tests/gui-responsive/plantillas-pdf-edge.spec.ts` | Validado en Edge headless |
 | REQ-011 | Archivo/restauración de lote, preservación de referencias, idempotencia, auditoría y paridad API/GUI | `apps/backend/tests/integracion/examenesLotesApi.test.ts`; `apps/frontend/tests/plantillasHistorialLotes.archivo.test.tsx`; `scripts/tests/evaluapro-client.test.mjs`; `scripts/tests/migrate-examen-lotes-ciclo-vida-sqlite.test.mjs` | Validado en pruebas focales |
 | REQ-012 | Marcar exámenes del lote cuando se sirve PDF consolidado o ZIP | `apps/backend/tests/integracion/recoveryBundleGeneracion.test.ts` | Validado |
@@ -76,3 +82,15 @@ La generación de un lote crea PDFs individuales, persiste registros y manifiest
 | REQ-017 | Progreso, validación, timeout y reintento de descarga conservando el ID | `apps/frontend/tests/plantillas.hooks.test.tsx`; `apps/frontend/tests/plantillas.descarga.estado.test.tsx` | En implementación |
 | REQ-018 | Orden persistente del padrón en lote y PDF | `scripts/tests/migrate-alumnos-orden-lista-sqlite.test.mjs`; `apps/backend/tests/integracion/plantillasCrudYPreview.test.ts` | En implementación |
 | REQ-019 | Presupuesto físico fijo, ajuste de capacidad y mapas reproducibles por alumno | `apps/backend/tests/pdf.numeroPaginasPlantilla.test.ts`; `apps/backend/tests/pdf.layout.visual.guard.test.ts`; `apps/backend/tests/pdf.orden-capacidad.test.ts`; `apps/backend/tests/integracion/plantillasCrudYPreview.test.ts` | En implementación |
+| REQ-020 | Retención atómica del lote; un miembro fuera de corte conserva todos los artefactos del lote | `apps/backend/tests/integracion/examenesRetention.test.ts` | Validado localmente: rojo antes y suite 5/5 verde después; release gate pendiente |
+| REQ-021 | El manifiesto de lote protege la plantilla aun si faltan filas de examen | `apps/backend/tests/integracion/plantillasCrudYPreview.test.ts` | Validado localmente: suite 10/10, incluye manifiesto conservado tras el rechazo |
+
+## Revalidación focal de retención (2026-12-12)
+
+- La suite de integración valida por API un lote sintético de 14 alumnos: 14 folios únicos, 2 páginas por examen, mapas/QR firmados concordantes con folio, página y lote, reintento idempotente, PDF consolidado de 28 páginas y rechazo de grupo incompatible. `plantillasCrudYPreview.test.ts` pasó 10/10.
+- E2E local aislado por interfaz: `npx playwright test --config tests/gui-responsive/playwright.ciclo.config.mjs tests/gui-responsive/journey-docente-integral.spec.ts --grep 'genera y descarga desde la interfaz'` pasó 1/1 en 23.7 s. La GUI generó 14 exámenes/28 páginas; progreso y descarga respondieron OK, el PDF descargado coincide con SHA-256, y se verificó que la acción de lote se envió una sola vez. El fixture usa materia y usuarios sintéticos; no acredita impresión/captura física ni OMR gold/blind.
+- Recorrido local aislado `journey-docente-integral.spec.ts` (UI→API→SQLite desechable→Portal de pruebas) pasó 1/1 en 2.7 min: banco y preview, examen individual, ingesta digital del PDF generado, entrega por folio, preview y guardado manual de calificación sintética, CSV/XLSX y publicación local. Esta corrida acredita integración sintética, no captura física, calificación OMR automática ni Classroom real; el gate OMR global sigue cerrado.
+- La prueba nueva falló antes del arreglo: el purge actualizó un examen del lote aunque su compañero no había alcanzado el corte (`documentosActualizados: 1`, esperado 0).
+- Tras hacer atómico el expurgo por docente+lote, `npm -C apps/backend run test -- tests/integracion/examenesRetention.test.ts` pasó 5/5. La prueba cubre preservación del PDF consolidado y ambos exámenes cuando uno queda fuera del corte.
+- `node node_modules/@typescript/native/bin/tsc --noEmit --project apps/backend/tsconfig.json --pretty false`, ESLint focal, `npm run sdd:audit`, `npm run docs:check` y `git diff --check` pasaron.
+- Límite de esta corrección: no recupera artefactos ya ausentes. En la copia aislada, el PDF/hash del lote 3C7F0034 coincide y cubre 14 exámenes/28 páginas; otros 12 registros activos no tienen archivo en el origen ni en los respaldos revisados, por lo que el respaldo global sigue en `partial-go` y esos lotes requieren conciliación individual antes de cualquier reparación.

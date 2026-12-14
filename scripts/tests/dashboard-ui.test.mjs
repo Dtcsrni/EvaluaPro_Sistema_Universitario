@@ -256,6 +256,60 @@ test('dashboard UI muestra PROD detectado con salud real y tareas separadas', as
   dom.window.close();
 });
 
+test('dashboard normaliza la cadencia antigua y elimina la rafaga post-accion', async () => {
+  const statusCalls = { total: 0 };
+  const intervalos = [];
+  const routes = createRoutes({
+    status: {
+      app: { name: 'evaluapro', version: '1.2.34' }, mode: 'none', modeConfig: 'none', port: 4519,
+      managedTasks: [], running: [], config: { refreshForegroundMs: 3000, refreshBackgroundMs: 20000 }
+    },
+    health: { services: {} }
+  });
+  routes['/api/status'] = async () => {
+    statusCalls.total += 1;
+    return {
+      app: { name: 'evaluapro', version: '1.2.34' }, mode: 'none', modeConfig: 'none', port: 4519,
+      managedTasks: [], running: [], config: { refreshForegroundMs: 3000, refreshBackgroundMs: 20000 }
+    };
+  };
+  const dom = await renderDashboardWithSetup(routes, (window) => {
+    window.document.hasFocus = () => true;
+    const intervaloOriginal = window.setInterval.bind(window);
+    window.setInterval = (callback, delay, ...args) => {
+      intervalos.push(Number(delay));
+      return intervaloOriginal(callback, delay, ...args);
+    };
+  });
+  try {
+    const foreground = dom.window.document.getElementById('refresh-foreground-ms');
+    const background = dom.window.document.getElementById('refresh-background-ms');
+    assert.equal(foreground.value, '30000');
+    assert.equal(background.value, '60000');
+    assert.equal(text(dom, 'refresh-foreground-current'), '30s');
+    assert.equal(text(dom, 'refresh-background-current'), '60s');
+    assert.equal(statusCalls.total, 1, 'el arranque hace una sola lectura inicial de estado');
+    assert.ok(intervalos.includes(30000), `el sondeo visible usa el mínimo de 30 segundos; intervalos=${JSON.stringify(intervalos)}`);
+    assert.ok(intervalos.includes(60000), 'los sondeos auxiliares y la salud esperan al menos un minuto cuando están ociosos');
+    assert.equal(intervalos.includes(12000), true, 'el timer de progreso del actualizador solo consulta cada 12 s si una operación está activa');
+    assert.equal(intervalos.includes(3000), false, 'no conserva la cadencia anterior de 3 segundos');
+
+    const pulso = dashboardHtml.match(/function programarPulsoRefresco\(\)\s*\{([^}]*)\}/)?.[1] || '';
+    assert.match(pulso, /refrescarTrasAccion\(\);/);
+    assert.doesNotMatch(pulso, /setTimeout\(/, 'una acción no programa solicitudes repetidas');
+    assert.match(dashboardHtml, /const HEALTH_CHECK_MS = 60 \* 1000;/);
+    assert.match(dashboardHtml, /await refrescarSalud\(false\);/, 'el ciclo periódico reutiliza salud y no la fuerza en cada sondeo');
+    assert.doesNotMatch(dashboardHtml.match(/async function ejecutarAccionHub\([\s\S]*?\n    }/)?.[0] || '', /refrescarSalud\(true\)/, 'la acción no duplica la lectura de salud posterior al estado');
+    assert.match(dashboardHtml, /state\.statusRequestInFlight = true;/);
+    assert.match(dashboardHtml, /state\.lifecycleStatusRequestInFlight = true;/);
+    assert.match(dashboardHtml, /state\.continuityStatusRequestInFlight = true;/);
+    assert.match(dashboardHtml, /state\.updateStatusRequestInFlight = true;/);
+    assert.match(dashboardHtml, /const intervaloMinimo = operacionActiva \? UPDATE_ACTIVO_POLL_MS : ESTADO_AUXILIAR_POLL_MS;/);
+  } finally {
+    dom.window.close();
+  }
+});
+
 test('dashboard UI publica estado observable PWA endurecido', async () => {
   const dom = await renderDashboard(createRoutes({
     status: {

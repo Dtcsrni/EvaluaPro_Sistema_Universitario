@@ -396,6 +396,19 @@ if ($flavorId -eq 'docente-local') {
     'config\update-config.json'
   )
   if ([version]::Parse($pkgVersion) -ge [version]'1.2.32') { $criticalFiles += 'scripts\native-process-log.mjs' }
+  if ([version]::Parse($pkgVersion) -ge [version]'1.2.34') {
+    $criticalFiles += @(
+      'scripts\testing\e2e-sandbox.mjs',
+      'scripts\release-integrity.mjs',
+      'scripts\release-trust.json',
+      'scripts\verify-update-installer-signature.ps1',
+      'scripts\dashboard-refresh-policy.mjs',
+      'scripts\runtime-profiles.mjs',
+      'scripts\update-manager.mjs',
+      'scripts\dashboard.html',
+      'scripts\launcher-dashboard.mjs'
+    )
+  }
   if ([version]::Parse($pkgVersion) -ge [version]'1.2.33') {
     $buildInfoPath = Join-Path $root 'config\build-info.json'
     if (-not (Test-Path -LiteralPath $buildInfoPath -PathType Leaf)) { throw 'Falta config\build-info.json para validar la identidad del payload docente.' }

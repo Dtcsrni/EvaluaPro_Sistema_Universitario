@@ -52,7 +52,8 @@ describe('fetchConManejoErrores', () => {
       mensajeServicio: 'Servicio',
       retry: { intentos: 2, baseMs: 1, maxMs: 1, jitterMs: 0 },
       timeoutMs: 500,
-      ...toastBase
+      ...toastBase,
+      toastUnreachable: { id: 'unreach-network-retry-test', title: 'Sin conexion', message: 'Sin conexion' }
     });
 
     await vi.runAllTimersAsync();
@@ -62,13 +63,31 @@ describe('fetchConManejoErrores', () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
-  it('reintenta si el fetcher falla por red y termina en OK', async () => {
-    const fetcher = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('ECONNRESET'))
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) });
+  it('no reintenta una respuesta 429 y devuelve el límite al llamador', async () => {
+    const fetcher = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+      json: async () => ({ error: 'Demasiadas solicitudes' })
+    });
 
-    const prom = fetchConManejoErrores<{ ok: boolean }>({
+    const solicitud = fetchConManejoErrores({
+      fetcher,
+      mensajeServicio: 'Servicio',
+      retry: { intentos: 5, baseMs: 1, maxMs: 1, jitterMs: 0 },
+      timeoutMs: 500,
+      ...toastBase
+    });
+
+    const rechazo = expect(solicitud).rejects.toMatchObject({ detalle: { status: 429 } });
+    await vi.runAllTimersAsync();
+    await rechazo;
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it('no duplica una solicitud si el fetcher falla por red', async () => {
+    const fetcher = vi.fn().mockRejectedValue(new Error('ECONNREFUSED'));
+
+    const solicitud = fetchConManejoErrores({
       fetcher,
       mensajeServicio: 'Servicio',
       retry: { intentos: 2, baseMs: 1, maxMs: 1, jitterMs: 0 },
@@ -76,11 +95,10 @@ describe('fetchConManejoErrores', () => {
       ...toastBase
     });
 
+    const rechazo = expect(solicitud).rejects.toMatchObject({ detalle: { mensaje: 'Sin conexion' } });
     await vi.runAllTimersAsync();
-    const respuesta = await prom;
-
-    expect(respuesta.ok).toBe(true);
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    await rechazo;
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
   it('incluye la acción Reconectar en el aviso de API inalcanzable', async () => {
@@ -95,6 +113,26 @@ describe('fetchConManejoErrores', () => {
       toastServerError: { id: 'server', title: 'Error', message: () => 'Error' }
     })).rejects.toThrow('API no disponible');
     expect(emitToast).toHaveBeenCalledWith(expect.objectContaining({ action }));
+  });
+
+  it('consolida avisos de desconexión y limita la alerta a una por minuto', async () => {
+    const { emitToast } = await import('../src/ui/toast/toastBus');
+    vi.mocked(emitToast).mockClear();
+    const opciones = {
+      mensajeServicio: 'API no disponible',
+      retry: { intentos: 0 },
+      timeoutMs: 500,
+      ...toastBase,
+      toastUnreachable: { id: 'unreach-cooldown-test', title: 'Sin conexion', message: 'Sin conexion' }
+    };
+
+    await expect(fetchConManejoErrores({ fetcher: async () => { throw new Error('offline 1'); }, ...opciones })).rejects.toThrow();
+    await expect(fetchConManejoErrores({ fetcher: async () => { throw new Error('offline 2'); }, ...opciones })).rejects.toThrow();
+    expect(emitToast).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    await expect(fetchConManejoErrores({ fetcher: async () => { throw new Error('offline 3'); }, ...opciones })).rejects.toThrow();
+    expect(emitToast).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -274,6 +312,105 @@ describe('eventos de uso y cliente JSON', () => {
     await expect(cliente.actualizar('/editar', { valor: 1 })).rejects.toMatchObject({ detalle: { codigo: 'RESULTADO_INCIERTO' } });
     await expect(cliente.eliminar('/borrar')).rejects.toMatchObject({ detalle: { status: 429 } });
     expect(fetchMock).toHaveBeenCalledTimes(3);
+    vi.unstubAllGlobals();
+  });
+
+  it('comparte solo GET idénticos concurrentes y vuelve a consultar después de resolver', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ resultado: 1 }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const cliente = crearClienteJsonBase({
+      baseUrl: '/api', mensajeServicio: 'Servicio', retry: { intentos: 0 },
+      ...toastBase, toastUnreachable: { ...toastBase.toastUnreachable, id: 'unreach-concurrent' },
+      toastTimeout: { id: 'timeout', title: 'Timeout', message: 'timeout' }
+    });
+
+    await expect(Promise.all([cliente.obtener('/materias?limite=10'), cliente.obtener('/materias?limite=10')]))
+      .resolves.toEqual([{ resultado: 1 }, { resultado: 1 }]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await cliente.obtener('/materias?limite=10');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
+  it('coalesce GET equivalentes concurrentes entre instancias del mismo cliente API', async () => {
+    let resolver!: (respuesta: unknown) => void;
+    const fetchMock = vi.fn(() => new Promise((resolve) => { resolver = resolve; }));
+    vi.stubGlobal('fetch', fetchMock);
+    const opciones = {
+      ...toastBase,
+      baseUrl: '/api', mensajeServicio: 'Servicio', obtenerToken: () => 'token-qa',
+      credentials: 'include' as const, headers: { 'X-Client': 'docente' }, retry: { intentos: 0 },
+      refrescarToken: async () => 'token-qa',
+      toastServerError: { id: 'server-two-clients', title: 'Error de API', message: (status?: number) => `HTTP ${status}` },
+      toastUnreachable: { ...toastBase.toastUnreachable, id: 'unreach-two-clients' },
+      toastTimeout: { id: 'timeout-two-clients', title: 'Timeout', message: 'timeout' }
+    };
+    const clienteA = crearClienteJsonBase(opciones);
+    const clienteB = crearClienteJsonBase({
+      ...opciones,
+      refrescarToken: async () => 'token-qa',
+      toastServerError: { ...opciones.toastServerError, message: (status?: number) => `HTTP ${status}` }
+    });
+    const consultas = [clienteA.obtener('/salud/live'), clienteB.obtener('/salud/live')];
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    resolver({ ok: true, status: 200, json: async () => ({ ready: true }) });
+    await expect(Promise.all(consultas)).resolves.toEqual([{ ready: true }, { ready: true }]);
+
+    const { emitToast } = await import('../src/ui/toast/toastBus');
+    vi.mocked(emitToast).mockClear();
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ready: true }) });
+    await clienteA.obtener('/salud/live');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    fetchMock.mockRejectedValue(new TypeError('offline'));
+    const fallos = await Promise.allSettled([
+      clienteA.obtener('/salud/live'),
+      clienteB.obtener('/salud/live')
+    ]);
+    expect(fallos.every((resultado) => resultado.status === 'rejected')).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(emitToast).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it('permite que un sondeo GET desactive reintentos y separa deduplicación por política', async () => {
+    const fetchMock = vi.fn().mockRejectedValueOnce(new TypeError('offline'))
+      .mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const cliente = crearClienteJsonBase({
+      baseUrl: '/api', mensajeServicio: 'Servicio', retry: { intentos: 3, baseMs: 1, maxMs: 1, jitterMs: 0 },
+      ...toastBase, toastTimeout: { id: 'timeout', title: 'timeout', message: 'timeout' }
+    });
+
+    await expect(cliente.obtener('/sondeo', { retry: { intentos: 0 } })).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    fetchMock.mockClear();
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true }) });
+    await Promise.all([
+      cliente.obtener('/lectura', { retry: { intentos: 0 } }),
+      cliente.obtener('/lectura', { retry: { intentos: 1 } })
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
+  it('coalesce error y notificación para GET idénticos concurrentes', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('offline'));
+    vi.stubGlobal('fetch', fetchMock);
+    const { emitToast } = await import('../src/ui/toast/toastBus');
+    vi.mocked(emitToast).mockClear();
+    const cliente = crearClienteJsonBase({
+      baseUrl: '/api', mensajeServicio: 'Servicio', retry: { intentos: 0 },
+      ...toastBase, toastUnreachable: { ...toastBase.toastUnreachable, id: 'unreach-error-concurrent' },
+      toastTimeout: { id: 'timeout', title: 'Timeout', message: 'timeout' }
+    });
+
+    const resultados = await Promise.allSettled([cliente.obtener('/salud/live'), cliente.obtener('/salud/live')]);
+    expect(resultados.every((resultado) => resultado.status === 'rejected')).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(emitToast).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();
   });
 

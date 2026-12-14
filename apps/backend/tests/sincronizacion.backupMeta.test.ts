@@ -5,6 +5,11 @@
  * Limites: Mantener contrato y comportamiento observable del modulo.
  */
 import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ErrorAplicacion } from '../src/compartido/errores/errorAplicacion.js';
 import { validarBackupMetaImportacion } from '../src/modulos/modulo_sincronizacion_nube/domain/paqueteSincronizacion.js';
 import { cifrarRespaldo, descifrarRespaldo } from '../src/modulos/modulo_sincronizacion_nube/sincronizacionInterna.js';
@@ -75,6 +80,27 @@ describe('cifrado autenticado de respaldos', () => {
 
     expect(() => descifrarRespaldo(alterado, 'docente@example.com')).toThrowError(ErrorAplicacion);
     expect(descifrarRespaldo(original, 'docente@example.com')).toEqual({ gzipBytes: original, cifrado: false });
+  });
+});
+
+describe('CLI de importacion legacy', () => {
+  it('conserva el archivo de entrada cuando rechaza un respaldo vencido', async () => {
+    const temporal = await fs.mkdtemp(path.join(os.tmpdir(), 'evaluapro-backup-cli-test-'));
+    const rutaBackup = path.join(temporal, 'backup.ep-sync.json');
+    const rutaScript = fileURLToPath(new URL('../../../scripts/import-backup.mjs', import.meta.url));
+    const contenido = JSON.stringify({ backupMeta: { expiresAt: '2020-01-01T00:00:00.000Z', businessLogicFingerprint: 'sync-v2-lww-updatedAt-schema2' } });
+
+    try {
+      await fs.writeFile(path.join(temporal, '.env'), 'JWT_SECRETO=synthetic-only-test-secret\n');
+      await fs.writeFile(rutaBackup, contenido);
+      const resultado = spawnSync(process.execPath, [rutaScript, rutaBackup], { cwd: temporal, encoding: 'utf8', timeout: 5000 });
+
+      expect(resultado.status).toBe(1);
+      expect(await fs.readFile(rutaBackup, 'utf8')).toBe(contenido);
+      expect(resultado.stderr).toContain('Archivo preservado');
+    } finally {
+      await fs.rm(temporal, { recursive: true, force: true });
+    }
   });
 });
 

@@ -1,0 +1,142 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "goal-local-teacher-e2e-2026-12-12",
+  "status": "final",
+  "generatedAt": "2026-12-12T16:15:33.010Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "OpenAI",
+    "kind": "assistant",
+    "channel": "API"
+  },
+  "request": {
+    "summary": "Continuar la estabilización local y validar los flujos docentes con una copia sintética aislada."
+  },
+  "objective": "Demostrar generación de lotes de 14 alumnos y un recorrido docente sintético de banco a OMR, calificación, lista y portal, preservando el runtime productivo.",
+  "scope": [
+    "E2E de banco y generación PDF",
+    "E2E de lote de 14 exámenes",
+    "E2E integral con OMR sintético, lista y portal QA",
+    "Preflight Classroom solo lectura"
+  ],
+  "constraints": [
+    "SQLite, puertos, perfil y artefactos de E2E aislados en TEMP",
+    "No modificar la instalación activa ni materias reales",
+    "No escribir en Classroom real ni leer cursos al detectar identidad desconectada"
+  ],
+  "actions": [
+    {
+      "type": "validation",
+      "summary": "E2E de banco y lote sintético de un examen aprobado.",
+      "timestamp": "2026-12-12T16:15:33.009Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "E2E de interfaz con 14 alumnos, 28 páginas y hash PDF aprobado.",
+      "timestamp": "2026-12-12T16:15:33.009Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Recorrido integral docente con OMR sintético, calificación, lista y portal de prueba aprobado.",
+      "timestamp": "2026-12-12T16:15:33.009Z",
+      "status": "ok"
+    },
+    {
+      "type": "diagnostic",
+      "summary": "Classroom local permanece desconectado y la identidad de integración no coincide; se detuvo antes de leer cursos.",
+      "timestamp": "2026-12-12T16:15:33.009Z",
+      "status": "falla"
+    }
+  ],
+  "files": {
+    "read": [
+      "tests/gui-responsive/journey-docente-integral.spec.ts",
+      "tests/gui-responsive/banco-reactivos.spec.ts",
+      "tests/gui-responsive/playwright.ciclo.config.mjs",
+      "scripts/testing/e2e-sandbox.mjs",
+      ".agents/skills/xadiva-local-e2e/SKILL.md",
+      ".agents/skills/evaluapro-exam-batch-qa/SKILL.md",
+      ".agents/skills/evaluapro-classroom-grade-audit/SKILL.md"
+    ],
+    "changed": [],
+    "artifacts": [
+      "docs/handoff/sesiones/2026-12-12/goal-local-teacher-e2e-2026-12-12.json",
+      "docs/handoff/sesiones/2026-12-12/goal-local-teacher-e2e-2026-12-12.md"
+    ]
+  },
+  "commands": [
+    {
+      "name": "e2e_banco_sintetico",
+      "command": "npm exec -- playwright test -c tests/gui-responsive/playwright.ciclo.config.mjs tests/gui-responsive/banco-reactivos.spec.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 38100,
+      "resultSummary": "1/1; recorrido banco → preview → lote 1 examen/2 páginas → descarga → calificación sintética; sandbox temporal.",
+      "timestamp": "2026-12-12T16:15:33.010Z"
+    },
+    {
+      "name": "e2e_lote_14",
+      "command": "npm exec -- playwright test -c tests/gui-responsive/playwright.ciclo.config.mjs tests/gui-responsive/journey-docente-integral.spec.ts --grep \"lote sintético completo de 14 alumnos\"",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 24800,
+      "resultSummary": "1/1; 14 exámenes, 28 páginas, 14 folios únicos, un POST de lote y SHA de descarga coincidente.",
+      "timestamp": "2026-12-12T16:15:33.010Z"
+    },
+    {
+      "name": "e2e_journey_integral",
+      "command": "npm exec -- playwright test -c tests/gui-responsive/playwright.ciclo.config.mjs tests/gui-responsive/journey-docente-integral.spec.ts --grep \"recorre diseño, generación, entrega, evaluación, calificación y publicación\"",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 132000,
+      "resultSummary": "1/1 (2.2m); OMR de captura sintética generada, vínculo, calificación, lectura/exportación de lista y portal de prueba; sin Classroom.",
+      "timestamp": "2026-12-12T16:15:33.010Z"
+    },
+    {
+      "name": "api_session_status",
+      "command": "node scripts/api/sesion-local.mjs status",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 700,
+      "resultSummary": "API 1.2.33; authenticated; classroom:pull y scopes requeridos presentes; no se imprimieron credenciales.",
+      "timestamp": "2026-12-12T16:15:33.010Z"
+    },
+    {
+      "name": "classroom_readonly_preflight",
+      "command": "EvaluaproClient.preflight({ comprobarClassroom: true, requiredPermissions: [\"classroom:pull\"] })",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 700,
+      "resultSummary": "authenticated=true; permiso satisfecho; conectado=false e identidadCoincidente=false; no se consultaron cursos ni actividades.",
+      "timestamp": "2026-12-12T16:15:33.010Z"
+    }
+  ],
+  "decisions": [
+    "Mantener autocalificación global cerrada: estas pruebas son sintéticas y no validan capturas físicas ciegas.",
+    "No instalar ni empaquetar; la instalación activa continúa en 1.2.33 y los gates de estabilidad no han cerrado.",
+    "No consultar Classroom real mientras la integración reporte disconnected e identidad no coincidente."
+  ],
+  "assumptions": [
+    "Las bases y datos de los E2E fueron generados por el sandbox de Playwright con fixtures ficticios."
+  ],
+  "risks": [
+    "Classroom real no verificado por desconexión/identidad discordante.",
+    "Falta evidencia OMR física ciega con cero discordancias y validación de firma/hash del instalador exacto.",
+    "No se actualizó la instalación activa; los cambios de main aún no están en runtime."
+  ],
+  "nextStep": "Resolver la identidad/conexión Classroom mediante el flujo OAuth aprobado y continuar la validación local de OMR físico y del candidato exacto; no publicar hasta cerrar todos los gates.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": ".",
+    "branch": "main",
+    "commit": "63b0cd31",
+    "workingTreeStatus": "?? apps/backend/spa.traineddata\n?? docs/handoff/sesiones/2026-12-08/local-gui-journey-2026-12-08.json\n?? docs/handoff/sesiones/2026-12-08/local-gui-journey-2026-12-08.md\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T07-15-16.356Z.json\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T07-15-16.356Z.md\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T13-27-08.601Z.json\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T13-27-08.601Z.md\n?? docs/handoff/sesiones/2026-12-12/thread-6b102bcc-0f1c-83e9-80ee-ed523bde10c6.json\n?? docs/handoff/sesiones/2026-12-12/thread-6b102bcc-0f1c-83e9-80ee-ed523bde10c6.md"
+  }
+}

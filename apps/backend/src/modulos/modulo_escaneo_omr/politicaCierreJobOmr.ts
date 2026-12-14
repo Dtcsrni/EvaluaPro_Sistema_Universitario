@@ -8,16 +8,19 @@ type RespuestaCierreJobOmr = {
 type PaginaCierreJobOmr = {
   sheetSerial: string;
   pageIndex: number;
+  observedQrText: string;
   pageType?: string;
   scanStatus: string;
   autoGradable: boolean;
   manualReviewRequired: boolean;
+  qrSignatureInvalid?: boolean;
   identityResult?: { studentId?: string | null };
   responses: readonly RespuestaCierreJobOmr[];
 };
 
 type PaginaEsperadaCierreJobOmr = {
   numeroPagina: number;
+  expectedQrText: string;
   tipoPagina?: string;
   preguntas: readonly { numeroPregunta: number }[];
 };
@@ -94,6 +97,10 @@ export function evaluarCierreJobOmr(entrada: EntradaEvaluarCierreJobOmr) {
     }
 
     const page = matches[0]!;
+    if (page.qrSignatureInvalid === true) motivos.add('OMR_QR_FIRMA_INVALIDA');
+    if (!expected.expectedQrText.trim() || page.observedQrText !== expected.expectedQrText) {
+      motivos.add('OMR_QR_NO_CORRESPONDE');
+    }
     const paginaSinReactivos = expected.preguntas.length === 0 && page.responses.length === 0;
     const manualmenteResuelta = resoluciones.has(page.sheetSerial)
       && page.scanStatus === 'accepted'

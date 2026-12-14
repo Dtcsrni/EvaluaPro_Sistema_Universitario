@@ -30,6 +30,28 @@ async function esperar(ms: number) {
   await new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
+const INTERVALO_SONDEO_INGESTA_OMR_MS = 60_000;
+
+async function esperarSondeoVisible(ms: number, limite: number): Promise<boolean> {
+  await esperar(ms);
+  if (Date.now() >= limite) return false;
+  if (document.visibilityState !== 'hidden') return true;
+
+  return await new Promise<boolean>((resolve) => {
+    const finalizar = (resultado: boolean) => {
+      window.clearTimeout(timeout);
+      document.removeEventListener('visibilitychange', alCambiarVisibilidad);
+      resolve(resultado);
+    };
+    const alCambiarVisibilidad = () => {
+      if (document.visibilityState !== 'hidden') finalizar(Date.now() < limite);
+    };
+    const timeout = window.setTimeout(() => finalizar(false), Math.max(0, limite - Date.now()));
+    document.addEventListener('visibilitychange', alCambiarVisibilidad);
+    if (document.visibilityState !== 'hidden') alCambiarVisibilidad();
+  });
+}
+
 async function fetchApiAutenticado(url: string, init: RequestInit = {}) {
   const token = obtenerTokenDocente();
   if (!token) throw new Error('Sesion no valida');
@@ -333,7 +355,7 @@ export function usePlantillasOmrActions({
           setJobOmr(payload.job);
           const limite = Date.now() + 45 * 60 * 1000;
           while (payload.job.status === 'processing' && Date.now() < limite) {
-            await esperar(1500);
+            if (!await esperarSondeoVisible(INTERVALO_SONDEO_INGESTA_OMR_MS, limite)) break;
             payload.job = await leerEstado(payload.job.jobId);
             setJobOmr(payload.job);
           }
@@ -386,7 +408,7 @@ export function usePlantillasOmrActions({
       };
       const limite = Date.now() + 45 * 60 * 1000;
       while (job.status === 'processing' && Date.now() < limite) {
-        await esperar(1500);
+        if (!await esperarSondeoVisible(INTERVALO_SONDEO_INGESTA_OMR_MS, limite)) break;
         job = await leerEstado();
         setJobOmr(job);
       }

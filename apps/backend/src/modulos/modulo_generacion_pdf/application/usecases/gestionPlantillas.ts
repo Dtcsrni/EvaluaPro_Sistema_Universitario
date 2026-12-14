@@ -477,6 +477,17 @@ export async function eliminarPlantillaUseCase(params: {
     const examenes = await tx.examenGenerado.findMany({
       where: { docenteId: docId, plantillaId: params.plantillaId }
     });
+    const artefactoLote = await tx.examenLoteArtefactoPdf.findFirst({
+      where: { docenteId: docId, plantillaId: params.plantillaId },
+      select: { id: true }
+    });
+    if (examenes.length > 0 || artefactoLote) {
+      throw new ErrorAplicacion(
+        'PLANTILLA_TIENE_HISTORIAL',
+        'La plantilla tiene exámenes o lotes asociados; archívela para conservar su historial.',
+        409
+      );
+    }
     const examenesIds = examenes.map((e) => e.id);
     const [entregasDocs, calificacionesDocs, banderasDocs] = examenesIds.length
       ? await Promise.all([

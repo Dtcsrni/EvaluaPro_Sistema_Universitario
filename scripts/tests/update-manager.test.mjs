@@ -282,6 +282,26 @@ test('download soporta reintentos y valida sha256', async () => {
   assert.equal(fs.existsSync(status.download.filePath), true);
 });
 
+test('rechaza una firma incorrecta antes de detener servicios o aplicar el paquete', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xadiva-update-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const calls = [];
+  const manager = createUpdateManager({
+    flavorId: 'docente-local', downloadRoot: dir,
+    fetchImpl: async () => new Response(Buffer.from('X')),
+    verifyDownload: async () => { calls.push('verify'); throw new Error('Firma rechazada'); },
+    preflightSync: async () => { calls.push('preflight'); return { ok: true }; },
+    stopTasks: async () => { calls.push('stop'); return { ok: true }; },
+    runInstaller: async () => { calls.push('install'); return { ok: true }; }
+  });
+  manager.setAvailableForTest({ version: '1.9.0', assetUrl: 'data:application/octet-stream;base64,WA==' });
+  await manager.download();
+  const result = await manager.apply();
+  assert.equal(result.state, 'error');
+  assert.match(result.lastError, /Firma rechazada/);
+  assert.deepEqual(calls, ['verify']);
+});
+
 test('apply ejecuta preflight -> stop -> install -> start -> health', async () => {
   const calls = [];
   const manager = createUpdateManager({

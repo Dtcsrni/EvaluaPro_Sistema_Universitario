@@ -565,7 +565,7 @@ describe('PlantillasOmrWorkflow', () => {
       packages: [{ id: 'pkg-1', fileName: 'alumno.pdf', status: 'complete', pageCount: 1, course: 'Curso', subject: 'Materia', partial: 'Global', teacher: 'Docente', student: 'Alumno', group: '23A', folio: 'FOLIO-1' }],
       files: [{ id: 'src-1', nombre: 'scan.pdf', bytes: 1024, pages: 1, sha256: 'a'.repeat(64) }],
       status: 'review_pending',
-      automaticGrade: { status: 'needs_review', reasonCodes: ['OMR_ANALISIS_NO_VERIFICADO'] },
+      automaticGrade: { status: 'needs_review', reasonCodes: ['OMR_POLITICA_AUTO_NO_CUMPLIDA', 'OMR_MARCA_DEBIL_REQUIERE_REVISION'] },
       summary: {
         total: 1,
         accepted: 0,
@@ -641,7 +641,9 @@ describe('PlantillasOmrWorkflow', () => {
     expect(screen.getByText('Calificables automáticamente: 0')).toBeInTheDocument();
     expect(screen.getByText('Calificables automáticamente: 0').closest('[role="status"]')).toBeNull();
     expect(screen.getByText('Calificación pendiente de revisión')).toBeInTheDocument();
-    expect(screen.getByText('Al terminar el análisis, EvaluaPro guarda automáticamente las calificaciones que pasan todos los controles. Una nota existente no se sobrescribe; los casos no verificables quedan pendientes de revisión.')).toBeInTheDocument();
+    expect(screen.getByText('Revisión requerida: una marca tiene bajo contraste. Revisa la página original; no se guardó la calificación automática.')).toBeInTheDocument();
+    expect(screen.queryByText(/OMR_MARCA_DEBIL_REQUIERE_REVISION/)).not.toBeInTheDocument();
+    expect(screen.getByText('Al terminar el análisis, Xadiva Pro guarda automáticamente las calificaciones que pasan todos los controles. Una nota existente no se sobrescribe; los casos no verificables quedan pendientes de revisión.')).toBeInTheDocument();
 
     // Seleccionar hoja para revisión
     const botonHoja = screen.getByRole('button', { name: /SH-001 · P1 · Requiere revisión/i });

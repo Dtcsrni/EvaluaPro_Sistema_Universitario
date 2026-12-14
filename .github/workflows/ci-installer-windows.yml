@@ -433,6 +433,8 @@ jobs:
           EVALUAPRO_RELEASE_COMMIT: ${{ inputs.source_sha || github.sha }}
           EVALUAPRO_SIGN_CERT_BASE64: ${{ secrets.EVALUAPRO_SIGN_CERT_BASE64 }}
           EVALUAPRO_SIGN_CERT_PASSWORD: ${{ secrets.EVALUAPRO_SIGN_CERT_PASSWORD }}
+          XADIVA_MANIFEST_KEY_BASE64: ${{ secrets.XADIVA_MANIFEST_KEY_BASE64 }}
+          XADIVA_MANIFEST_PASSWORD: ${{ secrets.XADIVA_MANIFEST_PASSWORD }}
           EVALUAPRO_SIGN_LOCAL_ONLY: '1'
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sign-installer-artifacts.ps1
 

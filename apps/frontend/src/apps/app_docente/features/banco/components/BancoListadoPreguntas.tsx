@@ -163,12 +163,12 @@ export function BancoListadoPreguntas({
         <div className="banco-listado__permiso-ayuda">
           {mostrarAyudaPermisoRetirar && (
             <p className="mensaje warning" id={ayudaRetirarId} role="status">
-              Retirar reactivos requiere permiso de publicación. Solicítalo a quien administra EvaluaPro.
+              Retirar reactivos requiere permiso de publicación. Solicítalo a quien administra Xadiva Pro.
             </p>
           )}
           {mostrarAyudaPermisoEliminar && (
             <p className="mensaje warning" id={ayudaEliminarId} role="status">
-              Eliminar preguntas heredadas requiere permiso de archivo. Solicítalo a quien administra EvaluaPro.
+              Eliminar preguntas heredadas requiere permiso de archivo. Solicítalo a quien administra Xadiva Pro.
             </p>
           )}
         </div>

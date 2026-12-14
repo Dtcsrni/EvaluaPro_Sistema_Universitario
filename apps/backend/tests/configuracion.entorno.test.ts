@@ -51,6 +51,25 @@ describe('configuracion (entorno)', () => {
     expect(dotenvConfigMock).not.toHaveBeenCalled();
   });
 
+  it('usa la cuota máxima solo en docente-local y conserva cuota segura en otros perfiles', async () => {
+    process.env.NODE_ENV = 'test';
+    delete process.env.RATE_LIMIT_LIMIT;
+    delete process.env.RATE_LIMIT_CREDENCIALES_LIMIT;
+    delete process.env.RATE_LIMIT_REFRESCO_LIMIT;
+    process.env.EVALUAPRO_FLAVOR = 'docente-local';
+
+    const { configuracion: local } = await import('../src/configuracion.js');
+
+    expect(local.rateLimitLimit).toBe(10_000);
+    expect(local.rateLimitCredencialesLimit).toBe(120);
+    expect(local.rateLimitRefrescoLimit).toBe(600);
+
+    vi.resetModules();
+    process.env.EVALUAPRO_FLAVOR = 'portal-cloud';
+    const { configuracion: cloud } = await import('../src/configuracion.js');
+    expect(cloud.rateLimitLimit).toBe(5_000);
+  });
+
   it('carga dotenv en desarrollo', async () => {
     process.env.NODE_ENV = 'development';
 

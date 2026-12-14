@@ -42,7 +42,7 @@ datos sensibles. La retención rotativa acota los archivos por proceso.
   iniciar el cierre. Una vez iniciado, rechaza silenciosamente nuevas escrituras
   y las llamadas repetidas a `close()` esperan la misma finalización.
 - **REQ-006:** El payload `docente-local` incluye cada importación local estática
-  necesaria por `start-docente-native.mjs`; el extractor, la verificación
+  necesaria por `start-docente-native.mjs` y, desde 1.2.34, por `launcher-dashboard.mjs` junto con su HTML. El extractor, la verificación
   posinstalación, ambos productores del manifiesto instalado (helper C# y
   generador PowerShell) y la E2E comprueban que dichos archivos existen como
   archivos críticos. `scripts/native-process-log.mjs` se registra desde 1.2.32.

@@ -83,7 +83,7 @@ describe('UX visual regression', () => {
         <AppAdminNegocio />
       </TemaProvider>
     );
-    expect(screen.getByText(/Panel de Negocio EvaluaPro/i)).toBeInTheDocument();
+    expect(screen.getByText(/Panel de Negocio Xadiva Pro/i)).toBeInTheDocument();
     expect(asFragment()).toMatchSnapshot();
   });
 });

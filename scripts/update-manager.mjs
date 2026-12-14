@@ -6,7 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
+import { hashInstaller } from './release-integrity.mjs';
 
 export function createDefaultUpdateState(currentVersion = '0.0.0') {
   return {
@@ -139,13 +139,6 @@ async function readStreamToFile(body, targetPath, onProgress = () => {}) {
       file.end(() => resolve());
     });
   }
-}
-
-function sha256OfFile(filePath) {
-  const hash = crypto.createHash('sha256');
-  const bytes = fs.readFileSync(filePath);
-  hash.update(bytes);
-  return hash.digest('hex');
 }
 
 function parseShaFromText(text) {
@@ -391,6 +384,20 @@ export function createUpdateManager(opts = {}) {
       for (const release of releases) {
         const assets = Array.isArray(release?.assets) ? release.assets : [];
         const manifestAsset = assets.find((item) => String(item?.name || '') === 'EvaluaPro-release-manifest.json');
+        if (opts.officialAsset) {
+          if (release.draft || release.prerelease || !/^hub-v[0-9]+\.[0-9]+\.[0-9]+$/.test(release.tag_name)) continue;
+          const version = release.tag_name.slice(5);
+          delete release.__manifest;
+          delete release.__manifestFlavors;
+          release.assets = assets.filter(asset => {
+            try { return asset.browser_download_url === opts.officialAsset(version, asset.name); }
+            catch { return false; }
+          });
+          if (!release.assets.includes(manifestAsset)) {
+            enriched.push(release);
+            continue;
+          }
+        }
         if (manifestAsset) {
           try {
             const manifest = await fetchReleaseManifest(fetchImpl, String(manifestAsset.browser_download_url || ''));
@@ -523,7 +530,7 @@ export function createUpdateManager(opts = {}) {
         const text = await shaRes.text();
         const expectedSha = parseShaFromText(text);
         if (!expectedSha) throw new Error('Archivo SHA-256 invalido.');
-        const actualSha = sha256OfFile(targetFile);
+        const actualSha = await hashInstaller(targetFile);
         shaOk = expectedSha === actualSha;
         if (!shaOk) throw new Error('SHA-256 no coincide con el instalador descargado.');
       } else if (config.requireSha256) {
@@ -581,6 +588,8 @@ export function createUpdateManager(opts = {}) {
     const healthCheck = typeof opts.healthCheck === 'function' ? opts.healthCheck : async () => ({ ok: true });
 
     try {
+      const checkedPath = state.download.filePath;
+      const checkedHash = opts.verifyDownload ? await opts.verifyDownload(availableHubVersion, checkedPath) : null;
       const pre = await runPreflight();
       const preflight = {
         backupOk: Boolean(pre?.backupOk),
@@ -593,11 +602,15 @@ export function createUpdateManager(opts = {}) {
         return getStatus();
       }
 
+      if (checkedHash && (state.download.filePath !== checkedPath || await hashInstaller(checkedPath) !== checkedHash)) {
+        throw new Error('El instalador cambio durante la verificacion');
+      }
       const stop = await stopTasks();
       const runningBefore = Array.isArray(stop?.runningBefore) ? stop.runningBefore : [];
       if (!stop?.ok) throw new Error(String(stop?.error || 'No se pudo detener el stack antes de actualizar.'));
 
-      const install = await runInstaller(state.download.filePath, {
+      const install = await runInstaller(checkedPath, {
+        checkedHash,
         version: state.availableVersion,
         appVersion: state.availableVersion,
         hubVersion: state.availableHubVersion || state.availableVersion

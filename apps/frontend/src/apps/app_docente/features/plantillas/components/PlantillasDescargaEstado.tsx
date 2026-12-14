@@ -45,7 +45,7 @@ export function PlantillasDescargaEstado({
           </Boton>
         </>
       )}
-      {estado.estado === 'solicitada' && <span>EvaluaPro entregó el archivo al navegador; la aplicación no puede confirmar que se guardó en Descargas.</span>}
+      {estado.estado === 'solicitada' && <span>Xadiva Pro entregó el archivo al navegador; la aplicación no puede confirmar que se guardó en Descargas.</span>}
     </section>
   );
 }

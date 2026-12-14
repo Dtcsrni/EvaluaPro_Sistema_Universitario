@@ -105,7 +105,9 @@ function tokenDocenteEsPersistente() {
 export function crearClienteApi() {
   const inicioApp = Date.now();
   const silenciarDuranteArranque = () => Date.now() - inicioApp < 15_000;
-  const retryApi = { intentos: 4, baseMs: 400, maxMs: 3000, jitterMs: 150 };
+  // A lo sumo una repetición de lectura ante fallos transitorios; las escrituras
+  // y la rotación del token se mantienen sin reintento automático.
+  const retryApi = { intentos: 1, baseMs: 1500, maxMs: 5000, jitterMs: 250 };
 
   type EventoUso = {
     sessionId?: string;
@@ -156,7 +158,7 @@ export function crearClienteApi() {
             title: 'API con error',
             message: (status) => `La API respondio con HTTP ${status}.`
           },
-          retry: retryApi,
+          retry: { intentos: 0 },
           silenciarUnreachable: silenciarDuranteArranque(),
           silenciarTimeout: silenciarDuranteArranque(),
           silenciarServerError: silenciarDuranteArranque()

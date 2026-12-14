@@ -19,6 +19,7 @@ import { construirRecoveryBundle, construirRecoveryManifest, verificarRecoveryMa
 import { resolverNumeroPaginasPlantilla } from '../../domain/resolverNumeroPaginasPlantilla.js';
 import { obtenerPreviewArchivadoValidado } from '../../domain/previewArchivado.js';
 import { extraerPreguntasUsadasMapaOmr, resolverOmrTemplateId } from '../../domain/templateCanonico.js';
+import { esPoolTematicoDeReactivos } from '../../domain/politicaCapacidadReactivos.js';
 import { validarPdfConsolidadoLote, validarPdfIndividualLote } from '../../domain/validacionLotePdf.js';
 import {
   construirEncabezadoPdf,
@@ -522,6 +523,7 @@ async function generarExamenesLoteUseCaseInterno(params: {
   const numeroPaginas = esExtraordinarioArchivado
     ? resolverPaginasObjetivoPreferidas(docenteDb, 'extraordinario')
     : resolverNumeroPaginasPlantilla(plantilla as { numeroPaginas?: unknown; tipo?: unknown });
+  const omisionesPorCapacidadPermitidas = esExtraordinarioArchivado || esPoolTematicoDeReactivos(plantilla);
   const preguntasBase = mapearPreguntasBase(preguntasDb);
   const bookletConfigPlantilla = (plantillaParaGeneracion.bookletConfig ?? {}) as Record<string, unknown>;
   const omrTemplateId = resolverOmrTemplateId(plantilla.omrConfig?.examTemplateId);
@@ -789,6 +791,14 @@ async function generarExamenesLoteUseCaseInterno(params: {
             ordenOpcionesPorPregunta: varianteCompartida.mapaVariante.ordenOpcionesPorPregunta
           };
           render = await generarPdfExamen({ ...parametrosRender, preguntas: preguntasCandidatas, mapaVariante });
+        }
+        if (render.preguntasRestantes > 0 && !omisionesPorCapacidadPermitidas) {
+          throw new ErrorAplicacion(
+            'CONJUNTO_FIJO_NO_CABE',
+            `El conjunto fijo omite ${render.preguntasRestantes} reactivo(s) en el presupuesto de ${numeroPaginas} páginas. Ajusta la selección o la plantilla antes de generar el lote.`,
+            409,
+            { preguntasNoIncluidasPorCapacidad: render.preguntasRestantes, reactivosDisponibles: preguntasBaseLote.length, numeroPaginas }
+          );
         }
         let preguntasPersistidas = preguntasCandidatas;
         const mapaVarianteUsada = construirMapaVarianteUsadaDesdeOmr(mapaVariante, render.mapaOmr);

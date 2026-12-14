@@ -105,6 +105,15 @@ function leerPoliticaOmr(envDir: string) {
   return { version, contractId, displayLabel };
 }
 
+function resolverDirectorioEnv(): string {
+  if (process.env.EVALUAPRO_E2E_BUILD !== '1') return path.resolve(__dirname, '..', '..');
+  const configured = String(process.env.E2E_ENV_DIR || '').trim();
+  if (!configured || !path.isAbsolute(configured)) {
+    throw new Error('El build E2E requiere E2E_ENV_DIR aislado.');
+  }
+  return path.resolve(configured);
+}
+
 function pluginPublicoWindowsSeguro(): Plugin {
   const publicDir = path.resolve(__dirname, 'public');
   return {
@@ -141,15 +150,16 @@ export function validarGoogleBuild(env: Record<string, string>) {
 }
 
 export default defineConfig(({ mode }) => {
-  const envDir = path.resolve(__dirname, '..', '..');
+  const sourceRoot = path.resolve(__dirname, '..', '..');
+  const envDir = resolverDirectorioEnv();
   const env = loadEnv(mode, envDir, '');
   const modoRuntime = String(env.VITE_EVALUAPRO_MODE || env.EVALUAPRO_MODE || (mode === 'development' ? 'dev' : mode === 'test' ? 'test' : 'prod')).trim().toLowerCase();
   const esDesarrollo = modoRuntime === 'dev';
   const esPruebas = modoRuntime === 'test';
   validarGoogleBuild(env);
-  const { appVersion, displayVersion, hubVersion, appName, developerName } = leerMetaApp(envDir);
+  const { appVersion, displayVersion, hubVersion, appName, developerName } = leerMetaApp(sourceRoot);
   const buildMarker = leerBuildMarker();
-  const omrPolicy = leerPoliticaOmr(envDir);
+  const omrPolicy = leerPoliticaOmr(sourceRoot);
   const developerNameResolved = String(env.EVALUAPRO_DEVELOPER_NAME || developerName || 'Equipo EvaluaPro');
   const developerRoleResolved = String(env.EVALUAPRO_DEVELOPER_ROLE || 'Desarrollo');
   const httpsConfig = resolverHttps(env);

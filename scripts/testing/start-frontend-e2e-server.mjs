@@ -20,7 +20,9 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { assertE2ESandboxPath } from './e2e-sandbox.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -41,20 +43,38 @@ const safeDestino = destino.replace(/[^a-z0-9_-]/gi, '-');
 const outDir = `dist-e2e-${safeDestino}-${process.pid}-${Date.now()}`;
 const buildRoot = String(process.env.E2E_FRONTEND_BUILD_ROOT || '').trim();
 const outPath = buildRoot ? path.join(path.resolve(buildRoot), outDir) : path.join(frontendDir, outDir);
+const scratchRoot = String(process.env.E2E_SCRATCH_ROOT || '').trim();
+const runId = String(process.env.E2E_RUN_ID || '').trim();
+const envDir = String(process.env.E2E_ENV_DIR || '').trim();
+if (buildRoot) {
+  if (!scratchRoot || !runId || !envDir) throw new Error('El build frontend E2E requiere sandbox marcado y E2E_ENV_DIR.');
+  assertE2ESandboxPath({ root: scratchRoot, runId, targetPath: path.resolve(buildRoot) });
+  fs.mkdirSync(buildRoot, { recursive: false });
+  assertE2ESandboxPath({ root: scratchRoot, runId, targetPath: path.resolve(envDir) });
+  assertE2ESandboxPath({ root: scratchRoot, runId, targetPath: path.resolve(buildRoot, outDir) });
+}
 let activeProcess = null;
 
 const npmCommand = process.platform === 'win32' ? process.execPath : 'npm';
 const npmPrefix = process.platform === 'win32'
   ? [path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')]
   : [];
-const env = {
-  ...process.env,
-  VITE_APP_DESTINO: destino,
-  VITE_DISABLE_PWA: '1'
-};
+const env = { ...process.env };
+if (buildRoot) {
+  for (const key of Object.keys(env)) {
+    if (key.startsWith('VITE_')) delete env[key];
+  }
+  env.DOTENV_CONFIG_PATH = path.join(scratchRoot, 'e2e-empty.env');
+  env.VITE_EVALUAPRO_MODE = 'test';
+  if (process.env.VITE_PORTAL_BASE_URL) env.VITE_PORTAL_BASE_URL = process.env.VITE_PORTAL_BASE_URL;
+  if (process.env.VITE_API_BASE_URL) env.VITE_API_BASE_URL = process.env.VITE_API_BASE_URL;
+}
+env.VITE_APP_DESTINO = destino;
+env.VITE_DISABLE_PWA = '1';
 
 function cleanOutput() {
   try {
+    if (buildRoot) assertE2ESandboxPath({ root: scratchRoot, runId, targetPath: outPath });
     fs.rmSync(outPath, { recursive: true, force: true });
   } catch {
     // La limpieza es best-effort; nunca oculta el resultado del proceso E2E.
@@ -75,7 +95,7 @@ process.once('SIGTERM', () => {
 
 const npmArgs = ['-C', frontendDir];
 
-const build = spawn(npmCommand, [...npmPrefix, ...npmArgs, 'run', 'build', '--', '--outDir', outPath], {
+const build = spawn(npmCommand, [...npmPrefix, ...npmArgs, 'run', 'build', '--', '--outDir', outPath, ...(buildRoot ? ['--mode', 'test'] : [])], {
   stdio: 'inherit',
   shell: false,
   env

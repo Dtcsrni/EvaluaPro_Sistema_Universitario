@@ -479,7 +479,7 @@ export function PanelExportacionCalificaciones({
                     onClick={() => setMostrarSecretoCicloHtml((visible) => !visible)}
                   ><Icono nombre="ojo" size={18} /></button>
                 </div>
-                <small id="calificaciones-html-clave-ayuda">Mínimo 20 caracteres; se recomienda uno aleatorio de 32 o más. Guárdalo de forma segura: no se conserva en EvaluaPro y debes volver a escribirlo para actualizar sin cambiar las claves. Si lo cambias, tendrás que redistribuir las nuevas claves.</small>
+                <small id="calificaciones-html-clave-ayuda">Mínimo 20 caracteres; se recomienda uno aleatorio de 32 o más. Guárdalo de forma segura: no se conserva en Xadiva Pro y debes volver a escribirlo para actualizar sin cambiar las claves. Si lo cambias, tendrás que redistribuir las nuevas claves.</small>
                 {errorSecretoCicloHtml && (
                   <div id="calificaciones-html-clave-error">
                     <InlineMensaje tipo="error">Escribe un secreto de al menos 20 caracteres para generar las claves individuales.</InlineMensaje>
@@ -489,7 +489,7 @@ export function PanelExportacionCalificaciones({
             )}
             {!puedeCalificar && (
               <InlineMensaje tipo="warning">
-                Tu cuenta no tiene el permiso requerido para generar reportes de calificaciones. Solicita acceso a la persona administradora de EvaluaPro.
+                Tu cuenta no tiene el permiso requerido para generar reportes de calificaciones. Solicita acceso a la persona administradora de Xadiva Pro.
               </InlineMensaje>
             )}
             <div className="calif-deck-card__btn-group calif-deck-card__btn-group--reports">
@@ -506,8 +506,8 @@ export function PanelExportacionCalificaciones({
           </form>
           <section className="calif-template-export" aria-labelledby="calificaciones-plantilla-heading">
             <h4 id="calificaciones-plantilla-heading">Completar una lista existente</h4>
-            <p className="nota">Antes, revisa cada examen pregunta por pregunta y valida sus respuestas frente a la clave y variante. Guarda en EvaluaPro solo la calificación ya validada; esta exportación utiliza únicamente calificaciones persistidas en EvaluaPro. Si una respuesta o clave queda en duda, resuélvela antes de guardar y exportar.</p>
-            <p className="nota">Selecciona una lista con el formato académico de EvaluaPro. Se relaciona por matrícula exacta y solo se actualizan celdas de entrada; las fórmulas y la plantilla original se conservan.</p>
+            <p className="nota">Antes, revisa cada examen pregunta por pregunta y valida sus respuestas frente a la clave y variante. Guarda en Xadiva Pro solo la calificación ya validada; esta exportación utiliza únicamente calificaciones persistidas en Xadiva Pro. Si una respuesta o clave queda en duda, resuélvela antes de guardar y exportar.</p>
+            <p className="nota">Selecciona una lista con el formato académico de Xadiva Pro. Se relaciona por matrícula exacta y solo se actualizan celdas de entrada; las fórmulas y la plantilla original se conservan.</p>
             <label className="campo" htmlFor="calificaciones-plantilla-xlsx">Plantilla XLSX del curso</label>
             <input
               id="calificaciones-plantilla-xlsx"
@@ -533,7 +533,7 @@ export function PanelExportacionCalificaciones({
               <dl aria-label="Vista previa de exportación de lista">
                 <div><dt>Alumnos coincidentes por matrícula</dt><dd>{previewPlantilla.alumnosCoincidentes} de {previewPlantilla.alumnosEnPeriodo}</dd></div>
                 <div><dt>Calificaciones disponibles para completar</dt><dd>{previewPlantilla.calificacionesActualizables}</dd></div>
-                <div><dt>Campos sin dato actual en EvaluaPro</dt><dd>{previewPlantilla.camposSinDatoEnEvaluaPro}</dd></div>
+                <div><dt>Campos sin dato actual en Xadiva Pro</dt><dd>{previewPlantilla.camposSinDatoEnEvaluaPro}</dd></div>
                 {previewPlantilla.celdasProtegidasPorFormula > 0 && <div><dt>Celdas calculadas protegidas</dt><dd>{previewPlantilla.celdasProtegidasPorFormula}</dd></div>}
               </dl>
             )}

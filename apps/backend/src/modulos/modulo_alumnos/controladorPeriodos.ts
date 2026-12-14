@@ -20,9 +20,10 @@ function validarAdminDev() {
   }
 }
 
-function parsearQueryActivo(valor: unknown): boolean | null {
+function parsearQueryActivo(valor: unknown): boolean | 'todos' | null {
   if (valor === undefined || valor === null) return null;
   const texto = String(valor).trim().toLowerCase();
+  if (texto === 'todos') return 'todos';
   if (!texto) return null;
   if (texto === '1' || texto === 'true' || texto === 'si' || texto === 'sí') return true;
   if (texto === '0' || texto === 'false' || texto === 'no') return false;
@@ -34,13 +35,14 @@ function parsearQueryActivo(valor: unknown): boolean | null {
  */
 export async function listarPeriodos(req: SolicitudDocente, res: Response) {
   const docenteId = obtenerDocenteId(req);
-  const activo = parsearQueryActivo(req.query.activo) ?? true;
+  const filtroActivo = parsearQueryActivo(req.query.activo);
+  const activo = filtroActivo ?? true;
   const limite = Number(req.query.limite ?? 0);
 
   const query: any = {
     where: {
       docenteId,
-      activo
+      ...(activo === 'todos' ? {} : { activo })
     },
     orderBy: {
       createdAt: 'desc'

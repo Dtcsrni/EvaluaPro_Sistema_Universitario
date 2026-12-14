@@ -21,6 +21,10 @@ describe('PWA frontend contracts', () => {
 
     expect(docente.id).toBe('/pwa/evaluapro/docente');
     expect(alumno.id).toBe('/pwa/evaluapro/alumno');
+    expect(docente.name).toBe('Plataforma Docente - Xadiva Pro');
+    expect(alumno.name).toBe('Portal Alumno - Xadiva Pro');
+    expect(docente.short_name).toBe('Xadiva Pro Docente');
+    expect(alumno.short_name).toBe('Xadiva Pro Alumno');
     expect(docente.id).not.toBe(alumno.id);
     expect(docente.x_evaluapro.destino).toBe('docente');
     expect(alumno.x_evaluapro.destino).toBe('alumno');

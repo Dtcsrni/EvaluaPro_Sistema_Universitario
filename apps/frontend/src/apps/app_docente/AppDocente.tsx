@@ -55,7 +55,13 @@ const SeccionAsistencias = lazy(() => import('./SeccionAsistencias').then(({ Sec
 const SeccionTemarios = lazy(() => import('./SeccionTemarios').then(({ SeccionTemarios: modulo }) => ({ default: modulo })));
 const SeccionPlantillas = lazy(() => import('./SeccionPlantillas').then(({ SeccionPlantillas: modulo }) => ({ default: modulo })));
 const SeccionSincronizacion = lazy(() => import('./SeccionSincronizacion').then(({ SeccionSincronizacion: modulo }) => ({ default: modulo })));
-export function AppDocente({ googleClientId, onReintentarGoogle }: { googleClientId?: string; onReintentarGoogle?: () => Promise<boolean> } = {}) {
+export function AppDocente({
+  googleClientId,
+  onGoogleClientIdChange
+}: {
+  googleClientId?: string;
+  onGoogleClientIdChange?: (clientId: string) => void;
+} = {}) {
   const montadoRef = useRef(true);
   const recargarCapacidadesRef = useRef<(() => Promise<boolean>) | null>(null);
   const solicitudSolicitudesRef = useRef(0);
@@ -226,64 +232,80 @@ export function AppDocente({ googleClientId, onReintentarGoogle }: { googleClien
       requiereRegistroInicial: true
     };
 
-    const cargarCapacidades = async (intento = 0): Promise<boolean> => {
-      try {
-        const respuesta = await clienteApi.obtener<{
-          capacidadesIntegraciones?: {
-            oauthGoogleBackend?: boolean;
-            oauthGoogleDesktopBackend?: boolean;
-            snapshotGoogleDisponible?: boolean;
-            classroomBackend?: boolean;
-            smtpBackend?: boolean;
-            requireGoogleOAuth?: boolean;
-            passwordLoginAllowed?: boolean;
-            primerUso?: boolean;
-            requiereRegistroInicial?: boolean;
-          };
-        }>('/autenticacion/capacidades-integraciones');
-        if (!activo) return false;
-        const caps = respuesta?.capacidadesIntegraciones;
-        setErrorConsultaCapacidades(false);
-        setCapacidadesIntegraciones({
-          oauthGoogleBackend: Boolean(caps?.oauthGoogleBackend),
-          oauthGoogleDesktopBackend: Boolean(caps?.oauthGoogleDesktopBackend),
-          snapshotGoogleDisponible: Boolean(caps?.snapshotGoogleDisponible),
-          classroomBackend: Boolean(caps?.classroomBackend),
-          smtpBackend: Boolean(caps?.smtpBackend),
-          requireGoogleOAuth: Boolean(caps?.requireGoogleOAuth),
-          passwordLoginAllowed: caps?.passwordLoginAllowed !== false,
-          primerUso: Boolean(caps?.primerUso),
-          requiereRegistroInicial: Boolean(caps?.requiereRegistroInicial)
-        });
-        return Boolean(caps?.oauthGoogleBackend || caps?.oauthGoogleDesktopBackend);
-      } catch {
-        if (!activo) return false;
-        if (intento < 5) {
-          const esperaMs = Math.min(500 * (intento + 1), 2500);
-          await new Promise((resolve) => window.setTimeout(resolve, esperaMs));
-          return cargarCapacidades(intento + 1);
+    let solicitudCapacidadesEnCurso: Promise<boolean> | null = null;
+    let ultimaConsultaAutomaticaCapacidades: number | null = null;
+
+    const cargarCapacidades = (automaticaPorReconectar = false, manual = false): Promise<boolean> => {
+      if (solicitudCapacidadesEnCurso) return solicitudCapacidadesEnCurso;
+      const ahora = Date.now();
+      if (automaticaPorReconectar) {
+        if (ultimaConsultaAutomaticaCapacidades !== null && ahora - ultimaConsultaAutomaticaCapacidades < 60_000) {
+          return Promise.resolve(false);
         }
-        setErrorConsultaCapacidades(true);
-        setCapacidadesIntegraciones(fallback);
-        return false;
+        ultimaConsultaAutomaticaCapacidades = ahora;
       }
+
+      const solicitud = (async (): Promise<boolean> => {
+        try {
+          const respuesta = await clienteApi.obtener<{
+            capacidadesIntegraciones?: {
+              oauthGoogleBackend?: boolean;
+              oauthGoogleDesktopBackend?: boolean;
+              snapshotGoogleDisponible?: boolean;
+              classroomBackend?: boolean;
+              smtpBackend?: boolean;
+              requireGoogleOAuth?: boolean;
+              passwordLoginAllowed?: boolean;
+              primerUso?: boolean;
+              requiereRegistroInicial?: boolean;
+              googleOauthClientId?: string;
+            };
+          }>('/autenticacion/capacidades-integraciones', { retry: manual ? undefined : { intentos: 0 } });
+          if (!activo) return false;
+          const caps = respuesta?.capacidadesIntegraciones;
+          setErrorConsultaCapacidades(false);
+          const clientId = String(caps?.googleOauthClientId || '').trim();
+          if (clientId) onGoogleClientIdChange?.(clientId);
+          setCapacidadesIntegraciones({
+            oauthGoogleBackend: Boolean(caps?.oauthGoogleBackend),
+            oauthGoogleDesktopBackend: Boolean(caps?.oauthGoogleDesktopBackend),
+            snapshotGoogleDisponible: Boolean(caps?.snapshotGoogleDisponible),
+            classroomBackend: Boolean(caps?.classroomBackend),
+            smtpBackend: Boolean(caps?.smtpBackend),
+            requireGoogleOAuth: Boolean(caps?.requireGoogleOAuth),
+            passwordLoginAllowed: caps?.passwordLoginAllowed !== false,
+            primerUso: Boolean(caps?.primerUso),
+            requiereRegistroInicial: Boolean(caps?.requiereRegistroInicial)
+          });
+          return Boolean(caps?.oauthGoogleBackend || caps?.oauthGoogleDesktopBackend);
+        } catch {
+          if (!activo) return false;
+          setErrorConsultaCapacidades(true);
+          setCapacidadesIntegraciones(fallback);
+          return false;
+        }
+      })();
+      solicitudCapacidadesEnCurso = solicitud;
+      return solicitud.finally(() => {
+        if (solicitudCapacidadesEnCurso === solicitud) solicitudCapacidadesEnCurso = null;
+      });
     };
 
-    recargarCapacidadesRef.current = () => cargarCapacidades();
+    recargarCapacidadesRef.current = () => cargarCapacidades(false, true);
     void cargarCapacidades();
+    const alVolverOnline = () => {
+      if (navigator.onLine) void cargarCapacidades(true);
+    };
+    window.addEventListener('online', alVolverOnline);
     return () => {
       activo = false;
+      window.removeEventListener('online', alVolverOnline);
       recargarCapacidadesRef.current = null;
     };
-  }, []);
+  }, [onGoogleClientIdChange]);
   const reintentarGoogle = useCallback(async () => {
-    const [clientId, capacidades] = await Promise.allSettled([
-      onReintentarGoogle?.() ?? Promise.resolve(false),
-      recargarCapacidadesRef.current?.() ?? Promise.resolve(false)
-    ]);
-    return (clientId.status === 'fulfilled' && clientId.value) ||
-      (capacidades.status === 'fulfilled' && capacidades.value);
-  }, [onReintentarGoogle]);
+    return await (recargarCapacidadesRef.current?.() ?? Promise.resolve(false));
+  }, []);
   useEffect(() => {
     if (!docenteIdSincronizacion || !sesionComprobada) {
       setEstadoLease(null);

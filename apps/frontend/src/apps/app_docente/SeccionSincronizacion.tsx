@@ -16,7 +16,10 @@ import { SeccionLeaseSincronizacion, type EstadoLeaseUI } from './SeccionLeaseSi
 import { SeccionSincronizacionEquipos } from './SeccionSincronizacionEquipos';
 import { SeccionPublicar, type CodigoAccesoMetadata } from './SeccionPublicar';
 import type { Periodo, Plantilla, Pregunta, Alumno, RegistroSincronizacion, RespuestaSyncPull, RespuestaSyncPush } from './tipos';
-import { useEstadoSincronizacion } from './hooks/useEstadoSincronizacion';
+import {
+  INTERVALO_AUTOACTUALIZACION_SINCRONIZACION_MS,
+  useEstadoSincronizacion
+} from './hooks/useEstadoSincronizacion';
 import { formatearFechaSincronizacion, normalizarEstadoSincronizacion } from './sincronizacionUtils';
 
 export function SeccionSincronizacion({
@@ -89,7 +92,7 @@ export function SeccionSincronizacion({
     | { mensaje?: string; checksumSha256?: string; conteos?: Record<string, number> }
   >;
   onExportarLocal: (payload: { metodo: MetodoInstantaneaLocal; credencial?: string }) => Promise<{ archivo: Blob; nombreArchivo: string; checksumSha256: string; exportadoEn: string; conteos: { baseDatosBytes: number; archivos: number; archivosBytes: number } }>;
-  onImportarLocal: (payload: { cuerpo: Uint8Array }) => Promise<{ mensaje?: string; checksumSha256?: string; conteos?: { baseDatosBytes: number; archivos: number; archivosBytes: number }; requiereReinicioSesion?: boolean }>;
+  onImportarLocal: (payload: { cuerpo: Blob }) => Promise<{ mensaje?: string; checksumSha256?: string; conteos?: { baseDatosBytes: number; archivos: number; archivosBytes: number }; requiereReinicioSesion?: boolean }>;
   estadoLease: EstadoLeaseUI | null;
   onAdquirirLease: () => Promise<EstadoLeaseUI>;
   onActualizarEstadoLease?: () => Promise<boolean>;
@@ -120,7 +123,11 @@ export function SeccionSincronizacion({
     setAutoRefresh,
     setFiltroHistorial,
     refrescarEstado
-  } = useEstadoSincronizacion({ ultimaActualizacionDatos, limite: 12, autoRefreshMs: 45_000 });
+  } = useEstadoSincronizacion({
+    ultimaActualizacionDatos,
+    limite: 12,
+    autoRefreshMs: INTERVALO_AUTOACTUALIZACION_SINCRONIZACION_MS
+  });
 
   const resumenDatos = useMemo(
     () => ({
@@ -256,7 +263,7 @@ export function SeccionSincronizacion({
                   checked={autoRefresh}
                   onChange={(e) => setAutoRefresh(e.target.checked)}
                 />
-                Auto-actualizar (45s)
+                Auto-actualizar (1 min)
               </label>
             </div>
           </div>

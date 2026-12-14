@@ -155,7 +155,7 @@ function GoogleDesktopLogin({ onCredential, onStart }: { onCredential: (credenti
       setEstado('El acceso de Google tardó demasiado. Inicia uno nuevo.');
       setEstadoEsError(true);
     } catch {
-      setEstado('No se pudo iniciar el acceso con Google. Comprueba que EvaluaPro esté conectado e inténtalo otra vez.');
+      setEstado('No se pudo iniciar el acceso con Google. Comprueba que Xadiva Pro esté conectado e inténtalo otra vez.');
       setEstadoEsError(true);
     } finally {
       if (flowId) {
@@ -301,7 +301,7 @@ export function SeccionAutenticacion({
     try {
       const recuperado = await onReintentarGoogle?.();
       if (!recuperado) {
-        setDiagnosticoGoogle('No se pudo confirmar la disponibilidad del inicio de sesión con Google. Revisa la conexión con EvaluaPro e inténtalo de nuevo.');
+        setDiagnosticoGoogle('No se pudo confirmar la disponibilidad del inicio de sesión con Google. Revisa la conexión con Xadiva Pro e inténtalo de nuevo.');
       }
     } catch {
       setDiagnosticoGoogle('No se pudo consultar la configuración de Google. Verifica la conexión con el backend e inténtalo de nuevo.');
@@ -614,11 +614,11 @@ export function SeccionAutenticacion({
       <header className="auth-portal__topbar">
         <div className="auth-portal__brand">
           <div className="auth-portal__logo">
-            <img src="/favicon-docente.svg" alt="EvaluaPro" className="auth-portal__brand-img" />
+            <img src="/favicon-docente.svg" alt="Xadiva Pro" className="auth-portal__brand-img" />
           </div>
           <div>
             <h1 className="auth-portal__title">Plataforma Docente</h1>
-            <span className="auth-portal__subtitle">EvaluaPro · Sistema Universitario</span>
+            <span className="auth-portal__subtitle">Xadiva Pro · Sistema Universitario</span>
           </div>
         </div>
         <div className="auth-portal__top-actions">
@@ -739,7 +739,7 @@ export function SeccionAutenticacion({
               </div>
               <div className="auth-feature-pill__body">
                 <strong>Almacenamiento local</strong>
-                <p>La base de datos de EvaluaPro se guarda en SQLite en este equipo.</p>
+                <p>La base de datos de Xadiva Pro se guarda en SQLite en este equipo.</p>
               </div>
             </div>
           </div>
@@ -818,7 +818,7 @@ export function SeccionAutenticacion({
                 <InlineMensaje tipo="info">
                   Google no está habilitado. {passwordDisponible
                     ? 'Usa el formulario para ingresar.'
-                    : 'Contacta a la persona administradora de EvaluaPro.'}
+                    : 'Contacta a la persona administradora de Xadiva Pro.'}
                 </InlineMensaje>
               )}
               {googleTemporalmenteNoDisponible && (
@@ -922,7 +922,7 @@ export function SeccionAutenticacion({
               )}
               {esDev && googleBackendNoDisponible && (
                 <p className="nota nota--mt" role="status">
-                  Google está visible, pero el servicio local no reporta su configuración OAuth. Revisa el archivo de configuración instalado y reinicia EvaluaPro.
+                  Google está visible, pero el servicio local no reporta su configuración OAuth. Revisa el archivo de configuración instalado y reinicia Xadiva Pro.
                 </p>
               )}
               {passwordDisponible && (

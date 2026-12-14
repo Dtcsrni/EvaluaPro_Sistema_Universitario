@@ -47,8 +47,9 @@ test('la cobertura diferencial de la política de autocalificación OMR seleccio
     '--coverage',
     'tests/omr.politicaAutoCalificacion.test.ts',
     'tests/calificacion.omr.local.test.ts',
-    'tests/omr.tv4.synthetic.metrics.test.ts'
+    'tests/omr.etapaScoring.fallback.test.ts'
   ]);
+  assert.ok(!plan.args.includes('tests/omr.tv4.synthetic.metrics.test.ts'));
   assert.ok(plan.args.includes('tests/omr.etapaScoring.fallback.test.ts'));
   assert.ok(plan.args.includes('tests/integracion/evaluaciones.modulo.test.ts'));
   assert.ok(plan.args.includes('--coverage.include=src/modulos/modulo_escaneo_omr/politicaAutoCalificacionOmr.ts'));
