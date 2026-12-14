@@ -5,6 +5,8 @@
  * Limites: Mantener contrato y comportamiento observable del modulo.
  */
 import request from 'supertest';
+import JSZip from 'jszip';
+import { crearPlantilla } from '../utils/plantillaCalificacionesXlsx.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { crearApp } from '../../src/app.js';
 import { prisma } from '../../src/infraestructura/baseDatos/sqlite.js';
@@ -233,6 +235,19 @@ describe('contratos de seguridad y observabilidad de lista academica', () => {
     expect(consultaP1.body.filas).toEqual(expect.arrayContaining([
       expect.objectContaining({ alumnoId: escenario.alumnoId, examenPrimerParcialLista: '4.67', examenPrimerParcialListaVersion: 1 })
     ]));
+    const exportada = await request(app)
+      .post('/api/analiticas/calificaciones-xlsx/plantilla/descargar')
+      .query({ periodoId: escenario.periodoId })
+      .set(escenario.auth)
+      .attach('archivo', await crearPlantilla('CUH512410168'), 'lista.xlsx')
+      .buffer(true)
+      .parse(parsearBinario)
+      .expect(200);
+    const resultado = await JSZip.loadAsync(exportada.body);
+    const hojaExportada = await resultado.file('xl/worksheets/sheet1.xml')?.async('string');
+    expect(hojaExportada).toContain('<x:c r="AM11" s="39"><x:v>4.67</x:v></x:c>');
+    expect(hojaExportada).toContain('<x:f>SUM(AJ11,AK11)</x:f>');
+
     const historialCapturaP1 = await request(app)
       .get(`/api/analiticas/lista-academica/calificaciones/historial?periodoId=${encodeURIComponent(escenario.periodoId)}&alumnoId=${encodeURIComponent(escenario.alumnoId)}&componente=${encodeURIComponent('Exámen 1er Parcial')}`)
       .set(escenario.auth)
