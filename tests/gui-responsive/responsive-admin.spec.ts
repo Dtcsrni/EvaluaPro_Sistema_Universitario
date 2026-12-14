@@ -142,7 +142,7 @@ test.describe('GUI responsive e2e · admin negocio', () => {
       // El panel de negocio refresca datos de forma periódica; la UI visible es la condición estable.
       await page.goto('/', { waitUntil: 'domcontentloaded' });
 
-      await expect(page.getByText(/Panel de Negocio EvaluaPro/i)).toBeVisible();
+      await expect(page.getByText(/Panel de Negocio Xadiva Pro/i)).toBeVisible();
       await expect(page.getByRole('navigation', { name: /Vistas del panel de negocio/i })).toBeVisible();
       await expect(page.getByText(/Cómo operar/i)).toBeVisible();
 
