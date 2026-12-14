@@ -4,7 +4,7 @@ Corte del 14 de diciembre de 2026 · [SPEC-186](specs/SPEC-186_integracion_incre
 
 [Plan UX/UI por pantalla](PLAN_UX_PANTALLAS.md) · [SPEC-187](specs/SPEC-187_ux_por_pantalla.spec.md)
 
-**Siguiente paso** — Verificar F01 en modo de solo lectura. Si el equipo no inicia, atender F10 o F09 según el fallo. Con acceso confirmado, comprobar la detección de F11 sin descargar y continuar con F06 sobre una evaluación ficticia y comprobar persistencia, cálculo y exportación de una nota manual. En paralelo, P0.1 protege los cambios locales antes de incorporarlos. El PR de limpieza, los respaldos antiguos y el número de archivos de una rama no condicionan estas comprobaciones.
+**Siguiente paso** — Verificar F01 en modo de solo lectura. Si el equipo no inicia, atender F10 o F09 según el fallo. Con acceso confirmado, comprobar la detección de F11 sin descargar y continuar con F09 y verificar la reversión ante un fallo de salud posterior al reemplazo. En paralelo, P0.1 protege los cambios locales antes de incorporarlos. El PR de limpieza, los respaldos antiguos y el número de archivos de una rama no condicionan estas comprobaciones.
 
 ## Prioridad de servicio
 
@@ -47,7 +47,7 @@ Atender primero cualquier riesgo confirmado de pérdida de datos, acceso indebid
 | F09 | Actualización y recuperación · candidato de prueba con respaldo y versión previa conocida | Restaurar el estado anterior sin reinstalar dos veces el Hub. Verificar MSI, datos, arranque y próxima detección. | [SPEC-176](specs/SPEC-176_actualizacion-sin-bloqueos-de-apphost.spec.md) · [SPEC-084](specs/SPEC-084_transaccion-payload-instalador.spec.md) · [SPEC-086](specs/SPEC-086_identidad-y-readiness-app-host.spec.md) · [SPEC-091](specs/SPEC-091_actualizacion_app_y_installer_hub.spec.md) | INT-3b4e03b2 | en revisión |
 | F02 | Recuperar un lote existente · F01 y lote de prueba | Archivar desde la interfaz, consultar por API, restaurar y volver a abrir. Conservar identificador, PDF, páginas y estado tras reintento. Comprobar paginación y denegación sin cambios. | [SPEC-070](specs/SPEC-070_api_first_automatizacion_docente.spec.md) · [SPEC-068](specs/SPEC-068_generacion_lotes_pdf_integridad.spec.md) · [SPEC-085](specs/SPEC-085_reintentos-seguros-flujos-api.spec.md) | INT-5a3a04ef | cerrada |
 | F03 | Periodo, grupo y alumnado · F01 | Crear o seleccionar un grupo de prueba. Conciliar matrícula e identificador del alumno en lista y asistencia. Rechazar cruces entre periodos y duplicados. | [SPEC-038](specs/SPEC-038_alumnos_roster_management.spec.md) · [SPEC-039](specs/SPEC-039_asistencias_seguimiento.spec.md) · [SPEC-070](specs/SPEC-070_api_first_automatizacion_docente.spec.md) | Validar en main | cerrada |
-| F06 | Calificación manual y listas · F03 y evaluación de prueba | Guardar una nota autorizada, releerla tras recargar y comprobar el cálculo y la exportación. Conservar fórmulas y no duplicar revisiones. Debe funcionar sin OMR ni Classroom. | [SPEC-075](specs/SPEC-075_rehidratacion_y_origen_calificacion_manual.spec.md) · [SPEC-098](specs/SPEC-098_trazabilidad_calificaciones_historial_classroom.spec.md) · [SPEC-153](specs/SPEC-153_exportar_calificaciones_a_plantilla_existente.spec.md) | Validar en main | en revisión |
+| F06 | Calificación manual y listas · F03 y evaluación de prueba | Guardar una nota autorizada, releerla tras recargar y comprobar el cálculo y la exportación. Conservar fórmulas y no duplicar revisiones. Debe funcionar sin OMR ni Classroom. | [SPEC-075](specs/SPEC-075_rehidratacion_y_origen_calificacion_manual.spec.md) · [SPEC-098](specs/SPEC-098_trazabilidad_calificaciones_historial_classroom.spec.md) · [SPEC-153](specs/SPEC-153_exportar_calificaciones_a_plantilla_existente.spec.md) | Validar en main | cerrada |
 | F04 | Banco y plantilla · F01 | Versionar un reactivo, validar la clave y previsualizar la plantilla. Conservar la versión de exámenes ya emitidos. Una clave inválida debe impedir la emisión. | [SPEC-061](specs/SPEC-061_banco_reactivos_ia_versionado.spec.md) · [SPEC-152](specs/SPEC-152_verificacion-semantica-claves-reactivos.spec.md) · [SPEC-070](specs/SPEC-070_api_first_automatizacion_docente.spec.md) | Validar en main | pendiente |
 | F05 | Generación y entrega de PDF · F02, F03 y F04 | Emitir un lote y recuperar el mismo documento tras interrupción. Verificar folios, QR y reserva de engrapado interior en extraordinarios según REQ-005 de SPEC-068. | [SPEC-068](specs/SPEC-068_generacion_lotes_pdf_integridad.spec.md) · [SPEC-073](specs/SPEC-073_examenes_extraordinarios.spec.md) · [SPEC-070](specs/SPEC-070_api_first_automatizacion_docente.spec.md) | INT-5a3a04ef | pendiente |
 | F07 | Lectura OMR y revisión · F05 y F06 | Probar un lote completo y otro incompleto. QR ajeno, firma inválida o páginas faltantes deben impedir el cierre automático. Revisar la excepción sin escribir una nota implícita. | [SPEC-182](specs/SPEC-182_catalogo_decisiones_y_cierre_seguro_omr.spec.md) · [SPEC-044](specs/SPEC-044_calificaciones_motor_omr.spec.md) · [SPEC-185](specs/SPEC-185_seleccion_modular_omr.spec.md) | INT-09d38ea8, INT-0389f8a2, INT-5c79d9d8 | pendiente |
@@ -92,7 +92,15 @@ Validación parcial sobre el árbol de `main` en `d330bd69`. Pasaron 25 pruebas 
 
 El contrato en `listaAcademicaContratos.test.ts` guarda por API, relee desde SQLite y descarga una plantilla sintética. El XLSX conserva el mismo 4,67, el estilo de la celda y la fórmula contigua. Pasaron los 21 casos de integración y plantilla.
 
-E2E en Tezkatli con Edge, SQLite temporal y datos ficticios. Pasó el guardado desde Calificaciones, la recarga y la reapertura del mismo alumno por matrícula. El campo volvió a mostrar 4,67 y el endpoint de descarga escribió 4,67 en la plantilla, conservando la fórmula y el estilo de celda. Falta verificar la descarga iniciada desde el panel de reportes. SPEC-075 y SPEC-153.
+E2E en Tezkatli con Edge, SQLite temporal y datos ficticios. Pasó el guardado desde Calificaciones, la recarga y la reapertura del mismo alumno por matrícula. El campo volvió a mostrar 4,67 y el endpoint de descarga escribió 4,67 en la plantilla, conservando la fórmula y el estilo de celda. SPEC-075 y SPEC-153.
+
+SHA: b16c8975 · SPEC-075, SPEC-153 REQ-010 · Tezkatli.
+
+habilitada: Edge guardó la nota ficticia 4,67 y volvió a mostrarla tras recargar y abrir el alumno por matrícula.
+
+estandarizada: el panel exigió revisar la plantilla antes de descargar, mostró una matrícula coincidente y descargó el XLSX con 4,67, fórmula y estilo conservados.
+
+estabilizada: el contrato de API verificó que repetir la solicitud conserva la versión y que la exportación relee el valor persistido. Las pruebas usaron SQLite temporal y datos ficticios.
 
 ## Cola de integración y mantenimiento
 
