@@ -203,6 +203,7 @@ jobs:
         env:
           TARGET_VERSION: ${{ steps.resolve_version.outputs.target }}
           SOURCE_SHA: ${{ steps.candidate.outputs.sha }}
+          EVIDENCE_DIR: ${{ steps.resolve_candidate.outputs.evidence_dir }}
         shell: bash
         run: |
           set -euo pipefail
@@ -210,6 +211,8 @@ jobs:
           node scripts/release/installer-release-manifest.mjs --manifest=dist/installer/EvaluaPro-release-manifest.json
           test -s dist/installer/docente-local/EvaluaPro-InstallerHub-docente-local-v"$TARGET_VERSION".exe
           test -s dist/installer/docente-local/EvaluaPro-InstallerHub-docente-local-v"$TARGET_VERSION".exe.sha256
+
+          node scripts/release/check-tezkatli-release-evidence.mjs "$EVIDENCE_DIR/tezkatli-rollback.json" dist/installer/EvaluaPro-release-manifest.json "dist/installer/docente-local/EvaluaPro-InstallerHub-docente-local-v$TARGET_VERSION.exe"
 
       - name: Configurar Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
