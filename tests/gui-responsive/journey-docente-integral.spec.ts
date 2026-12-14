@@ -340,6 +340,32 @@ test.describe('Journey docente integral visual', () => {
     expect(sesion?.periodoId).toBe(periodo._id);
     expect(sesion?.grupo).toBe('Grupo A');
 
+    // SPEC-038 REQ-001 y SPEC-039 REQ-004. La matrícula identifica al alumno dentro de la materia.
+    const alta = { matricula, nombreCompleto: 'Otro alumno', correo: 'otro@prueba.test', grupo: 'Grupo A' };
+    const duplicado = await request.post(`${apiBase}/alumnos`, {
+      headers: auth, data: { ...alta, periodoId: periodo._id }
+    });
+    expect(duplicado.status()).toBe(409);
+    const otraMateria = await request.post(`${apiBase}/periodos`, {
+      headers: auth, data: { nombre: 'Otro periodo de prueba', fechaInicio: '2026-01-01', fechaFin: '2026-12-31', grupos: ['Grupo A'] }
+    });
+    expect(otraMateria.status()).toBe(201);
+    const otroPeriodoId = (await otraMateria.json()).periodo._id;
+    const otraAlta = await request.post(`${apiBase}/alumnos`, {
+      headers: auth, data: { ...alta, periodoId: otroPeriodoId }
+    });
+    expect(otraAlta.status()).toBe(201);
+    const otroId = (await otraAlta.json()).alumno._id;
+    expect(otroId).not.toBe(alumno._id);
+    const rutaRegistros = `${apiBase}/asistencias/sesiones/${sesion._id}/registros`;
+    const cruce = await request.post(rutaRegistros, {
+      headers: auth, data: { registros: [{ alumnoId: alumno._id, estado: 'F' }, { alumnoId: otroId, estado: 'F' }] }
+    });
+    expect(cruce.status()).toBe(400);
+    const trasRechazo = await request.get(rutaRegistros, { headers: auth });
+    expect(trasRechazo.status()).toBe(200);
+    expect((await trasRechazo.json()).registros).toEqual([]);
+
     const marcarFalta = page.getByRole('button', { name: 'Marcar a ' + nombreCompletoAlumno + ' como Falta', exact: true });
     await expect(marcarFalta).toBeVisible();
     await marcarFalta.scrollIntoViewIfNeeded();

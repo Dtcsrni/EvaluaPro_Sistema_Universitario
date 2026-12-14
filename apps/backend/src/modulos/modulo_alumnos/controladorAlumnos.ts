@@ -48,6 +48,23 @@ export async function obtenerAlumno(req: SolicitudDocente, res: Response) {
   res.json({ alumno });
 }
 
+async function validarPeriodoDocente(periodoId: string, docenteId: string) {
+  const periodo = await prisma.periodo.findFirst({
+    where: { id: periodoId, docenteId }, select: { id: true }
+  });
+  if (!periodo) {
+    throw new ErrorAplicacion('PERIODO_NO_ENCONTRADO', 'Materia no encontrada', 404);
+  }
+}
+
+function traducirConflictoMatricula(error: unknown): never {
+  // La restricción única (periodoId, matricula) también cubre altas simultáneas.
+  if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') {
+    throw new ErrorAplicacion('MATRICULA_DUPLICADA', 'La matrícula ya está registrada en esta materia.', 409);
+  }
+  throw error;
+}
+
 /**
  * Crea un alumno asociado al docente autenticado.
  */
@@ -55,12 +72,7 @@ export async function crearAlumno(req: SolicitudDocente, res: Response) {
   const docenteId = obtenerDocenteId(req);
   const { periodoId, matricula, nombres, apellidos, nombreCompleto, correo, grupo, activo } = req.body;
 
-  const periodo = await prisma.periodo.findFirst({
-    where: { id: periodoId, docenteId }
-  });
-  if (!periodo) {
-    throw new ErrorAplicacion('PERIODO_NO_ENCONTRADO', 'Materia no encontrada', 404);
-  }
+  await validarPeriodoDocente(periodoId, docenteId);
 
   const alumno = await prisma.alumno.create({
     data: {
@@ -74,7 +86,7 @@ export async function crearAlumno(req: SolicitudDocente, res: Response) {
       ordenLista: await obtenerSiguienteOrdenLista(periodoId),
       activo: typeof activo === 'boolean' ? activo : true
     }
-  });
+  }).catch(traducirConflictoMatricula);
 
   res.status(201).json({ alumno });
 }
@@ -205,6 +217,8 @@ export async function actualizarAlumno(req: SolicitudDocente, res: Response) {
 
   const { periodoId, matricula, nombres, apellidos, nombreCompleto, correo, grupo, activo } = req.body as Record<string, any>;
 
+  if (periodoId !== alumno.periodoId) await validarPeriodoDocente(periodoId, docenteId);
+
   const actualizado = await prisma.alumno.update({
     where: { id: alumnoId },
     data: {
@@ -217,7 +231,7 @@ export async function actualizarAlumno(req: SolicitudDocente, res: Response) {
       grupo: grupo !== undefined ? grupo : undefined,
       activo: typeof activo === 'boolean' ? activo : undefined
     }
-  });
+  }).catch(traducirConflictoMatricula);
 
   res.json({ alumno: actualizado });
 }
