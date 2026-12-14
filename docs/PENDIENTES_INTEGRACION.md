@@ -4,7 +4,7 @@ Corte del 14 de diciembre de 2026 · [SPEC-186](specs/SPEC-186_integracion_incre
 
 [Plan UX/UI por pantalla](PLAN_UX_PANTALLAS.md) · [SPEC-187](specs/SPEC-187_ux_por_pantalla.spec.md)
 
-**Siguiente paso** — Verificar F01 en modo de solo lectura. Si el equipo no inicia, atender F10 o F09 según el fallo. Con acceso confirmado, comprobar la detección de F11 sin descargar y continuar con F03 sobre un grupo ficticio y conciliar matrícula, identificador y asistencia. En paralelo, P0.1 protege los cambios locales antes de incorporarlos. El PR de limpieza, los respaldos antiguos y el número de archivos de una rama no condicionan estas comprobaciones.
+**Siguiente paso** — Verificar F01 en modo de solo lectura. Si el equipo no inicia, atender F10 o F09 según el fallo. Con acceso confirmado, comprobar la detección de F11 sin descargar y continuar con F06 sobre una evaluación ficticia y comprobar persistencia, cálculo y exportación de una nota manual. En paralelo, P0.1 protege los cambios locales antes de incorporarlos. El PR de limpieza, los respaldos antiguos y el número de archivos de una rama no condicionan estas comprobaciones.
 
 ## Prioridad de servicio
 
@@ -46,7 +46,7 @@ Atender primero cualquier riesgo confirmado de pérdida de datos, acceso indebid
 | F11 | Actualizador automático · F01 e instalación compatible | Detectar solo versiones válidas del repositorio oficial. Posponer, descargar con acción explícita, aplicar con autorización y verificar la versión efectiva después del reinicio. | [SPEC-091](specs/SPEC-091_actualizacion_app_y_installer_hub.spec.md) · [SPEC-184](specs/SPEC-184_firma_privada_xadiva_pro.spec.md) · [SPEC-176](specs/SPEC-176_actualizacion-sin-bloqueos-de-apphost.spec.md) | INT-7f1d023b | en revisión |
 | F09 | Actualización y recuperación · candidato de prueba con respaldo y versión previa conocida | Restaurar el estado anterior sin reinstalar dos veces el Hub. Verificar MSI, datos, arranque y próxima detección. | [SPEC-176](specs/SPEC-176_actualizacion-sin-bloqueos-de-apphost.spec.md) · [SPEC-084](specs/SPEC-084_transaccion-payload-instalador.spec.md) · [SPEC-086](specs/SPEC-086_identidad-y-readiness-app-host.spec.md) · [SPEC-091](specs/SPEC-091_actualizacion_app_y_installer_hub.spec.md) | INT-3b4e03b2 | en revisión |
 | F02 | Recuperar un lote existente · F01 y lote de prueba | Archivar desde la interfaz, consultar por API, restaurar y volver a abrir. Conservar identificador, PDF, páginas y estado tras reintento. Comprobar paginación y denegación sin cambios. | [SPEC-070](specs/SPEC-070_api_first_automatizacion_docente.spec.md) · [SPEC-068](specs/SPEC-068_generacion_lotes_pdf_integridad.spec.md) · [SPEC-085](specs/SPEC-085_reintentos-seguros-flujos-api.spec.md) | INT-5a3a04ef | cerrada |
-| F03 | Periodo, grupo y alumnado · F01 | Crear o seleccionar un grupo de prueba. Conciliar matrícula e identificador del alumno en lista y asistencia. Rechazar cruces entre periodos y duplicados. | [SPEC-038](specs/SPEC-038_alumnos_roster_management.spec.md) · [SPEC-039](specs/SPEC-039_asistencias_seguimiento.spec.md) · [SPEC-070](specs/SPEC-070_api_first_automatizacion_docente.spec.md) | Validar en main | pendiente |
+| F03 | Periodo, grupo y alumnado · F01 | Crear o seleccionar un grupo de prueba. Conciliar matrícula e identificador del alumno en lista y asistencia. Rechazar cruces entre periodos y duplicados. | [SPEC-038](specs/SPEC-038_alumnos_roster_management.spec.md) · [SPEC-039](specs/SPEC-039_asistencias_seguimiento.spec.md) · [SPEC-070](specs/SPEC-070_api_first_automatizacion_docente.spec.md) | Validar en main | cerrada |
 | F06 | Calificación manual y listas · F03 y evaluación de prueba | Guardar una nota autorizada, releerla tras recargar y comprobar el cálculo y la exportación. Conservar fórmulas y no duplicar revisiones. Debe funcionar sin OMR ni Classroom. | [SPEC-075](specs/SPEC-075_rehidratacion_y_origen_calificacion_manual.spec.md) · [SPEC-098](specs/SPEC-098_trazabilidad_calificaciones_historial_classroom.spec.md) · [SPEC-153](specs/SPEC-153_exportar_calificaciones_a_plantilla_existente.spec.md) | Validar en main | pendiente |
 | F04 | Banco y plantilla · F01 | Versionar un reactivo, validar la clave y previsualizar la plantilla. Conservar la versión de exámenes ya emitidos. Una clave inválida debe impedir la emisión. | [SPEC-061](specs/SPEC-061_banco_reactivos_ia_versionado.spec.md) · [SPEC-152](specs/SPEC-152_verificacion-semantica-claves-reactivos.spec.md) · [SPEC-070](specs/SPEC-070_api_first_automatizacion_docente.spec.md) | Validar en main | pendiente |
 | F05 | Generación y entrega de PDF · F02, F03 y F04 | Emitir un lote y recuperar el mismo documento tras interrupción. Verificar folios, QR y reserva de engrapado interior en extraordinarios según REQ-005 de SPEC-068. | [SPEC-068](specs/SPEC-068_generacion_lotes_pdf_integridad.spec.md) · [SPEC-073](specs/SPEC-073_examenes_extraordinarios.spec.md) · [SPEC-070](specs/SPEC-070_api_first_automatizacion_docente.spec.md) | INT-5a3a04ef | pendiente |
@@ -75,6 +75,16 @@ estandarizada: restauración sin sesión rechazada con 401 y PDF archivado con 4
 
 estabilizada: `journey-docente-integral.spec.ts` sustituye la respuesta de archivo confirmado por un 503. El reintento desde la interfaz reutiliza la solicitud y la auditoría contiene exactamente un archivo y una restauración.
 
+
+### F03
+
+SHA: 5073be57 · SPEC-038 REQ-001 y SPEC-039 REQ-004, REQ-007 · 2026-12-14 · Validación local del código, pendiente de distribución.
+
+habilitada: `journey-docente-integral.spec.ts` verificó el mismo identificador y matrícula en el grupo y el pase de lista tras recargar, con dos materias que comparten matrícula.
+
+estandarizada: `alumnosEdicion.test.ts` verificó 409 al duplicar matrícula en alta y edición y 404 al intentar transferir a una materia de otro docente. Se conserva el padrón.
+
+estabilizada: el envío con un alumno de otro periodo devolvió 400 sin registros parciales. La captura válida posterior persistió al reabrir. `asistencia.reglas.test.ts` también verificó rechazo atómico entre grupos.
 
 ## Cola de integración y mantenimiento
 
