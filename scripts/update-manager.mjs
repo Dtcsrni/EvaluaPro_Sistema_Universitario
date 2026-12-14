@@ -620,7 +620,7 @@ export function createUpdateManager(opts = {}) {
 
       installerApplied = true;
       const start = await startTasks(runningBefore);
-      const health = await healthCheck();
+      const health = await healthCheck(runningBefore);
       const nextVersion = String(state.availableHubVersion || state.availableVersion || getCurrentVersion());
       const postInstallIssues = [
         !start?.ok ? String(start?.error || 'No se pudo reiniciar el stack después de actualizar.') : '',

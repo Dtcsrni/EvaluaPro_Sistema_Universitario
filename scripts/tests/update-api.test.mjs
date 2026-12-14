@@ -29,6 +29,18 @@ test('SPEC-091 REQ-005: omitir sincronización no acredita un respaldo local', a
   assert.match(resultado.details.join(' '), /sin respaldo local verificado/i);
 });
 
+test('SPEC-091 REQ-008: salud posterior exige el portal que estaba activo antes del reemplazo', async () => {
+  const launcher = fs.readFileSync(path.join(root, 'scripts', 'launcher-dashboard.mjs'), 'utf8');
+  const inicio = launcher.indexOf('async function healthCheckAfterUpdate(');
+  const fin = launcher.indexOf('\nconst updateManager', inicio);
+  assert.ok(inicio >= 0 && fin > inicio);
+  const crear = new Function('readInstallationManifest', 'requiresLocalPortal', 'collectHealth', 'runningTasks', 'mode',
+    launcher.slice(inicio, fin) + '\nreturn healthCheckAfterUpdate;');
+  const comprobar = crear(() => ({}), () => true, async () => ({ apiDocente: { ok: true }, apiPortal: { ok: false } }), () => [], 'prod');
+  assert.deepEqual(await comprobar(['prod', 'portal']), { ok: false, error: 'Portal no saludable tras actualización.' });
+  assert.deepEqual(await comprobar(['prod']), { ok: true });
+});
+
 test('el update local bloquea el instalador si no valida firma del mismo editor del Hub', () => {
   const launcher = fs.readFileSync(path.join(root, 'scripts', 'launcher-dashboard.mjs'), 'utf8');
   const verifierPath = path.join(root, 'scripts', 'verify-update-installer-signature.ps1');

@@ -1814,13 +1814,13 @@ async function runInstallerForUpdate(filePath, { checkedHash, checkOnly = false 
   return { ok: true, restartRequired: result.code === 3010, restartInitiated: result.code === 1641 };
 }
 
-async function healthCheckAfterUpdate() {
+async function healthCheckAfterUpdate(runningBefore = []) {
   const manifest = readInstallationManifest();
   const requirePortal = requiresLocalPortal(manifest);
   const services = await collectHealth();
-  const running = runningTasks();
-  const expectsApi = running.includes('dev') || running.includes('prod') || mode === 'dev' || mode === 'prod';
-  const expectsPortal = requirePortal && running.includes('portal');
+  const expected = new Set([...runningBefore, ...runningTasks()]);
+  const expectsApi = expected.has('dev') || expected.has('prod') || mode === 'dev' || mode === 'prod';
+  const expectsPortal = requirePortal && expected.has('portal');
   if (expectsApi && !services?.apiDocente?.ok) {
     return { ok: false, error: 'API docente no saludable tras actualización.' };
   }

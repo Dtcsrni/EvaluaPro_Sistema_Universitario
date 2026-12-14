@@ -324,7 +324,8 @@ test('apply ejecuta preflight -> stop -> install -> start -> health', async () =
       calls.push('start');
       return { ok: true };
     },
-    healthCheck: async () => {
+    healthCheck: async (runningBefore) => {
+      assert.deepEqual(runningBefore, ['dev']);
       calls.push('health');
       return { ok: true };
     }

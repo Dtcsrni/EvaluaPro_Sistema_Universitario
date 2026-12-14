@@ -70,3 +70,4 @@ La actualizacion debe seguir funcionando sin Classroom, portal, dashboard visibl
 
 - En Tezkatli se restauró una instantánea v2 sintética en SQLite temporal. Se verificaron la relación entre alumno y materia, el adjunto y las claves foráneas. Una copia alterada se rechazó y conservó el estado previo. La prueba fue `sincronizacion.snapshot.test.ts`.
 - Desactivar la sincronización deja `backupOk` en falso. El contrato está en `update-api.test.mjs`. Sigue pendiente producir y comprobar un respaldo restaurable como parte de la actualización de Windows.
+- La verificación posterior conserva las expectativas de los servicios activos antes del reemplazo. Si el portal local se detiene y no vuelve a estar saludable, la actualización registra un fallo aunque la API docente responda. El caso falló antes del cambio y pasó en `update-api.test.mjs`.
