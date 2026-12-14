@@ -22,6 +22,7 @@ import { X509Certificate, randomUUID } from 'node:crypto';
 import { spawn, spawnSync, execSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { createUpdateManager } from './update-manager.mjs';
+import { createUpdateSqliteBackup, resolveUpdateSqlitePath } from './backup-update-sqlite.mjs';
 import { PUERTOS_RUNTIME } from './runtime-profiles.mjs';
 import { DASHBOARD_REFRESH_DEFAULTS, normalizarIntervalosRefrescoDashboard } from './dashboard-refresh-policy.mjs';
 
@@ -1744,6 +1745,21 @@ async function runSyncPreflightForUpdate() {
   };
 }
 
+async function runPreflightForUpdate() {
+  const sync = await runSyncPreflightForUpdate();
+  const manifest = readInstallationManifest();
+  if (!sync.ok || manifest.installation?.installed !== true || manifest.installation?.flavor !== 'docente-local') return sync;
+  try {
+    const localAppData = process.env.LOCALAPPDATA;
+    if (!localAppData || !path.isAbsolute(localAppData)) throw new Error('LocalAppData no disponible.');
+    const databasePath = resolveUpdateSqlitePath(readEnvFile());
+    const backupPath = await createUpdateSqliteBackup(databasePath, localAppData);
+    return { ...sync, details: [...sync.details, `Copia SQLite íntegra en %LOCALAPPDATA%/${path.basename(path.dirname(backupPath))}/evaluapro.db`] };
+  } catch {
+    return { ...sync, ok: false, backupOk: false, error: 'No se pudo crear y verificar la copia local de SQLite antes de actualizar.' };
+  }
+}
+
 async function stopTasksForUpdate() {
   const runningBefore = runningTasks();
   for (const task of runningBefore) {
@@ -1851,7 +1867,7 @@ const updateManager = createUpdateManager({
   logger: (message) => logSystem(`[update] ${message}`, 'system'),
   getCurrentVersion: readHubVersion,
   getCurrentAppVersion: () => readAppVersionMetadata().version,
-  preflightSync: runSyncPreflightForUpdate,
+  preflightSync: runPreflightForUpdate,
   stopTasks: stopTasksForUpdate,
   startTasks: startTasksAfterUpdate,
   runInstaller: runInstallerForUpdate,

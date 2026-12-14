@@ -41,6 +41,33 @@ test('SPEC-091 REQ-008: salud posterior exige el portal que estaba activo antes 
   assert.deepEqual(await comprobar(['prod']), { ok: true });
 });
 
+test('SPEC-091 REQ-005: una instalación docente exige copia SQLite aunque no sincronice', async () => {
+  const launcher = fs.readFileSync(path.join(root, 'scripts', 'launcher-dashboard.mjs'), 'utf8');
+  const inicio = launcher.indexOf('async function runPreflightForUpdate(');
+  const fin = launcher.indexOf('async function stopTasksForUpdate(', inicio);
+  assert.ok(inicio >= 0 && fin > inicio);
+  const crear = new Function('runSyncPreflightForUpdate', 'readInstallationManifest', 'process', 'path',
+    'resolveUpdateSqlitePath', 'readEnvFile', 'createUpdateSqliteBackup', launcher.slice(inicio, fin) + 'return runPreflightForUpdate;');
+  const raiz = path.resolve('qa-localappdata');
+  const db = path.join(raiz, 'fixture.db');
+  const sync = { ok: true, backupOk: false, details: ['Sin sincronización'] };
+  function comprobar(copiar) {
+    return crear(async () => sync, () => ({ installation: { installed: true, flavor: 'docente-local' } }),
+      { env: { LOCALAPPDATA: raiz } }, path, config => config.db, () => ({ db }), copiar)();
+  }
+  const correcto = await comprobar(async (origen, destino) => {
+    assert.equal(origen, db);
+    assert.equal(destino, raiz);
+    return path.join(raiz, 'sqlite-update-prueba', 'evaluapro.db');
+  });
+  assert.equal(correcto.ok, true);
+  assert.match(correcto.details.at(-1), /sqlite-update-prueba/);
+  assert.equal(correcto.backupOk, false, 'la copia de SQLite no certifica un respaldo completo');
+  const fallido = await comprobar(async () => { throw new Error('Sin espacio'); });
+  assert.equal(fallido.ok, false);
+  assert.match(fallido.error, /copia local de SQLite/);
+});
+
 test('el update local bloquea el instalador si no valida firma del mismo editor del Hub', () => {
   const launcher = fs.readFileSync(path.join(root, 'scripts', 'launcher-dashboard.mjs'), 'utf8');
   const verifierPath = path.join(root, 'scripts', 'verify-update-installer-signature.ps1');

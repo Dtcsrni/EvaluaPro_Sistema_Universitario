@@ -36,6 +36,15 @@ export async function createUpdateSqliteBackup(sourcePath, privateBackupRoot) {
   }
 }
 
+export function resolveUpdateSqlitePath(config) {
+  const url = String(config.BACKEND_DATABASE_URL || config.DATABASE_URL || '').trim();
+  const sqlitePath = url.startsWith('file:') ? url.slice(5).split('?')[0] : '';
+  if (!sqlitePath || !path.isAbsolute(sqlitePath) || /^(?:[\\/]{2})/.test(sqlitePath)) {
+    throw new Error('La instalación no indica una ruta SQLite local absoluta para respaldar.');
+  }
+  return path.normalize(sqlitePath);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const [sourcePath, privateBackupRoot, ...extra] = process.argv.slice(2);
   if (!sourcePath || !privateBackupRoot || extra.length || !path.isAbsolute(sourcePath) || !path.isAbsolute(privateBackupRoot)) {
