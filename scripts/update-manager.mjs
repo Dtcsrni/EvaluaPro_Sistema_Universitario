@@ -619,16 +619,19 @@ export function createUpdateManager(opts = {}) {
       if (!install?.ok) throw new Error(String(install?.error || 'Instalador devolvió error.'));
 
       installerApplied = true;
-      const start = await startTasks(runningBefore);
-      const health = await healthCheck(runningBefore);
+      const windowsRestartPending = Boolean(install.restartRequired || install.restartInitiated);
+      if (!windowsRestartPending) {
+        const start = await startTasks(runningBefore);
+        const health = await healthCheck(runningBefore);
+        const postInstallIssues = [
+          !start?.ok ? String(start?.error || 'No se pudo reiniciar el stack después de actualizar.') : '',
+          !health?.ok ? String(health?.error || 'La validación de salud post-update falló.') : ''
+        ].filter(Boolean);
+        if (postInstallIssues.length) throw new Error(postInstallIssues.join(' '));
+      }
       const nextVersion = String(state.availableHubVersion || state.availableVersion || getCurrentVersion());
-      const postInstallIssues = [
-        !start?.ok ? String(start?.error || 'No se pudo reiniciar el stack después de actualizar.') : '',
-        !health?.ok ? String(health?.error || 'La validación de salud post-update falló.') : ''
-      ].filter(Boolean);
-      if (postInstallIssues.length && !install.restartRequired) throw new Error(postInstallIssues.join(' '));
       setState({
-        state: install.restartRequired || install.restartInitiated ? 'restart-required' : 'idle',
+        state: windowsRestartPending ? 'restart-required' : 'idle',
         restartRequired: Boolean(install.restartRequired),
         restartInitiated: Boolean(install.restartInitiated),
         currentVersion: nextVersion,
@@ -639,7 +642,7 @@ export function createUpdateManager(opts = {}) {
         notes: '',
         diffSummary: null,
         preflight,
-        lastError: postInstallIssues.join(' '),
+        lastError: '',
         _assetUrl: '',
         _shaUrl: '',
         _diffSummaryUrl: '',

@@ -373,13 +373,14 @@ test('apply conserva el éxito del instalador cuando Windows solicita reinicio',
     preflightSync: async () => ({ ok: true }),
     stopTasks: async () => ({ ok: true, runningBefore: ['prod'] }),
     runInstaller: async () => ({ ok: true, restartRequired: true }),
-    startTasks: async () => ({ ok: true }),
-    healthCheck: async () => ({ ok: true })
+    startTasks: async () => { assert.fail('El reinicio de Windows aún está pendiente'); },
+    healthCheck: async () => { assert.fail('La salud se comprueba después del reinicio'); }
   });
   manager.setAvailableForTest({ version: '1.1.0', assetUrl: 'data:application/octet-stream;base64,WA==' });
   await manager.download();
   const status = await manager.apply();
   assert.equal(status.state, 'restart-required');
+  assert.equal(status.lastError, '');
   assert.equal(status.restartRequired, true);
   assert.equal(status.currentVersion, '1.1.0');
 });
@@ -392,13 +393,14 @@ test('apply informa cuando el instalador ya inició el reinicio de Windows', asy
     preflightSync: async () => ({ ok: true }),
     stopTasks: async () => ({ ok: true, runningBefore: ['prod'] }),
     runInstaller: async () => ({ ok: true, restartInitiated: true }),
-    startTasks: async () => ({ ok: true }),
-    healthCheck: async () => ({ ok: true })
+    startTasks: async () => { assert.fail('El reinicio de Windows aún está pendiente'); },
+    healthCheck: async () => { assert.fail('La salud se comprueba después del reinicio'); }
   });
   manager.setAvailableForTest({ version: '1.1.0', assetUrl: 'data:application/octet-stream;base64,WA==' });
   await manager.download();
   const status = await manager.apply();
   assert.equal(status.state, 'restart-required');
+  assert.equal(status.lastError, '');
   assert.equal(status.restartRequired, false);
   assert.equal(status.restartInitiated, true);
 });
