@@ -468,7 +468,7 @@ test('Navegación de tareas de Sincronización es directa y accesible en móvil 
   await expect(syncGuide).toBeVisible();
   expect(await syncGuide.evaluate((guide) => guide.parentElement?.classList.contains('item-glass'))).toBe(false);
   await expect(historyPanel.getByText('Mostrando 1 de 1 eventos recientes consultados')).toBeVisible();
-  const autoRefresh = historyPanel.getByLabel('Auto-actualizar (45s)');
+  const autoRefresh = historyPanel.getByLabel('Auto-actualizar (1 min)');
   await expect(autoRefresh).toBeVisible();
   const autoRefreshLayout = await autoRefresh.evaluate((input) => {
     const label = input.closest('label')!;
@@ -1611,8 +1611,8 @@ test('audita fallback de conexión Classroom cuando el navegador bloquea el popu
   await nav.locator('#navegacion-docente-movil').selectOption({ label: 'Classroom' });
   const panel = page.locator('section.cuenta-panel').filter({ has: page.getByRole('heading', { name: 'Google Classroom' }) });
   await expect(panel.getByText('Cuenta Classroom no conectada')).toBeVisible();
-  await expect(panel.getByText(/Autoriza con la misma cuenta que usas en EvaluaPro/)).toBeVisible();
-  await expect(panel.getByText('Cuenta de inicio en EvaluaPro')).toBeVisible();
+  await expect(panel.getByText(/Autoriza con la misma cuenta que usas en Xadiva Pro/)).toBeVisible();
+  await expect(panel.getByText('Cuenta de inicio en Xadiva Pro')).toBeVisible();
   const correoLogin = panel.locator('.classroom-login-identity > strong');
   await expect(correoLogin).toHaveText('classroom@example.invalid');
   await expect(correoLogin).toHaveCSS('overflow-wrap', 'normal');
@@ -1698,7 +1698,7 @@ test('audita fallback de conexión Classroom cuando el navegador bloquea el popu
   const panelSinPermiso = page.locator('section.cuenta-panel').filter({ has: page.getByRole('heading', { name: 'Google Classroom' }) });
   await expect(panelSinPermiso.getByText(/no tiene permiso para vincular Google Classroom/i)).toBeVisible();
   await expect(panelSinPermiso.getByRole('button', { name: 'Conectar Google Classroom' })).toHaveCount(0);
-  await expect(panelSinPermiso.getByText(/Autoriza con la misma cuenta que usas en EvaluaPro/i)).toHaveCount(0);
+  await expect(panelSinPermiso.getByText(/Autoriza con la misma cuenta que usas en Xadiva Pro/i)).toHaveCount(0);
   const correoSinPermiso = panelSinPermiso.locator('.classroom-login-identity > strong');
   const dimensionesCorreo = await correoSinPermiso.evaluate((element) => ({
     texto: element.textContent,
@@ -1906,7 +1906,7 @@ test('audita Entrega con datos sintéticos y reinicia la búsqueda al cambiar ma
   await page.route('**/api/autenticacion/capacidades-integraciones', async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
   });
-  await page.route('**/api/periodos?activo=1', async (route) => {
+  await page.route('**/api/periodos?activo=todos', async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ periodos: [
       { _id: 'periodo-entrega-1', nombre: 'Química 2026-A', activo: true },
       { _id: 'periodo-entrega-2', nombre: 'Física 2026-A', activo: true }
@@ -3030,7 +3030,7 @@ test.describe('GUI responsive e2e · docente', () => {
       await expect(page.getByRole('heading', { name: 'Accesos del escritorio', exact: true })).toBeVisible();
       await expect(page.getByText('docente-demo@evaluapro.local')).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Seguridad de acceso' })).toBeVisible();
-      await expect(page.getByRole('status').filter({ hasText: 'Falta un método para confirmar el cambio: contraseña local o Google vinculado. Pide a quien administra EvaluaPro que revise tu acceso.' })).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: 'Falta un método para confirmar el cambio: contraseña local o Google vinculado. Pide a quien administra Xadiva Pro que revise tu acceso.' })).toBeVisible();
       await expect(page.getByRole('form', { name: 'Cambiar contraseña' })).toHaveCount(0);
       await expect(page.getByRole('heading', { name: 'PDF institucional' })).toBeVisible();
       await expect(page.locator('.cuenta-sincronizacion .estado-chip')).not.toHaveText('Consultando');
@@ -3272,7 +3272,7 @@ test.describe('GUI responsive e2e · docente', () => {
     await expect(enlaceActualizaciones).toBeVisible();
     await enlaceActualizaciones.focus();
     await page.keyboard.press('Enter');
-    const encabezadoActualizaciones = page.getByRole('heading', { name: 'Buscar actualizaciones de EvaluaPro' });
+    const encabezadoActualizaciones = page.getByRole('heading', { name: 'Buscar actualizaciones de Xadiva Pro' });
     await expect(encabezadoActualizaciones).toBeFocused();
     const cajaEncabezadoActualizaciones = await encabezadoActualizaciones.boundingBox();
     expect(cajaEncabezadoActualizaciones?.y).toBeGreaterThanOrEqual(0);
@@ -3401,8 +3401,7 @@ test.describe('GUI responsive e2e · docente', () => {
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
         return;
       }
-      const archivadas = new URL(route.request().url()).searchParams.get('activo') === '0';
-      const periodo = archivadas ? {
+      const periodos = [{
         _id: 'periodo-archivado-dummy',
         nombre: 'Historia del Arte — 1B',
         fechaInicio: '2026-01-12',
@@ -3411,7 +3410,7 @@ test.describe('GUI responsive e2e · docente', () => {
         createdAt: '2025-12-18T12:00:00.000Z',
         archivadoEn: '2026-06-21T12:00:00.000Z',
         resumenArchivado: { alumnos: 18, bancoPreguntas: 42, plantillas: 2, calificaciones: 18 }
-      } : {
+      }, {
         _id: 'periodo-activo-dummy',
         nombre: 'Álgebra Lineal — 2A',
         fechaInicio: '2026-08-10',
@@ -3419,8 +3418,8 @@ test.describe('GUI responsive e2e · docente', () => {
         grupos: ['2A', '2B'],
         activo: true,
         createdAt: '2026-08-01T12:00:00.000Z'
-      };
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ periodos: [periodo] }) });
+      }];
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ periodos }) });
     });
     await page.route('**/api/asistencias/sesiones**', async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sesiones: [] }) });
@@ -5832,7 +5831,7 @@ test.describe('GUI responsive e2e · docente', () => {
     await expect(estadoScanFallidoSinCodigo.getByText('Ver código técnico para soporte')).toHaveCount(0);
     const artefactosOmr = page.getByRole('group', { name: 'Capturas o PDF' });
     await expect(artefactosOmr).toBeVisible();
-    await expect(page.getByRole('group', { name: 'PDF generado del lote (opcional si EvaluaPro no conserva el original)' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'PDF generado del lote (opcional si Xadiva Pro no conserva el original)' })).toBeVisible();
     const botonSeleccionarCapturas = page.getByRole('button', { name: 'Seleccionar capturas o PDF' });
     const botonSeleccionarReferencia = page.getByRole('button', { name: 'Seleccionar PDF generado del lote' });
     await expect(botonSeleccionarCapturas).toBeVisible();
@@ -6677,7 +6676,7 @@ test.describe('GUI responsive e2e · docente', () => {
     await expect(buscarEvidencias).toHaveAttribute('placeholder', 'Alumno o actividad');
     await expect(buscarEvidencias).toHaveAccessibleDescription('También puedes buscar por matrícula, nota o estado.');
     await expect(screen.getByText('Mostrando 2 de 2 estudiantes')).toBeVisible();
-    await expect(screen.getByLabel('Alumno de EvaluaPro para Ana Alumna de Prueba')).toHaveAccessibleDescription('Destino actual: Ana Alumna de Prueba · matrícula DUMMY-001');
+    await expect(screen.getByLabel('Alumno de Xadiva Pro para Ana Alumna de Prueba')).toHaveAccessibleDescription('Destino actual: Ana Alumna de Prueba · matrícula DUMMY-001');
     await expect(screen.getByText('Destino actual: Ana Alumna de Prueba · matrícula DUMMY-001')).toBeVisible();
     await expect(screen.getByText('Aún sin vincular. Elige el expediente local correspondiente.')).toBeVisible();
     const tablaEvidencias = screen.locator('.classroom-evidencias-table');
@@ -6817,7 +6816,7 @@ test.describe('GUI responsive e2e · docente', () => {
     await pantallaCursos.getByLabel('Materia local destino').selectOption(periodoId);
     const reintentarCursos = pantallaCursos.getByRole('button', { name: 'Reintentar consulta de cursos' });
     await expect(reintentarCursos).toBeVisible({ timeout: 15_000 });
-    await expect(pantallaCursos.getByRole('alert')).toHaveText('No se pudieron consultar los cursos de Google Classroom. Verifica la conexión con EvaluaPro e inténtalo de nuevo.');
+    await expect(pantallaCursos.getByRole('alert')).toHaveText('No se pudieron consultar los cursos de Google Classroom. Verifica la conexión con Xadiva Pro e inténtalo de nuevo.');
     await expect(pantallaCursos.getByText('No hay cursos activos disponibles. Revisa la conexión en Classroom o vuelve a cargar la sección.')).toHaveCount(0);
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 844 });
@@ -6857,7 +6856,7 @@ test.describe('GUI responsive e2e · docente', () => {
     await pantallaRoster.getByLabel('Curso de Classroom').selectOption(cursoId);
     const reintentarRoster = pantallaRoster.getByRole('button', { name: 'Reintentar consulta de estudiantes' });
     await expect(reintentarRoster).toBeVisible({ timeout: 15_000 });
-    await expect(pantallaRoster.getByRole('alert')).toHaveText('No se pudo consultar la vinculación de estudiantes. Verifica la conexión con EvaluaPro e inténtalo de nuevo.');
+    await expect(pantallaRoster.getByRole('alert')).toHaveText('No se pudo consultar la vinculación de estudiantes. Verifica la conexión con Xadiva Pro e inténtalo de nuevo.');
     await expect(pantallaRoster.getByText('No hay estudiantes disponibles en el curso seleccionado.')).toHaveCount(0);
     for (const theme of ['light', 'dark']) {
       await page.setViewportSize({ width: 320, height: 844 });
@@ -8031,7 +8030,7 @@ test.describe('GUI responsive e2e · docente', () => {
       // Ir directo a /acceso para evitar el redirect de react-router
       await page.goto('/acceso', { waitUntil: 'domcontentloaded' });
 
-      await expect(page.getByRole('heading', { name: /Bienvenido a EvaluaPro|Plataforma Docente|Ingresar|Crear cuenta/i }).first()).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole('heading', { name: /Bienvenido a Xadiva Pro|Plataforma Docente|Ingresar|Crear cuenta/i }).first()).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole('textbox', { name: 'Correo (obligatorio)' })).toHaveAttribute('required', '');
       await expect(page.getByRole('textbox', { name: 'Contraseña (obligatoria)' })).toHaveAttribute('required', '');
       await expect(page.getByText('(obligatorio)')).toBeVisible();
@@ -8888,10 +8887,10 @@ test.describe('GUI responsive e2e · docente', () => {
       });
     });
     await page.route('**/api/periodos**', async (route) => {
-      const archived = new URL(route.request().url()).searchParams.get('activo') === '0';
-      const periodos = archived
-        ? [{ _id: 'materia-archivada-e2e', nombre: 'Materia anterior E2E', activo: false, grupos: ['3A'] }]
-        : [{ _id: 'materia-nueva-e2e', nombre: 'Materia nueva E2E', activo: true, grupos: [] }];
+      const periodos = [
+        { _id: 'materia-archivada-e2e', nombre: 'Materia anterior E2E', activo: false, grupos: ['3A'] },
+          { _id: 'materia-nueva-e2e', nombre: 'Materia nueva E2E', activo: true, grupos: [] }
+      ];
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ periodos }) });
     });
     await page.route('**/api/alumnos**', async (route) => {

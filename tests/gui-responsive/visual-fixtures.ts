@@ -187,6 +187,10 @@ export const test = base.extend<{ page: Page }>({
         await route.continue();
         return;
       }
+      if (route.request().method() === 'GET' && url.href === 'https://api.github.com/repos/Dtcsrni/EvaluaPro_Sistema_Universitario/releases/latest') {
+        await route.fulfill({ status: 404, json: { message: 'Not Found' } });
+        return;
+      }
       externalRequests.push(`${url.origin}${url.pathname}`);
       await route.abort('blockedbyclient');
     });

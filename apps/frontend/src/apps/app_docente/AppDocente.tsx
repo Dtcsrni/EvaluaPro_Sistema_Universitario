@@ -12,6 +12,7 @@ import { SeccionAutenticacion } from './SeccionAutenticacion';
 import { SeccionAlumnos } from './SeccionAlumnos';
 import { SeccionPeriodos, SeccionPeriodosArchivados } from './SeccionPeriodos';
 import type { EstadoLeaseUI } from './SeccionLeaseSincronizacion';
+import { useLeaseDocente } from './hooks/useLeaseDocente';
 import { usePermisosDocente } from './hooks/usePermisosDocente';
 import { useSesionDocente } from './hooks/useSesionDocente';
 import { useRecordatorioPaseLista } from './hooks/useRecordatorioPaseLista';
@@ -68,8 +69,6 @@ export function AppDocente({
   const docenteSolicitudesRef = useRef('');
   const solicitudesCargadasRef = useRef(false);
   const [docente, setDocente] = useState<Docente | null>(null);
-  const [estadoLease, setEstadoLease] = useState<EstadoLeaseUI | null>(null);
-  const [errorConsultaLease, setErrorConsultaLease] = useState(false);
   const [capacidadesIntegraciones, setCapacidadesIntegraciones] = useState<{
     oauthGoogleBackend: boolean;
     oauthGoogleDesktopBackend: boolean;
@@ -211,7 +210,7 @@ export function AppDocente({
   }, [itemsVista, vista]);
   const { sesionComprobada } = useSesionDocente({ setDocente, onCerrarSesion: cerrarSesion, montadoRef });
   const equipoIdSincronizacion = obtenerIdEquipoSincronizacion();
-  const docenteIdSincronizacion = docente?.id;
+  const { estadoLease, setEstadoLease, errorConsultaLease, reintentarConsultaLease } = useLeaseDocente(docente?.id, equipoIdSincronizacion, sesionComprobada);
   useEffect(() => {
     montadoRef.current = true;
     return () => {
@@ -306,66 +305,6 @@ export function AppDocente({
   const reintentarGoogle = useCallback(async () => {
     return await (recargarCapacidadesRef.current?.() ?? Promise.resolve(false));
   }, []);
-  useEffect(() => {
-    if (!docenteIdSincronizacion || !sesionComprobada) {
-      setEstadoLease(null);
-      setErrorConsultaLease(false);
-      return;
-    }
-    let activo = true;
-    setEstadoLease(null);
-    setErrorConsultaLease(false);
-    const sincronizarEstado = async () => {
-      try {
-        const estado = await clienteApi.obtener<EstadoLeaseUI>('/sincronizaciones/local/lease');
-        if (!activo) return;
-        if (!estado.configurado) {
-          setEstadoLease(estado);
-          return;
-        }
-        try {
-          const adquirido = await clienteApi.enviar<{ lease: EstadoLeaseUI['lease']; ttlMs: number }>('/sincronizaciones/local/lease/adquirir', { equipoId: equipoIdSincronizacion });
-          if (activo) setEstadoLease({ ...estado, modo: 'escritura', ttlMs: adquirido.ttlMs, lease: adquirido.lease });
-        } catch {
-          const actualizado = await clienteApi.obtener<EstadoLeaseUI>('/sincronizaciones/local/lease');
-          if (activo) setEstadoLease(actualizado);
-        }
-      } catch {
-        if (activo) {
-          setEstadoLease(null);
-          setErrorConsultaLease(true);
-        }
-      }
-    };
-    void sincronizarEstado();
-    return () => { activo = false; };
-  }, [docenteIdSincronizacion, equipoIdSincronizacion, sesionComprobada]);
-
-  async function reintentarConsultaLease(): Promise<boolean> {
-    try {
-      const estado = await clienteApi.obtener<EstadoLeaseUI>('/sincronizaciones/local/lease');
-      setEstadoLease(estado);
-      setErrorConsultaLease(false);
-      return true;
-    } catch {
-      setErrorConsultaLease(true);
-      return false;
-    }
-  }
-  useEffect(() => {
-    const leaseId = estadoLease?.lease?.leaseId;
-    const leasePropio = estadoLease?.lease?.propio;
-    if (!estadoLease?.configurado || estadoLease.modo !== 'escritura' || !leasePropio || !leaseId) return;
-    const intervalo = window.setInterval(async () => {
-      try {
-        const respuesta = await clienteApi.enviar<{ lease: EstadoLeaseUI['lease']; ttlMs: number }>('/sincronizaciones/local/lease/renovar', { equipoId: equipoIdSincronizacion, leaseId });
-        setEstadoLease((actual) => actual ? { ...actual, modo: 'escritura', ttlMs: respuesta.ttlMs, lease: respuesta.lease } : actual);
-      } catch {
-        try { setEstadoLease(await clienteApi.obtener<EstadoLeaseUI>('/sincronizaciones/local/lease')); } catch { /* el backend bloqueará escrituras si se pierde el lease */ }
-      }
-    }, Math.max(10_000, Math.floor(estadoLease.ttlMs / 3)));
-    return () => window.clearInterval(intervalo);
-  }, [estadoLease?.configurado, estadoLease?.modo, estadoLease?.lease?.propio, estadoLease?.lease?.leaseId, estadoLease?.ttlMs, equipoIdSincronizacion]);
 
   const googleFrontendConfigurado = Boolean(String(googleClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim());
   // Mientras se consulta el contrato de capacidades, conserva visible Google

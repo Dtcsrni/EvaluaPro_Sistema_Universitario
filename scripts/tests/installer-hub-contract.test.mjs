@@ -390,7 +390,7 @@ Write-Output 'OK: journal reemplazado y payload restaurado'
 test('la limpieza poscommit fallida conserva el journal y se reintenta sin reportar rollback', () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-installerhub-postcommit-'));
   const escapedModulePath = installerHubTransactionModulePath.replace(/'/g, "''");
-  const escapedRoot = tempRoot.replace(/'/g, "''");
+  const escapedRoot = fs.realpathSync.native(tempRoot).replace(/'/g, "''");
   const script = `
 $ErrorActionPreference = 'Stop'
 Import-Module -Force -WarningAction SilentlyContinue '${escapedModulePath}'
@@ -440,7 +440,7 @@ Write-Output 'OK: commit confirmado, journal preservado y limpieza reintentada'
 test('la limpieza posterior a recuperar el payload no convierte una restauración exitosa en fallo', () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-installerhub-recovered-cleanup-'));
   const escapedModulePath = installerHubTransactionModulePath.replace(/'/g, "''");
-  const escapedRoot = tempRoot.replace(/'/g, "''");
+  const escapedRoot = fs.realpathSync.native(tempRoot).replace(/'/g, "''");
   const script = `
 $ErrorActionPreference = 'Stop'
 Import-Module -Force -WarningAction SilentlyContinue '${escapedModulePath}'
