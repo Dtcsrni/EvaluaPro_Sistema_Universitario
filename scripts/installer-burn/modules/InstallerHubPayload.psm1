@@ -131,6 +131,7 @@ function Invoke-EvaluaProPayloadPromotion {
         'scripts\launcher-dashboard.mjs'
       )
     }
+    if ($payloadVersion -ge [version]'1.2.37') { $requiredPayloadFiles += 'scripts\backup-update-sqlite.mjs' }
     foreach ($relativePath in $requiredPayloadFiles) {
       if (-not (Test-Path -LiteralPath (Join-Path $payloadStage $relativePath) -PathType Leaf)) {
         throw "Payload nativo incompleto: falta $relativePath"

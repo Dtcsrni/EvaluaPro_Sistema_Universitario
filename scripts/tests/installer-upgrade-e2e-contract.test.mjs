@@ -789,6 +789,7 @@ test('SPEC-184 REQ-003: el manifiesto nativo exige el verificador y rechaza otro
       ${e2e.slice(start, end)}
       return ($hasRequiredCritical -and $hasNoLegacyCritical)
     }
+    $installedManifest = @{ app = @{ version = '1.2.37' } }
     $isLegacyBaseline = $false
     ${e2e.slice(start, e2e.indexOf('$missingCritical =', start))}
     $native = @($requiredCriticalPaths | ForEach-Object { $_.Replace('\','/') })
@@ -798,6 +799,10 @@ test('SPEC-184 REQ-003: el manifiesto nativo exige el verificador y rechaza otro
     foreach ($extra in 'scripts/launcher-tray.ps1','scripts/legacy.VBS','other/verify-update-installer-signature.ps1') {
       if (Test-ManifestPaths ($native + $extra) $false) { throw $extra }
     }
+    $withoutBackup = @($native | Where-Object { $_ -ne 'scripts/backup-update-sqlite.mjs' })
+    if (Test-ManifestPaths $withoutBackup $false) { throw 'copia SQLite ausente en 1.2.37' }
+    $installedManifest.app.version = '1.2.36'
+    if (!(Test-ManifestPaths $withoutBackup $false)) { throw 'rechazo de 1.2.36' }
     $isLegacyBaseline = $true
     ${e2e.slice(start, e2e.indexOf('$missingCritical =', start))}
     if (!(Test-ManifestPaths $requiredCriticalPaths $true)) { throw 'rechazo de la base anterior' }
