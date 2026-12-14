@@ -1,10 +1,10 @@
 # Xadiva Pro · Pendientes de integración
 
-Corte del 13 de diciembre de 2026 · [SPEC-186](specs/SPEC-186_integracion_incremental.spec.md) · [125 lotes de revisión](LOTES_INTEGRACION.md)
+Corte del 14 de diciembre de 2026 · [SPEC-186](specs/SPEC-186_integracion_incremental.spec.md) · [125 lotes de revisión](LOTES_INTEGRACION.md)
 
 [Plan UX/UI por pantalla](PLAN_UX_PANTALLAS.md) · [SPEC-187](specs/SPEC-187_ux_por_pantalla.spec.md)
 
-**Siguiente paso** — Verificar F01 en modo de solo lectura. Si el equipo no inicia, atender F10 o F09 según el fallo. Con acceso confirmado, comprobar la detección de F11 sin descargar y ejecutar F02 con un lote de prueba. En paralelo, P0.1 protege los cambios locales antes de incorporarlos. El PR de limpieza, los respaldos antiguos y el número de archivos de una rama no condicionan estas comprobaciones.
+**Siguiente paso** — Verificar F01 en modo de solo lectura. Si el equipo no inicia, atender F10 o F09 según el fallo. Con acceso confirmado, comprobar la detección de F11 sin descargar y continuar con F03 sobre un grupo ficticio y conciliar matrícula, identificador y asistencia. En paralelo, P0.1 protege los cambios locales antes de incorporarlos. El PR de limpieza, los respaldos antiguos y el número de archivos de una rama no condicionan estas comprobaciones.
 
 ## Prioridad de servicio
 
@@ -30,6 +30,11 @@ Para distribuir, registrar por separado los tres resultados sobre el mismo candi
 - **F11 · SPEC-091 REQ-001 y REQ-009.** Tras el reinicio, la detección automática pasó de unknown a local-ahead-of-official sin ofrecer una degradación. Tanto la aplicación como el Hub indicaron 1.2.35. Sigue pendiente un candidato superior firmado disponible en el repositorio oficial para comprobar descarga y aplicación reales.
 - **F09 · SPEC-176.** El candidato de ensayo 1.2.36 retiró el registro anterior y se registró de forma provisional. Tras el fallo intencional anterior al commit, Burn terminó en 30 y la reversión del MSI en 0. Se recuperaron 1.2.35, asociación de actualización, caché, configuración y servicios. Sin diferencias en los recuentos de 83 tablas ni en los hashes de 38 archivos de datos. Pendientes fallo de salud posterior al reemplazo y comprobación conjunta del mismo candidato distribuible.
 
+### Verificación local en Windows · 2026-12-14
+
+- **F01 y F10.** Actualización firmada 1.2.35 a 1.2.36 con salida 0. Un producto MSI, función principal instalada y 19 archivos críticos verificados. Sin diferencias en recuentos de 83 tablas ni hashes de 38 archivos de datos. Xadiva Pro responde con sesión de diez permisos, API lista, SQLite correcto y web HTTP 200. Faltan instalación limpia, cancelación y desinstalación con conservación de datos.
+- **F11 y F09.** Aplicación y Hub 1.2.36. La consulta automática devolvió `local-ahead-of-official`. Pendientes descarga de una versión estable superior desde el repositorio oficial y reversión por fallo de salud posterior al reemplazo.
+
 ## Orden funcional
 
 Atender primero cualquier riesgo confirmado de pérdida de datos, acceso indebido o calificación incorrecta. Después elegir la primera fila pendiente con sus requisitos disponibles. Si hay empate, comenzar por la brecha más antigua que permita probar un cambio pequeño. La columna de lotes sugiere diferencias que revisar, sin presuponer que deban fusionarse. P0–P3 conservan la clasificación histórica del inventario.
@@ -40,7 +45,7 @@ Atender primero cualquier riesgo confirmado de pérdida de datos, acceso indebid
 | F10 | Instalador y reparación · Windows de prueba, sin instalación funcional previa obligatoria | Instalar, reparar y retirar sin perder datos. Verificar el arranque y el registro tras reintentar. | [SPEC-084](specs/SPEC-084_transaccion-payload-instalador.spec.md) · [SPEC-119](specs/SPEC-119_installer_hub_inicio_visible_y_deteccion_local.spec.md) · [SPEC-123](specs/SPEC-123_installer_related_bundle_idempotence.spec.md) · [SPEC-176](specs/SPEC-176_actualizacion-sin-bloqueos-de-apphost.spec.md) | INT-fb8df0f5 | en revisión |
 | F11 | Actualizador automático · F01 e instalación compatible | Detectar solo versiones válidas del repositorio oficial. Posponer, descargar con acción explícita, aplicar con autorización y verificar la versión efectiva después del reinicio. | [SPEC-091](specs/SPEC-091_actualizacion_app_y_installer_hub.spec.md) · [SPEC-184](specs/SPEC-184_firma_privada_xadiva_pro.spec.md) · [SPEC-176](specs/SPEC-176_actualizacion-sin-bloqueos-de-apphost.spec.md) | INT-7f1d023b | en revisión |
 | F09 | Actualización y recuperación · candidato de prueba con respaldo y versión previa conocida | Restaurar el estado anterior sin reinstalar dos veces el Hub. Verificar MSI, datos, arranque y próxima detección. | [SPEC-176](specs/SPEC-176_actualizacion-sin-bloqueos-de-apphost.spec.md) · [SPEC-084](specs/SPEC-084_transaccion-payload-instalador.spec.md) · [SPEC-086](specs/SPEC-086_identidad-y-readiness-app-host.spec.md) · [SPEC-091](specs/SPEC-091_actualizacion_app_y_installer_hub.spec.md) | INT-3b4e03b2 | en revisión |
-| F02 | Recuperar un lote existente · F01 y lote de prueba | Archivar desde la interfaz, consultar por API, restaurar y volver a abrir. Conservar identificador, PDF, páginas y estado tras reintento. Comprobar paginación y denegación sin cambios. | [SPEC-070](specs/SPEC-070_api_first_automatizacion_docente.spec.md) · [SPEC-068](specs/SPEC-068_generacion_lotes_pdf_integridad.spec.md) · [SPEC-085](specs/SPEC-085_reintentos-seguros-flujos-api.spec.md) | INT-5a3a04ef | pendiente |
+| F02 | Recuperar un lote existente · F01 y lote de prueba | Archivar desde la interfaz, consultar por API, restaurar y volver a abrir. Conservar identificador, PDF, páginas y estado tras reintento. Comprobar paginación y denegación sin cambios. | [SPEC-070](specs/SPEC-070_api_first_automatizacion_docente.spec.md) · [SPEC-068](specs/SPEC-068_generacion_lotes_pdf_integridad.spec.md) · [SPEC-085](specs/SPEC-085_reintentos-seguros-flujos-api.spec.md) | INT-5a3a04ef | cerrada |
 | F03 | Periodo, grupo y alumnado · F01 | Crear o seleccionar un grupo de prueba. Conciliar matrícula e identificador del alumno en lista y asistencia. Rechazar cruces entre periodos y duplicados. | [SPEC-038](specs/SPEC-038_alumnos_roster_management.spec.md) · [SPEC-039](specs/SPEC-039_asistencias_seguimiento.spec.md) · [SPEC-070](specs/SPEC-070_api_first_automatizacion_docente.spec.md) | Validar en main | pendiente |
 | F06 | Calificación manual y listas · F03 y evaluación de prueba | Guardar una nota autorizada, releerla tras recargar y comprobar el cálculo y la exportación. Conservar fórmulas y no duplicar revisiones. Debe funcionar sin OMR ni Classroom. | [SPEC-075](specs/SPEC-075_rehidratacion_y_origen_calificacion_manual.spec.md) · [SPEC-098](specs/SPEC-098_trazabilidad_calificaciones_historial_classroom.spec.md) · [SPEC-153](specs/SPEC-153_exportar_calificaciones_a_plantilla_existente.spec.md) | Validar en main | pendiente |
 | F04 | Banco y plantilla · F01 | Versionar un reactivo, validar la clave y previsualizar la plantilla. Conservar la versión de exámenes ya emitidos. Una clave inválida debe impedir la emisión. | [SPEC-061](specs/SPEC-061_banco_reactivos_ia_versionado.spec.md) · [SPEC-152](specs/SPEC-152_verificacion-semantica-claves-reactivos.spec.md) · [SPEC-070](specs/SPEC-070_api_first_automatizacion_docente.spec.md) | Validar en main | pendiente |
@@ -60,7 +65,16 @@ Registrar tres evidencias distintas bajo un encabezado de tercer nivel con el ID
 
 Para cerrar, escribir los campos como `habilitada: evidencia`, `estandarizada: evidencia` y `estabilizada: evidencia`, más el commit (`SHA: abc1234`), SPEC y REQ. Mantener bloqueada con motivo y siguiente paso si falta una condición. Usar datos de prueba y no publicar ni modificar notas reales.
 
-**Primera comprobación específica, F02.** El [inventario de recursos](../scripts/api/RESOURCE_LIFECYCLE.md) mantiene abierta la validación de interfaz de la fase 3. SPEC-070 REQ-030 ya documenta pruebas de representación y paginación. Repetir el recorrido completo de archivo y recuperación sobre el mismo lote antes de decidir si hace falta código. Partir de `apps/backend/tests/integracion/examenesLotesApi.test.ts` y `apps/frontend/tests/plantillasHistorialLotes.archivo.test.tsx`. Si se confirma la paridad, actualizar el inventario y registrar evidencia.
+### F02
+
+SHA: 08989549 · SPEC-070 REQ-030 · 2026-12-14 · [Inventario de recursos](../scripts/api/RESOURCE_LIFECYCLE.md)
+
+habilitada: archivo y restauración desde el historial, consulta por API y descarga del mismo PDF de 28 páginas para 14 alumnos ficticios con idéntica huella SHA-256.
+
+estandarizada: restauración sin sesión rechazada con 401 y PDF archivado con 410. Paginación comprobada en `examenesLotesApi.test.ts` y `plantillasHistorialLotes.archivo.test.tsx`.
+
+estabilizada: `journey-docente-integral.spec.ts` sustituye la respuesta de archivo confirmado por un 503. El reintento desde la interfaz reutiliza la solicitud y la auditoría contiene exactamente un archivo y una restauración.
+
 
 ## Cola de integración y mantenimiento
 
