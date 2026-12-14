@@ -19,6 +19,11 @@ Los requisitos de esta sección son normativos y prevalecen sobre ejemplos visua
 
 ## Especificación técnica exacta del PDF
 
+### REQ-056 · Tiempo máximo de rasterización de la vista previa
+
+- La rasterización de preview mantiene un límite total finito de 30 s para permitir el arranque frío de Chromium en runners CI; el lanzamiento de Chromium tiene un máximo de 20 s y nunca puede exceder el tiempo restante del presupuesto total.
+- Si el renderer preferido falla, los fallbacks existentes permanecen acotados por el mismo deadline. Un timeout debe producir el fallback o un error explícito; no se amplía indefinidamente la solicitud.
+
 ### 1. Página, margen y zona imprimible
 
 - Formato físico: Letter, `612 × 792 pt` (`215.9 × 279.4 mm`), sin rotación.
@@ -262,3 +267,4 @@ Los requisitos de esta sección son normativos y prevalecen sobre ejemplos visua
 | REQ-051 | Jerarquía visual integral cyberpunk con acentos CMY y protecciones OMR/OCR | `apps/backend/tests/pdf.ecofont.test.ts`, `apps/backend/tests/pdf.ink-sparing-staple.test.ts`, `apps/backend/tests/pdf.layout.visual.guard.test.ts` | Verificado: 8/8 pruebas de rasterización/engrapado y tipografía pasan, la guarda geométrica de cabecera pasa y los operadores CMYK de acentos cian/magenta aparecen en el PDF. Una prueba de carga de 43 reactivos falla al comprobar el resumen de hoja vacía; ese resultado OMR se mantiene abierto y no se atribuye al diseño sin aislar la causa. |
 | REQ-054 | Conjunto fijo no omite reactivos en preview ni lote; pool temático explícito puede seleccionar por capacidad | `apps/backend/tests/integracion/plantillasCrudYPreview.test.ts` | Validado local en SQLite sintética: conjunto fijo incompleto bloqueado, pool explícito permitido y lote de 14 generado con 14 folios, 28 páginas, QR firmado/mapa concordantes y reintento idempotente. Prueba física sigue pendiente. |
 | REQ-055 | Plan paginado determinista, versionado/hash y optimización medible del pool | Pruebas de integración de plantilla/PDF por definir | Aprobado, pendiente de implementación y validación física |
+| REQ-056 | Chromium recibe el menor de 20 s y el saldo de los 30 s totales. No se inicia si el saldo es cero. | `apps/backend/tests/rasterizadorPdfPreview.presupuesto.test.ts`, `apps/backend/tests/rasterizadorPdfPreview.resiliencia.test.ts` | 4 casos locales aprobados, incluidos dos que fallaban antes del cambio |
