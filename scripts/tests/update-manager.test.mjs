@@ -338,6 +338,32 @@ test('apply ejecuta preflight -> stop -> install -> start -> health', async () =
   assert.deepEqual(calls, ['preflight', 'stop', 'install', 'start', 'health']);
 });
 
+test('SPEC-091 REQ-006: un fallo de salud tras aplicar requiere recuperar la instalación', async (t) => {
+  const downloadRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ep-update-health-'));
+  t.after(() => fs.rmSync(downloadRoot, { recursive: true, force: true }));
+  let installed = false;
+  const manager = createUpdateManager({
+    getCurrentVersion: () => '1.0.0',
+    fetchImpl: async () => new Response(Buffer.from('X'), { status: 200 }),
+    downloadRoot,
+    preflightSync: async () => ({ ok: true, backupOk: true }),
+    runInstaller: async () => {
+      installed = true;
+      return { ok: true };
+    },
+    healthCheck: async () => {
+      assert.equal(installed, true);
+      return { ok: false, error: 'API docente no saludable.' };
+    }
+  });
+  manager.setAvailableForTest({ version: '1.1.0', assetUrl: 'data:application/octet-stream;base64,WA==' });
+  await manager.download();
+  const status = await manager.apply();
+  assert.equal(status.state, 'error');
+  assert.match(status.lastError, /API docente no saludable/);
+  assert.match(status.lastError, /requiere recuperación/i);
+});
+
 test('apply conserva el éxito del instalador cuando Windows solicita reinicio', async () => {
   const manager = createUpdateManager({
     getCurrentVersion: () => '1.0.0',

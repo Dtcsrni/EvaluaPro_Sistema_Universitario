@@ -587,6 +587,7 @@ export function createUpdateManager(opts = {}) {
     const startTasks = typeof opts.startTasks === 'function' ? opts.startTasks : async () => ({ ok: true });
     const healthCheck = typeof opts.healthCheck === 'function' ? opts.healthCheck : async () => ({ ok: true });
 
+    let installerApplied = false;
     try {
       const checkedPath = state.download.filePath;
       const checkedHash = opts.verifyDownload ? await opts.verifyDownload(availableHubVersion, checkedPath) : null;
@@ -617,6 +618,7 @@ export function createUpdateManager(opts = {}) {
       });
       if (!install?.ok) throw new Error(String(install?.error || 'Instalador devolvió error.'));
 
+      installerApplied = true;
       const start = await startTasks(runningBefore);
       const health = await healthCheck();
       const nextVersion = String(state.availableHubVersion || state.availableVersion || getCurrentVersion());
@@ -651,7 +653,11 @@ export function createUpdateManager(opts = {}) {
       });
       return getStatus();
     } catch (error) {
-      setState({ state: 'error', lastError: String(error?.message || error || 'No se pudo aplicar actualización.') });
+      const reason = String(error?.message || error || 'No se pudo aplicar actualización.');
+      const lastError = installerApplied
+        ? `El instalador terminó, pero la instalación requiere recuperación. ${reason} Verifica el estado del instalador y el respaldo previo antes de volver a aplicar la actualización.`
+        : reason;
+      setState({ state: 'error', lastError });
       return getStatus();
     }
   }

@@ -56,7 +56,7 @@ La actualizacion debe seguir funcionando sin Classroom, portal, dashboard visibl
 | REQ-005 | Preflight local sin dependencia de sincronizacion remota | `scripts/tests/update-manager.test.mjs` | Pendiente de ampliar |
 | REQ-006 | Fail-closed, rollback, reinicio y salud post-update | `scripts/tests/installer-upgrade-e2e-contract.test.mjs` | Pendiente de ampliar |
 | REQ-007, REQ-010..REQ-013 | Restricción loopback, versiones app/Hub, fallo cerrado, API/UI navegador, compatibilidad Edge/panel lateral, step-up y reinicio requerido | `scripts/tests/update-api.test.mjs`; `scripts/tests/update-manager.test.mjs`; `scripts/tests/installer-hub-architecture.contract.test.mjs` | Implementado; smoke Windows pendiente |
-| REQ-008 | Casos de regresion y transiciones de actualizacion | `scripts/tests/update-manager.test.mjs` | Parcial; ciclo de reemplazo y rollback real pendiente |
+| REQ-008 | Casos de regresion y transiciones de actualizacion | `scripts/tests/update-manager.test.mjs` | Parcial. Un fallo de salud después de aplicar requiere recuperación explícita y no se informa como éxito. Sigue pendiente restaurar la versión anterior y verificarla en Windows |
 
 ## Decisiones y limites
 
