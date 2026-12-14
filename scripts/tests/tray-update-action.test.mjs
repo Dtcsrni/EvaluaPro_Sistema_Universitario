@@ -15,3 +15,10 @@ test('tray incluye acción de buscar actualizaciones', () => {
   assert.match(content, /Buscar actualizaciones/);
   assert.match(content, /\/api\/update\/check/);
 });
+
+test('EnsureOnly conserva la bandeja existente sin abrir el panel por segunda vez', () => {
+  const content = fs.readFileSync(path.join(process.cwd(), 'scripts', 'launcher-tray.ps1'), 'utf8');
+  assert.match(content, /\[switch\]\$EnsureOnly/);
+  assert.match(content, /if \(-not \$createdNew\) \{\s*if \(\$EnsureOnly\) \{\s*Log\([^\n]+\)\s*return\s*\}/);
+  assert.match(content, /NotifyIcon visible PID=\$PID/);
+});
