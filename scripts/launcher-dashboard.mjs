@@ -1626,11 +1626,16 @@ function runProcessCapture(command, args = [], timeoutMs = 20_000, spawnOptions 
       clearTimeout(timeout);
       resolve({ ok: false, code: 1, stdout, stderr: `${stderr}\n${error?.message || 'error'}` });
     });
-    result.on('exit', (code) => {
+    result.on('close', (code, signal) => {
       if (done) return;
       done = true;
       clearTimeout(timeout);
-      resolve({ ok: Number(code || 0) === 0, code: Number(code || 0), stdout, stderr });
+      if (code === null) {
+        resolve({ ok: false, code: 1, stdout, stderr: `${stderr}
+Proceso interrumpido${signal ? ` (${signal})` : ''}` });
+        return;
+      }
+      resolve({ ok: code === 0, code, stdout, stderr });
     });
   });
 }

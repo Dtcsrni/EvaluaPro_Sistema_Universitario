@@ -11,6 +11,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
+import { EventEmitter } from 'node:events';
 
 const root = path.resolve(process.cwd());
 const lockPath = path.join(root, 'logs', 'dashboard.lock.json');
@@ -66,6 +67,26 @@ test('SPEC-091 REQ-005: una instalación docente exige copia SQLite aunque no si
   const fallido = await comprobar(async () => { throw new Error('Sin espacio'); });
   assert.equal(fallido.ok, false);
   assert.match(fallido.error, /copia local de SQLite/);
+});
+
+test('SPEC-091 REQ-008: un proceso sin código de salida no confirma la instalación', async () => {
+  const launcher = fs.readFileSync(path.join(root, 'scripts', 'launcher-dashboard.mjs'), 'utf8');
+  const inicio = launcher.indexOf('function runProcessCapture(');
+  const fin = launcher.indexOf('function runCommandCapture(', inicio);
+  assert.ok(inicio >= 0 && fin > inicio);
+  const ejecutar = new Function('spawn', 'root', launcher.slice(inicio, fin) + 'return runProcessCapture;')(
+    () => {
+      const child = new EventEmitter();
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
+      queueMicrotask(() => child.emit('close', null, 'SIGTERM'));
+      return child;
+    }, root
+  );
+  const resultado = await ejecutar('installer-fixture');
+  assert.equal(resultado.ok, false);
+  assert.notEqual(resultado.code, 0);
+  assert.match(resultado.stderr, /SIGTERM/);
 });
 
 test('el update local bloquea el instalador si no valida firma del mismo editor del Hub', () => {
