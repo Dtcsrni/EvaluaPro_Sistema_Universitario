@@ -387,6 +387,104 @@ Write-Output 'OK: journal reemplazado y payload restaurado'
   }
 });
 
+test('la limpieza poscommit fallida conserva el journal y se reintenta sin reportar rollback', () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-installerhub-postcommit-'));
+  const escapedModulePath = installerHubTransactionModulePath.replace(/'/g, "''");
+  const escapedRoot = fs.realpathSync.native(tempRoot).replace(/'/g, "''");
+  const script = `
+$ErrorActionPreference = 'Stop'
+Import-Module -Force -WarningAction SilentlyContinue '${escapedModulePath}'
+$root = '${escapedRoot}'
+$transactionDir = Join-Path $root '.evaluapro-payload-transaction'
+$backupDir = Join-Path $transactionDir 'backup'
+New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
+[IO.File]::WriteAllText((Join-Path $backupDir 'service.txt'), 'previous-payload')
+$journal = [ordered]@{ schemaVersion=1; root=$root; state='verifying'; transactionId='postcommit-test'; entries=@([ordered]@{ name='service.txt'; existed=$true; snapshot=$false }) }
+Write-PayloadTransactionJournal -TransactionDir $transactionDir -Journal $journal
+$global:blockedTransactionDir = $transactionDir
+$global:blockedBackupDir = $backupDir
+function global:Remove-Item {
+  param([string]$LiteralPath, [switch]$Recurse, [switch]$Force, [System.Management.Automation.ActionPreference]$ErrorAction = 'Continue')
+  if ($LiteralPath -eq $global:blockedTransactionDir -or $LiteralPath -eq $global:blockedBackupDir) { throw 'synthetic postcommit cleanup failure' }
+  Microsoft.PowerShell.Management\\Remove-Item -LiteralPath $LiteralPath -Recurse:$Recurse -Force:$Force -ErrorAction $ErrorAction
+}
+$interceptConfirmed = $false
+try { Remove-Item -LiteralPath $backupDir -Recurse -Force -ErrorAction Stop } catch { $interceptConfirmed = $_.Exception.Message -match 'synthetic postcommit cleanup failure' }
+if (-not $interceptConfirmed) { throw 'La inyección de fallo de limpieza no quedó activa.' }
+$completionOutput = @(Complete-PayloadTransaction -TargetDir $root)
+if ($completionOutput.Count -ne 0) { throw 'La finalización no debe agregar objetos a la salida existente del helper.' }
+$persisted = Get-Content -LiteralPath (Join-Path $transactionDir 'journal.json') -Raw | ConvertFrom-Json
+if ($persisted.state -ne 'committed') { throw 'El diario poscommit no se conservó en estado committed.' }
+if (-not (Test-Path -LiteralPath (Join-Path $backupDir 'service.txt'))) { throw 'La limpieza parcial eliminó el respaldo previo.' }
+$recoveryReturned = $true
+try { Recover-PayloadTransaction -TargetDir $root } catch { $recoveryReturned = $false }
+if (-not $recoveryReturned) { throw 'La limpieza poscommit pendiente no debe presentarse como rollback fallido.' }
+if (-not (Test-Path -LiteralPath (Join-Path $transactionDir 'journal.json'))) { throw 'El journal debe conservarse mientras falle la limpieza.' }
+$global:blockedTransactionDir = ''
+$global:blockedBackupDir = ''
+Recover-PayloadTransaction -TargetDir $root
+if (Test-Path -LiteralPath $transactionDir) { throw 'La limpieza poscommit no se reintentó al quitar el fallo.' }
+Write-Output 'OK: commit confirmado, journal preservado y limpieza reintentada'
+`.trim();
+
+  try {
+    const result = runPowerShell(script);
+    if (result.skipped) return;
+    assert.equal(result.status, 0, `${result.stderr}\n${result.stdout}`);
+    assert.match(result.stdout, /commit confirmado, journal preservado y limpieza reintentada/);
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test('la limpieza posterior a recuperar el payload no convierte una restauración exitosa en fallo', () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-installerhub-recovered-cleanup-'));
+  const escapedModulePath = installerHubTransactionModulePath.replace(/'/g, "''");
+  const escapedRoot = fs.realpathSync.native(tempRoot).replace(/'/g, "''");
+  const script = `
+$ErrorActionPreference = 'Stop'
+Import-Module -Force -WarningAction SilentlyContinue '${escapedModulePath}'
+$root = '${escapedRoot}'
+$transactionDir = Join-Path $root '.evaluapro-payload-transaction'
+$backupDir = Join-Path $transactionDir 'backup'
+New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
+[IO.File]::WriteAllText((Join-Path $root 'service.txt'), 'partially-promoted')
+[IO.File]::WriteAllText((Join-Path $backupDir 'service.txt'), 'previous-payload')
+$journal = [ordered]@{ schemaVersion=1; root=$root; state='recovery_required'; transactionId='recovery-cleanup-test'; entries=@([ordered]@{ name='service.txt'; existed=$true; snapshot=$false }) }
+Write-PayloadTransactionJournal -TransactionDir $transactionDir -Journal $journal
+$global:blockedTransactionDir = $transactionDir
+$global:blockedBackupDir = $backupDir
+function global:Remove-Item {
+  param([string]$LiteralPath, [switch]$Recurse, [switch]$Force, [System.Management.Automation.ActionPreference]$ErrorAction = 'Continue')
+  if ($LiteralPath -eq $global:blockedTransactionDir -or $LiteralPath -eq $global:blockedBackupDir) { throw 'synthetic recovered cleanup failure' }
+  Microsoft.PowerShell.Management\\Remove-Item -LiteralPath $LiteralPath -Recurse:$Recurse -Force:$Force -ErrorAction $ErrorAction
+}
+$recoveryReturned = $true
+$recoveryError = ''
+try { Recover-PayloadTransaction -TargetDir $root } catch { $recoveryReturned = $false; $recoveryError = $_.Exception.Message }
+if (-not $recoveryReturned) { throw "La limpieza no debe marcar como fallida una restauración ya terminada. $recoveryError" }
+$restored = [IO.File]::ReadAllText((Join-Path $root 'service.txt'))
+if ($restored -ne 'previous-payload') { throw 'La recuperación no restauró el payload anterior.' }
+$persisted = Get-Content -LiteralPath (Join-Path $transactionDir 'journal.json') -Raw | ConvertFrom-Json
+if ($persisted.state -ne 'recovered') { throw 'El diario recuperado debe permanecer para reintentar su limpieza.' }
+$global:blockedTransactionDir = ''
+$global:blockedBackupDir = ''
+Recover-PayloadTransaction -TargetDir $root
+if (Test-Path -LiteralPath $transactionDir) { throw 'La limpieza de recuperación no se reintentó correctamente.' }
+if ([IO.File]::ReadAllText((Join-Path $root 'service.txt')) -ne 'previous-payload') { throw 'El reintento de limpieza modificó el payload restaurado.' }
+Write-Output 'OK: restauración confirmada, cleanup reintentado sin rollback falso'
+`.trim();
+
+  try {
+    const result = runPowerShell(script);
+    if (result.skipped) return;
+    assert.equal(result.status, 0, `${result.stderr}\n${result.stdout}`);
+    assert.match(result.stdout, /restauración confirmada, cleanup reintentado sin rollback falso/);
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+
 test('el módulo de payload promueve desde staging y revierte sin tocar .env ni data', () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-installerhub-payload-'));
   const escapedModulePath = installerHubPayloadModulePath.replace(/'/g, "''");
@@ -3356,7 +3454,8 @@ test('firma de release valida integridad y certificado firmante sin modificar al
   assert.match(script, /function Assert-ReleaseArtifactTrusted/);
   assert.match(script, /trust-release-signing-certificate\.ps1/);
   assert.match(script, /Assert-ReleaseArtifactTrusted\s+-TargetPath\s+\$target/);
-  assert.match(script, /-CertificatePath \$releaseCertificatePath/);
+  assert.match(script, /-CertificatePath \$releaseCertificatePath @publicPackage/);
+  assert.match(script, /if \(\$env:GITHUB_ACTIONS -eq 'true'\) \{ \$publicPackage.OutputDir = \$InstallerDir \}/);
   assert.match(script, /X509KeyStorageFlags\]::EphemeralKeySet/);
   assert.match(helper, /function Invoke-AuthenticodeSignatureBounded/);
   assert.match(helper, /WaitForExit\(\$TimeoutSeconds \* 1000\)/);
@@ -3800,9 +3899,10 @@ test('SPEC-050: la identidad del dashboard tolera arranques en frío con un time
 test('SPEC-172 REQ-006: el instalador incluye y verifica las importaciones locales del supervisor nativo', () => {
   const startupPath = path.join(root, 'scripts', 'start-docente-native.mjs');
   const scriptsRoot = path.join(root, 'scripts');
-  const pendingModules = [startupPath];
+  const pendingModules = [startupPath, path.join(scriptsRoot, 'launcher-dashboard.mjs')];
   const visitedModules = new Set();
-  const localRuntimeFiles = new Set();
+  const localRuntimeFiles = new Set(['launcher-dashboard.mjs', 'dashboard.html', 'release-trust.json', 'verify-update-installer-signature.ps1']);
+  const helper = fs.readFileSync(path.join(root, 'packaging', 'wix', 'BurnBootstrapperApp', 'NativeInstallerHelper.cs'), 'utf8');
   while (pendingModules.length > 0) {
     const modulePath = pendingModules.pop();
     if (visitedModules.has(modulePath)) continue;
@@ -3827,6 +3927,7 @@ test('SPEC-172 REQ-006: el instalador incluye y verifica las importaciones local
   for (const fileName of localRuntimeFiles) {
     const relativeWindowsPath = `scripts\\${fileName.replaceAll('/', '\\')}`;
     assert.ok(packageBuilder.includes(`'${path.basename(fileName)}'`), `build-msi debe copiar ${relativeWindowsPath}`);
+    assert.ok(helper.includes(`"scripts/${fileName}"`), `el manifiesto nativo debe incluir ${fileName}`);
     assert.ok(payloadContract.includes(`'${relativeWindowsPath}'`), `el extractor debe exigir ${relativeWindowsPath}`);
     assert.ok(runtimeVerifier.includes(`'${relativeWindowsPath}'`), `el runtime instalado debe verificar ${relativeWindowsPath}`);
     assert.ok(postInstallVerifier.includes(`'${relativeWindowsPath}'`), `la verificación posinstalación debe exigir ${relativeWindowsPath}`);

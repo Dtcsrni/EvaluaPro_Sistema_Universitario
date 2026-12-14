@@ -1,11 +1,11 @@
 ---
 id: SPEC-042
 titulo: Estudio de Diseño de Exámenes y Producción Masiva con Folios Únicos
-version: 1.29.10
-fecha: 2026-11-13
+version: 1.29.12
+fecha: 2026-12-08
 autor: Antigravity / EvaluaPro Team
 modulo: modulo_diseno_examenes
-estado: implemented
+estado: approved
 ---
 
 ## Contexto
@@ -154,6 +154,8 @@ Los requisitos de esta sección son normativos y prevalecen sobre ejemplos visua
 - **REQ-050 (Separación de color para reducir negro de proceso)**: El texto editorial se codifica como CMYK con componentes C/M/Y equilibrados y una fracción K baja; QR, OMR, fiduciales y referencias OCR críticas se codifican como negro K puro. Las pruebas inspeccionan los operadores de color del PDF y protegen la geometría y legibilidad existentes. Esto verifica la separación fuente del PDF, no el consumo real de tinta, que depende del driver, papel, modo de impresión y perfil ICC de la impresora.
 - **REQ-051 (Sistema visual integral de la plantilla)**: Cabecera, campos de captura, indicaciones, reactivos, etiquetas de opción, paneles OMR, tarjeta QR, pie y marco comparten una jerarquía editorial cyberpunk coherente con acentos CMY. Los acentos no invaden la geometría funcional, quiet zones ni áreas de burbuja; las señales OMR/QR/fiduciales y referencias OCR mantienen negro K puro. Las pruebas comparan la rasterización y validan la geometría/fuentes existentes.
 
+- **REQ-054 (Conjunto fijo íntegro y pool explícito)**: Una plantilla con `preguntasIds` explícitos representa un conjunto fijo. La previsualización no confirma ni persiste `resolvedLayout` cuando el renderer omite reactivos, la previsualización PDF no devuelve un artefacto parcial y la generación del lote falla antes de guardar exámenes. Una plantilla configurada solo por temas y sin IDs fijos puede seleccionar por capacidad; debe informar el conteo y conservar el mapa exacto por examen. La política no infiere un pool a partir del número de páginas, `reactivosObjetivo` ni de que sobren reactivos.
+- **REQ-055 (Plan paginado determinista y capacidad medible)**: La previsualización, PDF y mapa OMR deberán compartir un plan versionado/hash que fije conjunto, versiones de reactivo, configuración OMR, tipografía e identidad del renderer. Un cambio de entrada invalida el plan. El pool temático explícito buscará la mayor cardinalidad dentro del presupuesto, respetando cobertura y opciones completas; si no se demuestra un óptimo, se reportará la mejor solución validada. El conjunto fijo se conserva completo o se bloquea. Esta fase requiere pruebas de parcial de 2 páginas, global de 4 páginas, casos densos/overflow y paridad mapa/PDF; el mínimo tipográfico exige validación física.
 ## Criterios de Aceptación
 1. El asistente de diseño permite seleccionar materias, temas y distribución de preguntas para el examen.
 2. La generación masiva produce folios únicos y códigos QR diferenciados por alumno con barra de progreso interactiva.
@@ -205,6 +207,8 @@ Los requisitos de esta sección son normativos y prevalecen sobre ejemplos visua
 40. Cada examen de producción masiva conserva su `alumnoId` y muestra, en el espacio de identificación existente, el primer nombre seguido por las iniciales del resto del nombre; no imprime la etiqueta `Iniciales:` ni genera colisiones, cambios de paginación o alteraciones del mapa OMR.
 41. La resolución del conjunto de reactivos en producción masiva coincide con la resolución usada por la previsualización cuando `reactivosObjetivo` limita el banco; una previsualización válida no se rechaza por seleccionar subconjuntos distintos.
 46. El fixture de 34 reactivos breves conserva el total en dos páginas y equilibra 17 por página; el fixture de 35 conserva el total en dos páginas con distribución 17/18. Ambos evitan colisiones OMR/dúplex, y el QR de cada página rasterizada se decodifica y coincide exactamente con el payload del mapa tras blur `0.3` y JPEG calidad `72` con `4:2:0`. El fixture de 36 abre una tercera página y conserva el orden completo.
+47. Para un conjunto fijo, una omisión reportada por el renderer impide confirmar el preview, devolver el PDF de preview o persistir filas del lote; el mismo comportamiento negativo se prueba y un pool temático explícito conserva su ruta de selección documentada.
+48. El lote de integración con 14 alumnos ficticios genera 14 folios únicos y un PDF de 28 páginas; cada examen tiene dos páginas, QR firmado concordante con su mapa OMR, todas las preguntas del conjunto fijo en `questionMap` y un reintento idéntico sin duplicar exámenes.
 
 ## Matriz de Trazabilidad
 
@@ -256,3 +260,5 @@ Los requisitos de esta sección son normativos y prevalecen sobre ejemplos visua
 | REQ-049 | Marco angular cian/magenta, acentos laterales del título y reserva de fuentes Ecofont/OCR | `apps/backend/tests/pdf.ink-sparing-staple.test.ts`, `apps/backend/tests/pdf.ecofont.test.ts`, `apps/backend/tests/pdf.layout.visual.guard.test.ts` | Verificado: 8/8 pruebas de marco/tipografía y el guard geométrico de cabecera (1/1) pasan; typecheck y lint focalizado pasan. La suite visual completa se interrumpió por falta prolongada de salida y no se cuenta como aprobada. |
 | REQ-050 | Texto editorial CMYK balanceado con K bajo; señales funcionales en K puro | `apps/backend/tests/pdf.ecofont.test.ts`, `apps/backend/tests/pdf.ink-sparing-staple.test.ts` | Verificado en fuente PDF: el texto editorial usa C=72 %, M=70 %, Y=67 %, K=2 %; las señales de lectura usan K=100 % con CMY=0 %. No equivale a una medición de consumo físico de tinta Epson. |
 | REQ-051 | Jerarquía visual integral cyberpunk con acentos CMY y protecciones OMR/OCR | `apps/backend/tests/pdf.ecofont.test.ts`, `apps/backend/tests/pdf.ink-sparing-staple.test.ts`, `apps/backend/tests/pdf.layout.visual.guard.test.ts` | Verificado: 8/8 pruebas de rasterización/engrapado y tipografía pasan, la guarda geométrica de cabecera pasa y los operadores CMYK de acentos cian/magenta aparecen en el PDF. Una prueba de carga de 43 reactivos falla al comprobar el resumen de hoja vacía; ese resultado OMR se mantiene abierto y no se atribuye al diseño sin aislar la causa. |
+| REQ-054 | Conjunto fijo no omite reactivos en preview ni lote; pool temático explícito puede seleccionar por capacidad | `apps/backend/tests/integracion/plantillasCrudYPreview.test.ts` | Validado local en SQLite sintética: conjunto fijo incompleto bloqueado, pool explícito permitido y lote de 14 generado con 14 folios, 28 páginas, QR firmado/mapa concordantes y reintento idempotente. Prueba física sigue pendiente. |
+| REQ-055 | Plan paginado determinista, versionado/hash y optimización medible del pool | Pruebas de integración de plantilla/PDF por definir | Aprobado, pendiente de implementación y validación física |

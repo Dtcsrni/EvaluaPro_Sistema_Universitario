@@ -59,7 +59,7 @@ describe('ClassroomEnCalificaciones', () => {
     render(<ClassroomEnCalificaciones periodoId="per-1" periodos={[{ _id: 'per-1', nombre: 'Ingeniería' }]} onPeriodoChange={vi.fn()} alumnos={alumnos} permisos={permisos} />);
 
     expect(await screen.findByRole('button', { name: 'Reintentar consulta de evidencias' })).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('No se pudo consultar la lista de evidencias de esta materia. Verifica la conexión con EvaluaPro y vuelve a intentarlo.');
+    expect(screen.getByRole('alert')).toHaveTextContent('No se pudo consultar la lista de evidencias de esta materia. Verifica la conexión con Xadiva Pro y vuelve a intentarlo.');
     expect(screen.queryByText('No hay calificaciones Classroom sincronizadas para esta materia.')).not.toBeInTheDocument();
     expect(screen.queryByText('Mostrando 0 de 0 evidencias')).not.toBeInTheDocument();
     expect(screen.queryByRole('table', { name: 'Evidencias y calificaciones Classroom de la materia seleccionada' })).not.toBeInTheDocument();
@@ -294,8 +294,8 @@ describe('ClassroomEnCalificaciones', () => {
     const curso = await screen.findByLabelText('Curso de Classroom');
     fireEvent.change(curso, { target: { value: 'course-1' } });
     expect(curso).toHaveAccessibleDescription('Curso seleccionado: Ingeniería de Software');
-    const selectorAna = await screen.findByLabelText('Alumno de EvaluaPro para Ana Pérez');
-    const selectorLuis = await screen.findByLabelText('Alumno de EvaluaPro para Luis Gómez');
+    const selectorAna = await screen.findByLabelText('Alumno de Xadiva Pro para Ana Pérez');
+    const selectorLuis = await screen.findByLabelText('Alumno de Xadiva Pro para Luis Gómez');
     expect(selectorAna).toHaveValue('alumno-1');
     expect(selectorLuis).toHaveValue('alumno-2');
     expect(selectorAna).toHaveAccessibleDescription('Destino actual: Ana Pérez · matrícula A-01');
@@ -324,7 +324,7 @@ describe('ClassroomEnCalificaciones', () => {
     expect(busquedaAlumnos).toHaveAccessibleDescription('Busca por nombre, correo o matrícula.');
     fireEvent.change(busquedaAlumnos, { target: { value: 'ana@classroom.test' } });
     expect(screen.getByText('Mostrando 1 de 2 estudiantes')).toBeInTheDocument();
-    expect(screen.getByLabelText('Alumno de EvaluaPro para Ana Pérez')).toBeInTheDocument();
+    expect(screen.getByLabelText('Alumno de Xadiva Pro para Ana Pérez')).toBeInTheDocument();
 
     const busquedaEvidencias = screen.getByRole('searchbox', { name: 'Buscar evidencias' });
     expect(busquedaEvidencias).toHaveAttribute('placeholder', 'Alumno o actividad');

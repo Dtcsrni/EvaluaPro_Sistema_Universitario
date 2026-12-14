@@ -68,6 +68,18 @@ describe('clienteApi', () => {
     expect(sessionStorage.getItem('tokenDocente')).toBe('token-refrescado');
   });
 
+  it('no repite automáticamente el POST de refresco de token cuando falla', async () => {
+    vi.mocked(fetch).mockClear().mockResolvedValueOnce({
+      ok: false,
+      status: 503,
+      json: async () => ({ error: 'API iniciando' })
+    } as unknown as Response);
+    const cliente = crearClienteApi();
+
+    await expect(cliente.intentarRefrescarToken()).resolves.toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('incluye Authorization cuando hay token', async () => {
     guardarTokenDocente('token-prueba');
     const cliente = crearClienteApi();
@@ -92,11 +104,33 @@ describe('clienteApi', () => {
     expect(opciones.headers).toMatchObject({ 'Content-Type': 'application/json' });
   });
 
+  it('envía un Blob binario sin convertirlo a un buffer en el cliente API', async () => {
+    const cliente = crearClienteApi();
+    const cuerpo = new Blob(['cabecera', 'archivo'], { type: 'application/vnd.evaluapro.snapshot' });
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, status: 200 } as Response);
+
+    await cliente.enviarBinario('/sincronizaciones/local/importar', cuerpo, {
+      contentType: 'application/vnd.evaluapro.snapshot'
+    });
+
+    const opciones = vi.mocked(fetch).mock.calls[0]?.[1] as RequestInit;
+    expect(opciones.body).toBe(cuerpo);
+    expect(opciones.headers).toMatchObject({ 'Content-Type': 'application/vnd.evaluapro.snapshot' });
+  });
+
   it('lanza error cuando la API no responde OK', async () => {
     vi.mocked(fetch).mockResolvedValueOnce({ ok: false } as Response);
     const cliente = crearClienteApi();
 
     await expect(cliente.obtener('/salud')).rejects.toThrow('API no disponible');
+  });
+
+  it('no repite un GET ante conexión rechazada', async () => {
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const cliente = crearClienteApi();
+
+    await expect(cliente.obtener('/salud')).rejects.toThrow('API no disponible');
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('muestra el mensaje especifico del backend en 409 (envelope error)', async () => {

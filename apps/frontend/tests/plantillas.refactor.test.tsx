@@ -356,6 +356,7 @@ describe('plantillas refactor y navegación por pestañas (SPEC-034)', () => {
   });
 
   it('omite grupo del payload cuando el alcance inicial incluye toda la materia', async () => {
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval');
     const enviarConPermiso = vi.fn(async (_permiso: string, ruta: string) => {
       if (ruta === '/examenes/generados/lote') throw new Error('Detener después de inspeccionar el payload en la prueba.');
       return {};
@@ -386,6 +387,7 @@ describe('plantillas refactor y navegación por pestañas (SPEC-034)', () => {
       expect.any(String),
       expect.any(Object)
     ));
+    expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), 60_000);
     const payload = enviarConPermiso.mock.calls.find(([, ruta]) => ruta === '/examenes/generados/lote')?.[2];
     expect(payload).not.toHaveProperty('grupo');
   });

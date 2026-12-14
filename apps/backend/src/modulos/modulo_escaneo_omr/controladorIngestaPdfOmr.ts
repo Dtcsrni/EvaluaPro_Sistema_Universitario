@@ -868,7 +868,13 @@ export async function calificarGrupoIngestaOmr(args: {
     coberturaDeteccion: responses.length / expectedQuestionCount,
     respuestasDetectadas: policyResponses
   });
-  if (!policy.autoCalificableOmr) return { status: 'needs_review', reasonCodes: ['OMR_POLITICA_AUTO_NO_CUMPLIDA'] };
+  if (!policy.autoCalificableOmr) {
+    const reasonCodes = ['OMR_POLITICA_AUTO_NO_CUMPLIDA'];
+    if (policy.motivos.includes('marca_debil_requiere_revision')) {
+      reasonCodes.push('OMR_MARCA_DEBIL_REQUIERE_REVISION');
+    }
+    return { status: 'needs_review', reasonCodes };
+  }
 
   const existing = await prisma.calificacion.findFirst({
     where: { docenteId, examenGeneradoId: exam.id },

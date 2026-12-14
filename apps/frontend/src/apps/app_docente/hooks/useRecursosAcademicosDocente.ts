@@ -24,25 +24,6 @@ function extraerMaterias(respuesta: RespuestaMaterias): Periodo[] {
   return Array.isArray(materias) ? materias : [];
 }
 
-function normalizarResultadosMaterias(
-  activasResult: PromiseSettledResult<RespuestaMaterias>,
-  archivadasResult: PromiseSettledResult<RespuestaMaterias>
-): { activas: Periodo[] | null; archivadas: Periodo[] | null; completas: boolean } {
-  const activas = activasResult.status === 'fulfilled' ? extraerMaterias(activasResult.value) : null;
-  const archivadas = archivadasResult.status === 'fulfilled' ? extraerMaterias(archivadasResult.value) : null;
-  if (!activas || !archivadas) return { activas, archivadas, completas: false };
-
-  const ids = (lista: Periodo[]) => lista.map((materia) => materia._id).filter(Boolean).sort().join('|');
-  const mismaRespuesta = activas.length > 0 && ids(activas) === ids(archivadas);
-  return mismaRespuesta
-    ? {
-        activas: activas.filter((materia) => materia.activo !== false),
-        archivadas: activas.filter((materia) => materia.activo === false),
-        completas: true
-      }
-    : { activas, archivadas, completas: true };
-}
-
 export function useRecursosAcademicosDocente({ docente, permisosUI, montadoRef }: ParametrosHook) {
   const [alumnos, setAlumnos] = useState<Alumno[]>([]);
   const [cargandoAlumnos, setCargandoAlumnos] = useState(false);
@@ -120,18 +101,20 @@ export function useRecursosAcademicosDocente({ docente, permisosUI, montadoRef }
     setCargandoMaterias(true);
     setErrorMaterias(false);
     setErrorMateriasArchivadas(false);
-    const [activasResult, archivadasResult] = await Promise.allSettled([
-      clienteApi.obtener<RespuestaMaterias>('/periodos?activo=1'),
-      clienteApi.obtener<RespuestaMaterias>('/periodos?activo=0')
-    ]);
-    if (!montadoRef.current) return;
-    const resultados = normalizarResultadosMaterias(activasResult, archivadasResult);
-    setErrorMaterias(resultados.activas === null);
-    setErrorMateriasArchivadas(resultados.archivadas === null);
-    setCargandoMaterias(false);
-    if (resultados.activas) setPeriodos(resultados.activas);
-    if (resultados.archivadas) setPeriodosArchivados(resultados.archivadas);
-    if (resultados.completas) setUltimaActualizacionDatos(Date.now());
+    try {
+      const respuesta = await clienteApi.obtener<RespuestaMaterias>('/periodos?activo=todos');
+      if (!montadoRef.current) return;
+      const materias = extraerMaterias(respuesta);
+      setPeriodos(materias.filter((materia) => materia.activo !== false));
+      setPeriodosArchivados(materias.filter((materia) => materia.activo === false));
+      setUltimaActualizacionDatos(Date.now());
+    } catch {
+      if (!montadoRef.current) return;
+      setErrorMaterias(true);
+      setErrorMateriasArchivadas(true);
+    } finally {
+      if (montadoRef.current) setCargandoMaterias(false);
+    }
   }, [montadoRef, permisosUI.periodos.leer]);
 
   const refrescarDatos = useCallback(async () => {

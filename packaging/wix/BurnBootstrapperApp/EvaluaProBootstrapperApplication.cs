@@ -37,6 +37,7 @@ internal sealed class EvaluaProBootstrapperApplication : BootstrapperApplication
     private readonly TaskCompletionSource<int> operationFinished = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly List<InstallerStageState> workflowStages = CreateDefaultWorkflowStages();
     private readonly HashSet<string> observedPlannedRelatedBundleCodes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> olderBundleCodes = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> relatedBundleCodesPlannedForUninstall = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> successfullyUninstalledRelatedBundleCodes = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> sameVersionRelatedBundleCodes = new(StringComparer.OrdinalIgnoreCase);
@@ -70,6 +71,7 @@ internal sealed class EvaluaProBootstrapperApplication : BootstrapperApplication
     private bool desktopShutdownStarted;
     private int requestedExitCode;
     private int? lastFailedPackageStatus;
+    private string? upgradeEnvironmentBackup;
     private string currentOperation = "install";
     private string? lastFailedPackageId;
     private DetectionPayload? detectionPayload;
@@ -78,6 +80,7 @@ internal sealed class EvaluaProBootstrapperApplication : BootstrapperApplication
     private FailureDisplay? failureDisplay;
     private ResumeState? resumeState;
     private bool msiInstalled;
+    private readonly HashSet<Guid> upgradeProducts = new();
     private bool installationExistedBeforeOperation;
     private bool handoffOverlapsInstallDirectory;
     private bool msiAppliedOk;
@@ -154,6 +157,14 @@ internal sealed class EvaluaProBootstrapperApplication : BootstrapperApplication
         EvaluateDetectionState();
     }
 
+    protected override void OnDetectRelatedMsiPackage(DetectRelatedMsiPackageEventArgs args)
+    {
+        base.OnDetectRelatedMsiPackage(args);
+        if (args.PackageId == "EvaluaProMsi" && args.Operation == RelatedOperation.MajorUpgrade
+            && Guid.TryParse(args.ProductCode, out var product))
+            upgradeProducts.Add(product);
+    }
+
     protected override void OnDetectRelatedBundle(DetectRelatedBundleEventArgs args)
     {
         base.OnDetectRelatedBundle(args);
@@ -174,6 +185,7 @@ internal sealed class EvaluaProBootstrapperApplication : BootstrapperApplication
             }
             else if (relatedVersion < candidateVersion)
             {
+                if (!args.PerMachine && !string.IsNullOrWhiteSpace(args.ProductCode)) olderBundleCodes.Add(args.ProductCode);
                 if (olderRelatedBundleVersion is null || relatedVersion > olderRelatedBundleVersion)
                 {
                     olderRelatedBundleVersion = relatedVersion;
@@ -240,6 +252,22 @@ internal sealed class EvaluaProBootstrapperApplication : BootstrapperApplication
         Log("warn", $"Burn volvió a planificar el mismo bundle relacionado; se conserva la primera desinstalación y se omite la repetida. bundle={args.BundleCode} requestedState={duplicateRequestedState} effectiveState={args.State}");
     }
 
+    protected override void OnPlanRestoreRelatedBundle(PlanRestoreRelatedBundleEventArgs args)
+    {
+        base.OnPlanRestoreRelatedBundle(args);
+
+        // Burn separately rolls back an executed uninstall. A forced restore also runs
+        // when the MSI failed before uninstalling the old Hub, triggering a downgrade.
+        if (args.State == RequestState.ForcePresent && currentOperation == "install"
+            && ResolveRequestedFlavorId() == "docente-local" && installationExistedBeforeOperation
+            && !msiInstalled && upgradeProducts.Count == 1 && olderBundleCodes.Count == 1
+            && !string.IsNullOrWhiteSpace(args.BundleCode) && olderBundleCodes.Contains(args.BundleCode))
+        {
+            args.State = RequestState.None;
+            Log("info", $"Se conserva el rollback transaccional sin reinstalación forzada del Hub anterior. bundle={args.BundleCode}");
+        }
+    }
+
     protected override void OnDetectPackageComplete(DetectPackageCompleteEventArgs args)
     {
         base.OnDetectPackageComplete(args);
@@ -279,6 +307,23 @@ internal sealed class EvaluaProBootstrapperApplication : BootstrapperApplication
             SetStageState(StagePlanning, InstallerStageStatus.Error, "Paquete anterior detectado.", reason);
             failureDisplay = BuildFailureDisplay("No se puede usar un Installer Hub anterior", null, null, null, sessionLogPath, reason);
             FinalizeFailure("accion_producto", 30, reason);
+            return;
+        }
+
+        if (currentOperation == "install" && installationExistedBeforeOperation && !msiInstalled
+            && olderRelatedBundleVersion is not null && upgradeProducts.Count == 0)
+        {
+            const string reason = "Windows detectó el Hub anterior pero no encontró su MSI asociado. Revisa el registro de Windows Installer antes de actualizar. No se aplicaron cambios.";
+            SetStageState(StagePlanning, InstallerStageStatus.Error, "Falta la asociación del MSI anterior.", reason);
+            FinalizeFailure("asociacion_msi", 30, reason, preserveInstallPayloadOnFailure: true);
+            return;
+        }
+
+        if (currentOperation != "uninstall" && upgradeProducts.Any(product => !NativeInstallerHelper.CanRestoreMsiRegistration(product)))
+        {
+            const string reason = "Windows no permite restaurar el registro MSI actual si falla la actualización. Ejecuta el instalador verificado como administrador con la misma cuenta. No se aplicaron cambios.";
+            SetStageState(StagePlanning, InstallerStageStatus.Error, "Permisos insuficientes para revertir la actualización.", reason);
+            FinalizeFailure("registro_msi", 30, reason, preserveInstallPayloadOnFailure: true);
             return;
         }
 
@@ -330,6 +375,17 @@ internal sealed class EvaluaProBootstrapperApplication : BootstrapperApplication
 
     private void StartPlannedApply()
     {
+        try
+        {
+            upgradeEnvironmentBackup = currentOperation != "uninstall" && currentRequest is not null
+                ? NativeInstallerHelper.CaptureUpgradeEnvironment(currentRequest.InstallDir)
+                : null;
+        }
+        catch (Exception ex)
+        {
+            FinalizeFailure("respaldo_configuracion", 30, $"No se pudo proteger la configuración antes de aplicar el MSI: {ex.Message}");
+            return;
+        }
         applySawPackageFailure = false;
         relatedBundleCleanupFailed = false;
         lastFailedPackageStatus = null;
@@ -391,6 +447,17 @@ internal sealed class EvaluaProBootstrapperApplication : BootstrapperApplication
     {
         base.OnApplyComplete(args);
         applyInFlight = false;
+        try
+        {
+            if (upgradeEnvironmentBackup is not null)
+                NativeInstallerHelper.RestoreUpgradeEnvironment(upgradeEnvironmentBackup);
+            upgradeEnvironmentBackup = null;
+        }
+        catch (Exception ex)
+        {
+            FinalizeFailure("restaurar_configuracion", 35, $"No se inició la configuración. Respaldo protegido en {upgradeEnvironmentBackup}. {ex.Message}");
+            return;
+        }
 
         if (!IsSuccessStatus(args.Status))
         {

@@ -184,10 +184,10 @@ Get-AuthenticodeSignature .\EvaluaPro-InstallerHub-docente-local-*.exe | Format-
 No ejecute el instalador si el estado no es `Valid` o si la huella no coincide.
 '@
   } else {
-    'Windows valida la cadena del certificado por defecto; no importe este certificado a una raíz local.'
+    'La CA privada debe ser verificada por el administrador antes de instalar. No importe el certificado del firmante a una raíz local.'
   }
   $guide = @"
-# Confianza de firma de EvaluaPro
+# Confianza de firma de Xadiva Pro
 
 Modo: $mode
 Emisor: $($certificate.Issuer)

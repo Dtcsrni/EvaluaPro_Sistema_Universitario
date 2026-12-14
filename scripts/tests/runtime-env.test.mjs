@@ -110,6 +110,76 @@ test('el runtime docente local prioriza el client secret Classroom del .env inst
   assert.equal(target.CLASSROOM_TOKEN_CIPHER_KEY, 'cipher-current');
 });
 
+test('el runtime docente local prioriza los límites API del .env instalado frente al supervisor', () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-runtime-env-'));
+  const envPath = path.join(tempRoot, '.env');
+  fs.writeFileSync(envPath, [
+    'RATE_LIMIT_LIMIT=10000',
+    'RATE_LIMIT_WINDOW_MS=900000',
+    'RATE_LIMIT_CREDENCIALES_LIMIT=40',
+    'RATE_LIMIT_REFRESCO_LIMIT=600'
+  ].join('\n'), 'utf8');
+  const target = {
+    RATE_LIMIT_LIMIT: '5000',
+    RATE_LIMIT_WINDOW_MS: '300000',
+    RATE_LIMIT_CREDENCIALES_LIMIT: '120',
+    RATE_LIMIT_REFRESCO_LIMIT: '120'
+  };
+  const runtime = { nodeEnv: 'production', flavor: 'docente-local' };
+
+  cargarVariablesEnvDesdeArchivo(envPath, target, {
+    overrideKeys: obtenerClavesEnvAutoritativas(runtime),
+    clearMissingKeys: obtenerClavesEnvLimpiarSiAusentes(runtime)
+  });
+
+  assert.equal(target.RATE_LIMIT_LIMIT, '10000');
+  assert.equal(target.RATE_LIMIT_WINDOW_MS, '900000');
+  assert.equal(target.RATE_LIMIT_CREDENCIALES_LIMIT, '40');
+  assert.equal(target.RATE_LIMIT_REFRESCO_LIMIT, '600');
+});
+
+test('el runtime docente local elimina límites API heredados que no configura el .env', () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-runtime-env-'));
+  const envPath = path.join(tempRoot, '.env');
+  fs.writeFileSync(envPath, 'EVALUAPRO_FLAVOR=docente-local\n', 'utf8');
+  const target = {
+    RATE_LIMIT_LIMIT: '5000',
+    RATE_LIMIT_WINDOW_MS: '300000',
+    RATE_LIMIT_CREDENCIALES_LIMIT: '120',
+    RATE_LIMIT_REFRESCO_LIMIT: '120'
+  };
+  const runtime = { nodeEnv: 'production', flavor: 'docente-local' };
+
+  cargarVariablesEnvDesdeArchivo(envPath, target, {
+    overrideKeys: obtenerClavesEnvAutoritativas(runtime),
+    clearMissingKeys: obtenerClavesEnvLimpiarSiAusentes(runtime)
+  });
+
+  for (const key of [
+    'RATE_LIMIT_LIMIT',
+    'RATE_LIMIT_WINDOW_MS',
+    'RATE_LIMIT_CREDENCIALES_LIMIT',
+    'RATE_LIMIT_REFRESCO_LIMIT'
+  ]) {
+    assert.equal(Object.hasOwn(target, key), false, `${key} debe volver al default del backend`);
+  }
+});
+
+test('otros perfiles conservan los overrides de rate limit del proceso', () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-runtime-env-'));
+  const envPath = path.join(tempRoot, '.env');
+  fs.writeFileSync(envPath, 'RATE_LIMIT_LIMIT=10000\n', 'utf8');
+  const target = { RATE_LIMIT_LIMIT: '5000' };
+  const runtime = { nodeEnv: 'production', flavor: 'portal-cloud' };
+
+  cargarVariablesEnvDesdeArchivo(envPath, target, {
+    overrideKeys: obtenerClavesEnvAutoritativas(runtime),
+    clearMissingKeys: obtenerClavesEnvLimpiarSiAusentes(runtime)
+  });
+
+  assert.equal(target.RATE_LIMIT_LIMIT, '5000');
+});
+
 test('el runtime docente local elimina un client secret heredado cuando el .env lo omite', () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-runtime-env-'));
   const envPath = path.join(tempRoot, '.env');

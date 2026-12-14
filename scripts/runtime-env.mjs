@@ -25,6 +25,12 @@ const CLAVES_OMR_RUNTIME = [
   'OMR_QR_RECOVERY_SECRETS_JSON'
 ];
 const CLAVES_SEGURIDAD_RUNTIME = ['JWT_SECRETO', ...CLAVES_OMR_RUNTIME];
+const CLAVES_RATE_LIMIT_RUNTIME = [
+  'RATE_LIMIT_LIMIT',
+  'RATE_LIMIT_WINDOW_MS',
+  'RATE_LIMIT_CREDENCIALES_LIMIT',
+  'RATE_LIMIT_REFRESCO_LIMIT'
+];
 
 export function leerBuildInfoInstalado(rootDir, { existsSync = fs.existsSync, readFileSync = fs.readFileSync } = {}) {
   const buildInfoPath = path.join(rootDir, 'config', 'build-info.json');
@@ -62,7 +68,8 @@ export function obtenerClavesEnvAutoritativas({ nodeEnv, flavor } = {}) {
     'DATABASE_URL',
     'BACKEND_DATABASE_URL',
     ...CLAVES_CLASSROOM_RUNTIME,
-    ...CLAVES_SEGURIDAD_RUNTIME
+    ...CLAVES_SEGURIDAD_RUNTIME,
+    ...CLAVES_RATE_LIMIT_RUNTIME
   ];
 }
 
@@ -75,7 +82,7 @@ export function obtenerClavesEnvLimpiarSiAusentes({ nodeEnv, flavor } = {}) {
   }
   // OAuth Desktop admite no configurar este valor. Si se omite en el archivo
   // instalado, no se debe recuperar accidentalmente desde el supervisor padre.
-  return [...CLAVES_SEGURIDAD_RUNTIME, 'GOOGLE_CLASSROOM_CLIENT_SECRET'];
+  return [...CLAVES_SEGURIDAD_RUNTIME, ...CLAVES_RATE_LIMIT_RUNTIME, 'GOOGLE_CLASSROOM_CLIENT_SECRET'];
 }
 
 export function obtenerClavesEnvIgnorar({ nodeEnv, flavor } = {}) {

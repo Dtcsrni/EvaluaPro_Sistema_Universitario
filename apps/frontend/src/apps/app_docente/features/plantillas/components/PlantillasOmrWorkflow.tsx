@@ -12,7 +12,7 @@ import { OMR_CANONICAL_DISPLAY_LABEL } from '../../../../../ui/version/versionIn
 import { useConfirmDialog } from '../../../../../ui/feedback/ConfirmDialogProvider';
 import type { GeneratedAssessmentDetalle, OmrJobDetalle } from '../../../tipos';
 import { asociarPaginasIngestaParaManual, type CalificacionManualDesdeIngesta } from '../../../capturasRevisionManual';
-import { etiquetaEstadoPaginaOmr, etiquetaFlagOmr } from '../etiquetasOmr';
+import { etiquetaEstadoPaginaOmr, etiquetaFlagOmr, mensajeMotivoCalificacionOmr } from '../etiquetasOmr';
 
 export type ArchivoOmrLote = { assessmentId: string; loteId: string; etiqueta: string; cantidad: number; archivado?: boolean | null };
 export type TrabajoOmrResumen = {
@@ -524,7 +524,7 @@ export function PlantillasOmrWorkflow({
     const paquetesCompletos = paquetesOmr.filter((paquete) => paquete.status === 'complete').length;
     const aceptado = await confirm({
       title: 'Calificar lote con OMR local',
-      message: 'EvaluaPro volverá a leer las páginas originales y registrará solo las notas que pasen todas las verificaciones.',
+      message: 'Xadiva Pro volverá a leer las páginas originales y registrará solo las notas que pasen todas las verificaciones.',
       confirmLabel: 'Calificar elegibles',
       tone: 'warning',
       details: [
@@ -842,7 +842,7 @@ export function PlantillasOmrWorkflow({
           </div>
         </div>
         <div className="campo" role="group" aria-labelledby="omr-referencia-job-lote-label">
-          <span id="omr-referencia-job-lote-label">PDF generado del lote (opcional si EvaluaPro no conserva el original)</span>
+          <span id="omr-referencia-job-lote-label">PDF generado del lote (opcional si Xadiva Pro no conserva el original)</span>
           <div className="plantillas-archivo-selector">
             <input
               ref={omrReferenceInputRef}
@@ -869,7 +869,7 @@ export function PlantillasOmrWorkflow({
               Seleccionar PDF
             </Boton>
             <p id="omr-referencia-job-lote-ayuda" className="plantillas-archivo-selector__estado">
-              Opcional. Permite cotejar las capturas cuando EvaluaPro no conserva el PDF original.
+              Opcional. Permite cotejar las capturas cuando Xadiva Pro no conserva el PDF original.
             </p>
             <p id="omr-referencia-job-lote-estado" className="plantillas-archivo-selector__estado" role="status" aria-atomic="true">
               {referencePdf
@@ -902,7 +902,7 @@ export function PlantillasOmrWorkflow({
         </Boton>
       </div>
       {selectionError && <InlineMensaje tipo="error">{selectionError}</InlineMensaje>}
-      {files.some(esArchivoPdf) && !selectionError && <InlineMensaje tipo="info">EvaluaPro limita este job al lote seleccionado, conserva los originales y coteja cada QR antes de preparar paquetes. Todas las páginas de un examen deben pertenecer al mismo lote y estar completas; páginas de otro lote, duplicadas o faltantes quedan para revisión. Si varios grupos son de la misma clase pero tienen lotes distintos, separa el PDF por lote y procesa cada lote por separado. La calificación automática solo opera si el gate del piloto está habilitado y el examen pasa todos los controles.</InlineMensaje>}
+      {files.some(esArchivoPdf) && !selectionError && <InlineMensaje tipo="info">Xadiva Pro limita este job al lote seleccionado, conserva los originales y coteja cada QR antes de preparar paquetes. Todas las páginas de un examen deben pertenecer al mismo lote y estar completas; páginas de otro lote, duplicadas o faltantes quedan para revisión. Si varios grupos son de la misma clase pero tienen lotes distintos, separa el PDF por lote y procesa cada lote por separado. La calificación automática solo opera si el gate del piloto está habilitado y el examen pasa todos los controles.</InlineMensaje>}
       {referencePdf && !selectionError && <InlineMensaje tipo="info">El PDF de referencia se conserva solo con este job. La ingesta falla si no coinciden todas las páginas y los QR firmados del lote.</InlineMensaje>}
 
       {panelHistorialOmr}
@@ -959,7 +959,7 @@ export function PlantillasOmrWorkflow({
                 />
               </div>
             )}
-            <p className="ayuda">Al terminar el análisis, EvaluaPro guarda automáticamente las calificaciones que pasan todos los controles. Una nota existente no se sobrescribe; los casos no verificables quedan pendientes de revisión.</p>
+            <p className="ayuda">Al terminar el análisis, Xadiva Pro guarda automáticamente las calificaciones que pasan todos los controles. Una nota existente no se sobrescribe; los casos no verificables quedan pendientes de revisión.</p>
             {jobOmr.automaticGrade && (
               <div className="item-meta" role="status">
                 <span>
@@ -971,7 +971,7 @@ export function PlantillasOmrWorkflow({
                         ? 'Falló el guardado automático'
                         : 'Calificación pendiente de revisión'}
                 </span>
-                {jobOmr.automaticGrade.reasonCodes?.length ? <span>Códigos: {jobOmr.automaticGrade.reasonCodes.join(', ')}</span> : null}
+                {jobOmr.automaticGrade.reasonCodes?.length ? <span>{mensajeMotivoCalificacionOmr(jobOmr.automaticGrade.reasonCodes)}</span> : null}
               </div>
             )}
             {jobOmr.status === 'failed' && (
@@ -1017,7 +1017,7 @@ export function PlantillasOmrWorkflow({
                   onClick={async () => {
                     const aceptado = await confirm({
                       title: 'Reprocesar ingesta PDF',
-                      message: 'EvaluaPro verificará los originales, continuará las páginas pendientes y reconstruirá los paquetes.',
+                      message: 'Xadiva Pro verificará los originales, continuará las páginas pendientes y reconstruirá los paquetes.',
                       confirmLabel: 'Reprocesar',
                       tone: 'warning',
                       details: ['Se validarán nuevamente los hashes de cada original y de la referencia.', 'Las notas automáticas usan una clave estable por examen; una nota existente no se sobrescribe.']

@@ -80,14 +80,14 @@ function startFakeReleaseServer() {
     if (req.url === '/releases') {
       const payload = [
         {
-          tag_name: 'v9.9.9',
+          tag_name: 'hub-v9.9.9',
           prerelease: false,
           html_url: 'https://example/releases/v9.9.9',
           body: 'release test',
           assets: [
-            { name: 'EvaluaPro-InstallerHub-docente-local.exe', browser_download_url: `http://127.0.0.1:${server.address().port}/asset.exe` },
-            { name: 'EvaluaPro-InstallerHub-docente-local.exe.sha256', browser_download_url: `http://127.0.0.1:${server.address().port}/asset.exe.sha256` },
-            { name: 'EvaluaPro-release-manifest.json', browser_download_url: `http://127.0.0.1:${server.address().port}/manifest.json` }
+            { name: 'EvaluaPro-InstallerHub-docente-local-v9.9.9.exe', browser_download_url: `https://github.com/Dtcsrni/EvaluaPro_Sistema_Universitario/releases/download/hub-v9.9.9/EvaluaPro-InstallerHub-docente-local-v9.9.9.exe` },
+            { name: 'EvaluaPro-InstallerHub-docente-local-v9.9.9.exe.sha256', browser_download_url: `https://github.com/Dtcsrni/EvaluaPro_Sistema_Universitario/releases/download/hub-v9.9.9/EvaluaPro-InstallerHub-docente-local-v9.9.9.exe.sha256` },
+            { name: 'EvaluaPro-release-manifest.json', browser_download_url: `https://github.com/Dtcsrni/EvaluaPro_Sistema_Universitario/releases/download/hub-v9.9.9/EvaluaPro-release-manifest.json` }
           ]
         }
       ];
@@ -99,7 +99,7 @@ function startFakeReleaseServer() {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
         version: '9.9.9', hubVersion: '9.9.9', appVersion: '9.9.9', build: { version: '9.9.9' },
-        flavors: [{ flavorId: 'docente-local', assetName: 'EvaluaPro-InstallerHub-docente-local.exe', sha256AssetName: 'EvaluaPro-InstallerHub-docente-local.exe.sha256' }]
+        flavors: [{ flavorId: 'docente-local', assetName: 'EvaluaPro-InstallerHub-docente-local-v9.9.9.exe', sha256AssetName: 'EvaluaPro-InstallerHub-docente-local-v9.9.9.exe.sha256' }]
       }));
       return;
     }
@@ -110,7 +110,7 @@ function startFakeReleaseServer() {
     }
     if (req.url === '/asset.exe.sha256') {
       res.writeHead(200, { 'Content-Type': 'text/plain' });
-      res.end(`${sha}  EvaluaPro-InstallerHub-docente-local.exe`);
+      res.end(`${sha}  EvaluaPro-InstallerHub-docente-local-v9.9.9.exe`);
       return;
     }
     res.writeHead(404);
@@ -145,7 +145,18 @@ test('update API expone check y download con transición válida', { timeout: 18
     try { fake.server.close(); } catch {}
   });
 
-  const child = spawn('node', ['scripts/launcher-dashboard.mjs', '--mode', 'none', '--port', String(requestedPort), '--no-open'], {
+  const shim = `const request = globalThis.fetch;
+    globalThis.fetch = (url, options) => {
+      const target = new URL(url);
+      if (target.origin !== 'https://api.github.com' && target.origin !== 'https://github.com') {
+        throw new Error('El panel intento usar un canal externo');
+      }
+      const name = target.pathname.split('/').pop();
+      const local = name === 'releases' ? 'releases' : name.endsWith('.json') ? 'manifest.json'
+        : name.endsWith('.sha256') ? 'asset.exe.sha256' : 'asset.exe';
+      return request('http://127.0.0.1:${fake.port}/' + local, options);
+    };`;
+  const child = spawn('node', ['--import', 'data:text/javascript,' + encodeURIComponent(shim), 'scripts/launcher-dashboard.mjs', '--mode', 'none', '--port', String(requestedPort), '--no-open'], {
     cwd: root,
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],

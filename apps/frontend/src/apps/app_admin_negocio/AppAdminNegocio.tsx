@@ -174,7 +174,7 @@ export function AppAdminNegocio() {
     canal: 'email',
     idioma: 'es-MX',
     asunto: 'Recordatorio de pago - {{tenantNombre}}',
-    contenido: 'Tu suscripcion EvaluaPro tiene {{diasVencidos}} dia(s) de atraso.'
+    contenido: 'Tu suscripcion Xadiva Pro tiene {{diasVencidos}} dia(s) de atraso.'
   });
   const [plantillaSeleccionadaId, setPlantillaSeleccionadaId] = useState('');
   const [edicionPlantillaNotificacion, setEdicionPlantillaNotificacion] = useState({
@@ -192,7 +192,7 @@ export function AppAdminNegocio() {
   });
   const [nuevoCobroMp, setNuevoCobroMp] = useState({
     suscripcionId: '',
-    titulo: 'Suscripcion EvaluaPro',
+    titulo: 'Suscripcion Xadiva Pro',
     monto: 1000
   });
   const [ultimoInitPoint, setUltimoInitPoint] = useState('');
@@ -529,7 +529,7 @@ export function AppAdminNegocio() {
           <p className="eyebrow">
             <Icono nombre="docente" /> Panel estratégico
           </p>
-          <h2>Panel de Negocio EvaluaPro</h2>
+          <h2>Panel de Negocio Xadiva Pro</h2>
           <p className="admin-negocio-shell__lead">
             Supervisa métricas comerciales, licencias y cobranza con una lectura más ejecutiva y controlada.
           </p>

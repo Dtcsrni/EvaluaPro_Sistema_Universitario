@@ -389,18 +389,18 @@ public partial class MainWindow : Window
         {
             SplashOverlay.Visibility = Visibility.Visible;
             ErrorOverlay.Visibility = Visibility.Collapsed;
-            SplashStatusTextBlock.Text = "Iniciando servicios locales...";
+            SplashStatusTextBlock.Text = "Comprobando los servicios locales…";
         }
-
-        ResolveAppRoot();
 
         try
         {
+            ResolveAppRoot();
             var isReady = await EnsureBackendRunningAsync();
             if (!isReady)
             {
                 WriteStartupDiagnostic("El servicio local no alcanzó salud web/API dentro del tiempo límite.");
-                ShowError("No se pudo iniciar la plataforma local. Revisa logs/app-host.log y vuelve a intentar.");
+                ShowError("INICIO-01", "Los servicios locales no están listos",
+                    "Espera unos segundos y vuelve a intentarlo. Si el problema continúa, comprueba si hay otra instancia abierta.");
                 return;
             }
 
@@ -410,7 +410,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            SplashStatusTextBlock.Text = "Cargando interfaz docente...";
+            SplashStatusTextBlock.Text = "Abriendo el espacio docente…";
 
             var envOptions = new CoreWebView2EnvironmentOptions
             {
@@ -433,7 +433,9 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ShowError($"Error al inicializar la ventana: {ex.Message}");
+            WriteStartupDiagnostic($"INICIO-02 {ex.GetType().Name} (0x{ex.HResult:X8})");
+            ShowError("INICIO-02", "No se pudo abrir la ventana",
+                "Vuelve a intentar el inicio. Si el problema continúa, abre el instalador de Xadiva Pro y elige Reparar.");
         }
     }
 
@@ -462,7 +464,9 @@ public partial class MainWindow : Window
         }
         else
         {
-            ShowError("La conexión con la plataforma docente fue rechazada.");
+            WriteStartupDiagnostic($"INICIO-03 WebView2 {e.WebErrorStatus}");
+            ShowError("INICIO-03", "No se pudo cargar la vista docente",
+                "La ventana perdió la conexión con el servicio local. Reintenta para volver a comprobar la conexión.");
         }
     }
 
@@ -552,9 +556,7 @@ public partial class MainWindow : Window
 
         // La ventana solo se considera lista cuando web y API responden. Una
         // página estática viva no garantiza que las operaciones funcionen.
-        var webResponds = await ProbePortAsync(webHealthUrl);
-        var apiResponds = await ProbePortAsync(apiHealthUrl);
-        if (webResponds && apiResponds)
+        if (await ServicesRespondAsync(webHealthUrl, apiHealthUrl))
         {
             if (dashboardProcess != null && await VerifyDashboardIdentityAsync(dashboardProcess, dashboardPort)) return true;
             WriteStartupDiagnostic("Web/API responden sin identidad de dashboard verificada; no se adoptan ni se inicia sobre esos puertos.");
@@ -572,19 +574,21 @@ public partial class MainWindow : Window
                 WriteStartupDiagnostic("El puerto dashboard responde con identidad distinta; se aborta la reconciliación.");
                 return false;
             }
+            SplashStatusTextBlock.Text = "Restableciendo los servicios locales…";
             await RequestDashboardReconcileAsync(dashboardUrl);
         }
         else
         {
+            SplashStatusTextBlock.Text = "Iniciando los servicios locales…";
             StartDashboard();
         }
 
         // El primer arranque puede ejecutar el smoke OMR y levantar SQLite;
         // mantener un límite finito evita falsos negativos sin esperar indefinidamente.
-        var cts = new CancellationTokenSource(ServiceStartupTimeout);
+        using var cts = new CancellationTokenSource(ServiceStartupTimeout);
         while (!cts.IsCancellationRequested)
         {
-            if (await ProbePortAsync(webHealthUrl) && await ProbePortAsync(apiHealthUrl) &&
+            if (await ServicesRespondAsync(webHealthUrl, apiHealthUrl) &&
                 dashboardProcess != null && await VerifyDashboardIdentityAsync(dashboardProcess, dashboardPort))
             {
                 return true;
@@ -810,11 +814,17 @@ public partial class MainWindow : Window
         }
     }
 
+    private static async Task<bool> ServicesRespondAsync(string webHealthUrl, string apiHealthUrl)
+    {
+        var results = await Task.WhenAll(ProbePortAsync(webHealthUrl), ProbePortAsync(apiHealthUrl));
+        return results[0] && results[1];
+    }
+
     private static async Task<bool> ProbePortAsync(string url)
     {
         try
         {
-            var response = await HttpClient.GetAsync(url);
+            using var response = await HttpClient.GetAsync(url);
             return response.IsSuccessStatusCode;
         }
         catch
@@ -823,11 +833,15 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ShowError(string message)
+    private void ShowError(string code, string title, string message)
     {
         SplashOverlay.Visibility = Visibility.Collapsed;
-        ErrorOverlay.Visibility = Visibility.Visible;
+        ErrorTitleTextBlock.Text = title;
         ErrorMessageTextBlock.Text = message;
+        ErrorReferenceTextBlock.Text = $"Referencia {code}   ·   Registro local en logs/app-host.log";
+        WriteStartupDiagnostic($"{code} {title}");
+        ErrorOverlay.Visibility = Visibility.Visible;
+        if (IsActive) RetryButton.Focus();
     }
 
     private async void RetryButton_Click(object sender, RoutedEventArgs e)
@@ -1014,6 +1028,12 @@ public partial class MainWindow : Window
             var installerName = $"EvaluaPro-InstallerHub-docente-local-v{latest.ToString(3)}.exe";
             var installer = ResolveReleaseAsset(assets, installerName);
             var checksum = ResolveReleaseAsset(assets, $"{installerName}.sha256");
+            var manifest = ResolveReleaseAsset(assets, "EvaluaPro-release-manifest.json");
+            var prefix = $"https://github.com/Dtcsrni/EvaluaPro_Sistema_Universitario/releases/download/hub-v{latest.ToString(3)}/";
+            if (tag != "hub-v" + latest.ToString(3) || installer.AbsoluteUri != prefix + installerName ||
+                checksum.AbsoluteUri != prefix + installerName + ".sha256" ||
+                manifest.AbsoluteUri != prefix + "EvaluaPro-release-manifest.json")
+                throw new InvalidOperationException("Origen de descarga no autorizado.");
             var answer = WpfMessageBox.Show(
                 $"Se encontró Installer Hub v{latest.ToString(3)}. Se descargará el paquete de la release oficial y se comprobará su SHA-256 publicado antes de abrirlo. Después podrás revisar y confirmar cualquier cambio en el propio Hub.\n\n¿Continuar?",
                 "EvaluaPro · Actualización disponible",
@@ -1023,6 +1043,7 @@ public partial class MainWindow : Window
 
             Directory.CreateDirectory(updateRoot);
             var expectedHash = await ReadExpectedHashAsync(client, checksum);
+            await VerifyManifestAsync(client, manifest, latest.ToString(3), expectedHash);
             if (!File.Exists(targetPath) || !HashMatches(targetPath, expectedHash))
             {
                 using var response = await client.GetAsync(installer, HttpCompletionOption.ResponseHeadersRead);
@@ -1037,6 +1058,11 @@ public partial class MainWindow : Window
                 File.Move(partialPath, targetPath, overwrite: true);
             }
 
+            if (!VerifyAuthenticode(targetPath) || !HashMatches(targetPath, expectedHash))
+                throw new InvalidOperationException("El instalador no tiene firma y hash verificables.");
+            using var candidate = new X509Certificate2(X509Certificate.CreateFromSignedFile(targetPath));
+            if (!IsApprovedSigner(candidate))
+                throw new InvalidOperationException("Certificado no autorizado por Xadiva Pro.");
             if (existingHubPath is not null && VerifyAuthenticode(existingHubPath))
                 VerifySameTrustedPublisher(targetPath);
             RegisterTrustedInstallerHub(targetPath, latest, expectedHash);
@@ -1057,6 +1083,33 @@ public partial class MainWindow : Window
             WpfMessageBox.Show("No se pudo preparar el Installer Hub. La instalación actual no se modificó. Revisa la conexión y el log local de EvaluaPro.", "EvaluaPro · Actualización no disponible", MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
+    }
+
+    private async Task VerifyManifestAsync(HttpClient client, Uri url, string version, string hash)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        response.EnsureSuccessStatusCode();
+        if (response.RequestMessage?.RequestUri is not Uri final || final.Scheme != "https" || !IsAllowedReleaseHost(final.Host))
+            throw new InvalidOperationException("Origen de manifiesto no permitido.");
+        await response.Content.LoadIntoBufferAsync(1048576).WaitAsync(timeout.Token);
+        var data = await response.Content.ReadAsByteArrayAsync(timeout.Token);
+        var start = new ProcessStartInfo(Path.Combine(appRoot, "runtime", "node", "node.exe"))
+        {
+            UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true,
+            CreateNoWindow = true, WorkingDirectory = appRoot
+        };
+        start.Environment.Clear();
+        start.Environment["SystemRoot"] = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        start.ArgumentList.Add(Path.Combine(appRoot, "scripts", "release-integrity.mjs"));
+        start.ArgumentList.Add(version);
+        start.ArgumentList.Add(hash);
+        using var verifier = Process.Start(start) ?? throw new InvalidOperationException("Verificador no disponible.");
+        await verifier.StandardInput.BaseStream.WriteAsync(data, timeout.Token);
+        verifier.StandardInput.Close();
+        await verifier.WaitForExitAsync(timeout.Token);
+        if (verifier.ExitCode != 0 || verifier.StandardOutput.ReadToEnd().Trim() != "verified")
+            throw new InvalidOperationException("Firma Ed25519 del manifiesto no válida.");
     }
 
     private static Uri ResolveReleaseAsset(JsonElement[] assets, string expectedName)
@@ -1116,14 +1169,26 @@ public partial class MainWindow : Window
         string.Equals(host, "release-assets.githubusercontent.com", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(host, "objects.githubusercontent.com", StringComparison.OrdinalIgnoreCase);
 
-    private static void VerifySameTrustedPublisher(string installerPath)
+    private bool IsApprovedSigner(X509Certificate2 signer)
+    {
+        using var policy = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(appRoot, "scripts", "release-trust.json")));
+        var id = signer.GetCertHashString(HashAlgorithmName.SHA256);
+        foreach (var denied in policy.RootElement.GetProperty("revoked").EnumerateArray())
+            if (denied.GetString() == id) return false;
+        foreach (var allowed in policy.RootElement.GetProperty("signers").EnumerateArray())
+            if (allowed.GetString() == id) return true;
+        return false;
+    }
+
+    private void VerifySameTrustedPublisher(string installerPath)
     {
         var installedHubPath = ResolveInstalledHubPath();
         if (!VerifyAuthenticode(installedHubPath) || !VerifyAuthenticode(installerPath))
             throw new InvalidOperationException("Windows no validó la firma Authenticode del Hub instalado o del instalador descargado.");
         using var installedCert = new X509Certificate2(X509Certificate.CreateFromSignedFile(installedHubPath));
         using var updateCert = new X509Certificate2(X509Certificate.CreateFromSignedFile(installerPath));
-        if (!string.Equals(installedCert.Thumbprint, updateCert.Thumbprint, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(installedCert.Thumbprint, updateCert.Thumbprint, StringComparison.OrdinalIgnoreCase)
+            && !(IsApprovedSigner(installedCert) && IsApprovedSigner(updateCert)))
             throw new InvalidOperationException("El instalador está firmado por un editor distinto al del Hub instalado.");
     }
 

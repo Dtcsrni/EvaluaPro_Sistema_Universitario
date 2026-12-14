@@ -19,6 +19,7 @@
  */
 
 import fs from 'node:fs';
+import { verifyManifest } from '../release-integrity.mjs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -390,6 +391,13 @@ export async function main() {
     prodFlowResult = runNodeScript(scriptPath, process.argv.slice(2));
   }
 
+  const manifestPath = getArg('installer-manifest', '') || 'dist/installer/EvaluaPro-release-manifest.json';
+  const release = JSON.parse(readJsonFile(manifestPath));
+  const asset = release.artifacts?.find(item => item.name === release.flavors?.[0]?.assetName);
+  verifyManifest(release, version || path.basename(evidenceDir), asset?.sha256);
+  if (release.build.commit.toLowerCase() !== candidateSha.toLowerCase()) {
+    throw new Error('El manifiesto firmado no pertenece al commit candidato.');
+  }
   const result = evaluateStablePromotion({
     version,
     ciRuns,
@@ -397,7 +405,7 @@ export async function main() {
     branch,
     evidenceDir,
     prodFlowResult,
-    installerManifestPath: getArg('installer-manifest', ''),
+    installerManifestPath: manifestPath,
     classroomE2eManualPath,
     candidateSha,
     qaManifestPath: getArg('qa-manifest', process.env.RELEASE_GATE_QA_MANIFEST || '')

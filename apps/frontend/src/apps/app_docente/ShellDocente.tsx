@@ -67,10 +67,10 @@ export function ShellDocente({
         <div className="shell-docente__intro">
           <div className="shell-docente__brand-row">
             <span className="shell-docente__logo-icon">
-              <img src="/favicon-docente.svg" alt="EvaluaPro" className="shell-docente__brand-img" />
+              <img src="/favicon-docente.svg" alt="Xadiva Pro" className="shell-docente__brand-img" />
             </span>
             <div>
-              <p className="eyebrow">EvaluaPro · Sistema Universitario</p>
+              <p className="eyebrow">Xadiva Pro · Sistema Universitario</p>
               <h1 className="shell-docente__title">Plataforma Docente</h1>
             </div>
           </div>

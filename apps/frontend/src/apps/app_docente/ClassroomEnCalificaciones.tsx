@@ -40,7 +40,7 @@ const mensajesErrorClassroom: Record<string, string> = {
 function mensajeErrorConsultaClassroom(error: unknown, fallback: string) {
   const mensaje = mensajeDeError(error, fallback);
   return /^sin conexi[oó]n\.?$/i.test(mensaje.trim())
-    ? `${fallback} Verifica la conexión con EvaluaPro e inténtalo de nuevo.`
+    ? `${fallback} Verifica la conexión con Xadiva Pro e inténtalo de nuevo.`
     : mensaje;
 }
 
@@ -473,7 +473,7 @@ export function ClassroomEnCalificaciones({
       setEvidencias([]);
       const mensaje = mensajeDeError(error, 'No se pudieron consultar las evidencias Classroom.');
       setErrorCargaEvidencias(/^sin conexi[oó]n\.?$/i.test(mensaje.trim())
-        ? 'No se pudo consultar la lista de evidencias de esta materia. Verifica la conexión con EvaluaPro y vuelve a intentarlo.'
+        ? 'No se pudo consultar la lista de evidencias de esta materia. Verifica la conexión con Xadiva Pro y vuelve a intentarlo.'
         : mensaje);
       return false;
     } finally {
@@ -787,7 +787,7 @@ export function ClassroomEnCalificaciones({
                   : 'Aún sin vincular. Elige el expediente local correspondiente.';
               return <div className="item-row item-glass" key={fila.classroomUserId}>
               <div><b>{fila.fullName || fila.classroomUserId}</b><div className="nota">{fila.emailAddress || 'Correo no disponible'}</div></div>
-              <div className="campo"><label htmlFor={selectorDestinoId}>Alumno de EvaluaPro para {fila.fullName || 'cuenta Classroom'}</label><select id={selectorDestinoId} aria-describedby={descripcionDestinoId} value={alumnoDestinoId} onChange={(event) => setAsignaciones((actual) => ({ ...actual, [fila.classroomUserId]: event.target.value }))}>
+              <div className="campo"><label htmlFor={selectorDestinoId}>Alumno de Xadiva Pro para {fila.fullName || 'cuenta Classroom'}</label><select id={selectorDestinoId} aria-describedby={descripcionDestinoId} value={alumnoDestinoId} onChange={(event) => setAsignaciones((actual) => ({ ...actual, [fila.classroomUserId]: event.target.value }))}>
                 <option value="">Sin vincular</option>{alumnos.filter((alumno) => alumno.periodoId === periodoId).map((alumno) => <option key={alumno._id} value={alumno._id}>{alumno.matricula ? `${alumno.matricula} · ` : ''}{alumno.nombreCompleto}</option>)}
               </select><small id={descripcionDestinoId} className="ayuda">{descripcionDestino}</small></div>
             </div>;
@@ -798,7 +798,7 @@ export function ClassroomEnCalificaciones({
           {courseId && !cargandoAlumnosCurso && !errorAlumnosCurso && alumnosCurso.length === 0 && <p className="nota">No hay estudiantes disponibles en el curso seleccionado.</p>}
           <div className="cuenta-subpanel classroom-sync-mapping" aria-labelledby="classroom-cortes-heading">
             <h4 id="classroom-cortes-heading">Vincular actividades a evaluación continua</h4>
-            <p className="nota">Selecciona el parcial de cada actividad ya existente. EvaluaPro conservará la nota asignada y la evidencia de origen; no crea actividades ni permite editarlas aquí. La previsualización no cambia notas ni evidencias, pero queda registrada en el historial de sincronización.</p>
+            <p className="nota">Selecciona el parcial de cada actividad ya existente. Xadiva Pro conservará la nota asignada y la evidencia de origen; no crea actividades ni permite editarlas aquí. La previsualización no cambia notas ni evidencias, pero queda registrada en el historial de sincronización.</p>
             {cargandoActividades && <InlineMensaje tipo="info">Cargando actividades de Classroom…</InlineMensaje>}
             {errorActividades && <>
               <InlineMensaje tipo="error">{errorActividades}</InlineMensaje>

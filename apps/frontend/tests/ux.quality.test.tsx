@@ -156,7 +156,7 @@ describe('UX quality contract', () => {
 
     renderConTema(<AppAdminNegocio />);
 
-    expect(await screen.findByText(/Panel de Negocio EvaluaPro/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Panel de Negocio Xadiva Pro/i)).toBeInTheDocument();
     const navegacion = screen.getByRole('navigation', { name: /Vistas del panel de negocio/i });
     expect(navegacion).toBeInTheDocument();
     await user.click(within(navegacion).getByRole('button', { name: /^Auditoría/ }));

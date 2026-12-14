@@ -253,7 +253,7 @@ export function BancoFormularioPregunta({
       {navegacionTareas}
       {mostrarAvisoPermisoGestion && (
         <InlineMensaje tipo="warning">
-          Tu perfil no tiene permiso de gestión para crear o editar preguntas o temas. Solicita ese acceso a quien administra EvaluaPro.
+          Tu perfil no tiene permiso de gestión para crear o editar preguntas o temas. Solicita ese acceso a quien administra Xadiva Pro.
         </InlineMensaje>
       )}
 

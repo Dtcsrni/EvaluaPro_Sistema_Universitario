@@ -4025,12 +4025,12 @@
             <div class="refresh-config-grid" aria-label="Frecuencia de actualización">
               <label class="refresh-config-item" for="refresh-foreground-ms">
                 <span>Refresco visible (ms)</span>
-                <input id="refresh-foreground-ms" type="number" min="1000" max="15000" step="500" />
+                <input id="refresh-foreground-ms" type="number" min="30000" max="60000" step="1000" />
                 <small>Actual: <span id="refresh-foreground-current">-</span></small>
               </label>
               <label class="refresh-config-item" for="refresh-background-ms">
                 <span>Refresco en segundo plano (ms)</span>
-                <input id="refresh-background-ms" type="number" min="3000" max="120000" step="1000" />
+                <input id="refresh-background-ms" type="number" min="60000" max="300000" step="1000" />
                 <small>Actual: <span id="refresh-background-current">-</span></small>
               </label>
             </div>
@@ -4093,10 +4093,10 @@
 
     // Identificador de UI (útil para confirmar que el HTML recargó cambios).
     // Nota: actualiza este valor cuando hagas cambios visibles al dashboard.
-    const UI_REV = '2026-03-21.1';
-    const DASHBOARD_PWA_SCHEMA = '2026-03-21.1';
+    const UI_REV = '2026-12-12.2';
+    const DASHBOARD_PWA_SCHEMA = '2026-12-12.2';
     const DASHBOARD_PWA_SW_PATH = '/sw.js';
-    const DASHBOARD_PWA_CACHE = 'ep-dashboard-assets-v2026-03-21.2';
+    const DASHBOARD_PWA_CACHE = 'ep-dashboard-assets-v2026-12-12.2';
     const DASHBOARD_PWA_CLEANUP_MARK = `ep.dashboard.pwa.cleanup.${DASHBOARD_PWA_SCHEMA}`;
 
     const CLAVE_ALMACEN_TEMA = 'ep.theme.preference';
@@ -4105,8 +4105,8 @@
       showFullLogs: false,
       autoScroll: true,
       pauseUpdates: false,
-      refreshForegroundMs: 3000,
-      refreshBackgroundMs: 20000
+      refreshForegroundMs: 30000,
+      refreshBackgroundMs: 60000
     };
 
     function establecerColorMetaTema(color) {
@@ -4523,6 +4523,10 @@
         salud: {},
         ultimaSaludEn: 0,
         ultimoRefrescoExitosoEn: 0,
+        statusRequestInFlight: false,
+        healthRequestInFlight: false,
+        lifecycleStatusRequestInFlight: false,
+        continuityStatusRequestInFlight: false,
         ultimoAutoReloadEn: 0,
         ultimoHealthCheckEn: 0,
         proximoHealthCheckEn: 0,
@@ -4564,21 +4568,25 @@
         continuity: null,
         update: null,
         updateNotifiedVersion: '',
+        ultimaConsultaUpdateEn: 0,
+        updateStatusRequestInFlight: false,
       dbEmpotrada: false
     };
 
     const TIEMPO_MANTENER_MS = 1200;
-    const HEALTH_CHECK_MS = 4000;
+    const HEALTH_CHECK_MS = 60 * 1000;
+    const ESTADO_AUXILIAR_POLL_MS = 60 * 1000;
+    const UPDATE_ACTIVO_POLL_MS = 12 * 1000;
     const STALE_REFRESH_RELOAD_MS = 30 * 1000;
     const STALE_RELOAD_COOLDOWN_MS = 90 * 1000;
     const STALE_RELOAD_MAX_PER_WINDOW = 3;
     const STALE_RELOAD_WINDOW_MS = 5 * 60 * 1000;
     const STALE_WATCHDOG_TICK_MS = 5000;
     const STALE_RELOAD_GUARD_KEY = 'seuDashboardStaleReloadGuard';
-    const REFRESH_FOREGROUND_MIN_MS = 1000;
-    const REFRESH_FOREGROUND_MAX_MS = 15000;
-    const REFRESH_BACKGROUND_MIN_MS = 3000;
-    const REFRESH_BACKGROUND_MAX_MS = 120000;
+    const REFRESH_FOREGROUND_MIN_MS = 30000;
+    const REFRESH_FOREGROUND_MAX_MS = 60000;
+    const REFRESH_BACKGROUND_MIN_MS = 60000;
+    const REFRESH_BACKGROUND_MAX_MS = 300000;
     const LOG_RENDER_LIMIT_COMPACT = 800;
     const LOG_RENDER_LIMIT_DETAILED = 2000;
     const LOG_FILTER_DEBOUNCE_MS = 140;
@@ -4918,6 +4926,8 @@
     }
 
     async function refrescarEstadoHub() {
+      if (state.lifecycleStatusRequestInFlight) return;
+      state.lifecycleStatusRequestInFlight = true;
       try {
         const res = await fetch('/api/lifecycle/status');
         if (!res.ok) throw new Error(`HTTP ${res.status || 0}`);
@@ -4934,6 +4944,8 @@
         establecerTexto('hub-repair-cooldown', '-');
         establecerTexto('hub-next-run', '-');
         establecerTexto('hub-last-action', String(normalizarMensajeError(error) || '-'));
+      } finally {
+        state.lifecycleStatusRequestInFlight = false;
       }
     }
 
@@ -4959,7 +4971,6 @@
       mostrarToast(okText, 'ok', { title: 'Hub lifecycle', duration: 2600 });
       await refrescarEstadoHub();
       await refrescarEstado();
-      await refrescarSalud(true);
       return true;
     }
 
@@ -5014,6 +5025,8 @@
     }
 
     async function refrescarContinuidad() {
+      if (state.continuityStatusRequestInFlight) return;
+      state.continuityStatusRequestInFlight = true;
       try {
         const res = await fetch('/api/continuity/status');
         if (!res.ok) throw new Error(`HTTP ${res.status || 0}`);
@@ -5026,6 +5039,8 @@
         establecerTexto('continuity-detail', String(normalizarMensajeError(error) || '-'));
         establecerTexto('continuity-failures', '-');
         establecerTexto('continuity-interval', '-');
+      } finally {
+        state.continuityStatusRequestInFlight = false;
       }
     }
 
@@ -5091,6 +5106,9 @@
     }
 
     async function refrescarEstadoUpdate() {
+      if (state.updateStatusRequestInFlight) return;
+      state.updateStatusRequestInFlight = true;
+      state.ultimaConsultaUpdateEn = Date.now();
       try {
         const res = await fetch('/api/update/status');
         const status = await res.json();
@@ -5099,6 +5117,8 @@
         notificarUpdateDisponible(status, { source: 'poll' });
       } catch (error) {
         renderizarEstadoUpdate({ state: 'error', lastError: normalizarMensajeError(error) });
+      } finally {
+        state.updateStatusRequestInFlight = false;
       }
     }
 
@@ -5294,19 +5314,15 @@
       return mostrarToastAvanzado(texto, tipo, opciones);
     }
 
-    function refrescarTrasAccion({ forzarSalud = true } = {}) {
+    function refrescarTrasAccion() {
       refrescarEstado();
-      if (forzarSalud) refrescarSalud(true);
       if (state.logsVisibles) refrescarLogs();
       refrescarSenales();
       if (state.pestanaActiva === 'status') refrescarEventos();
     }
 
     function programarPulsoRefresco() {
-      refrescarTrasAccion({ forzarSalud: true });
-      setTimeout(() => refrescarTrasAccion({ forzarSalud: true }), 900);
-      setTimeout(() => refrescarTrasAccion({ forzarSalud: true }), 2400);
-      setTimeout(() => refrescarTrasAccion({ forzarSalud: true }), 5200);
+      refrescarTrasAccion();
     }
 
     function obtenerIntervaloRefrescoMs() {
@@ -6187,12 +6203,12 @@
 
     async function refrescarSalud(forzar = false) {
       const now = Date.now();
-      const clavesEsperadas = ['apiDocente', 'apiPortal', 'webDocenteDev', 'webDocenteProd'];
-      const sinDatos = !state.salud || clavesEsperadas.some((clave) => !(clave in state.salud));
-      const reuse = !forzar && !sinDatos && now - state.ultimaSaludEn < HEALTH_CHECK_MS;
+      if (state.healthRequestInFlight) return;
+      const reuse = !forzar && now - state.ultimaSaludEn < HEALTH_CHECK_MS;
       if (!reuse) state.ultimaSaludEn = now;
 
       if (!reuse) {
+        state.healthRequestInFlight = true;
         try {
           const res = await fetch('/api/health');
           const data = await res.json();
@@ -6202,6 +6218,8 @@
         } catch {
           state.salud = {};
           state.ultimoHealthCheckEn = Date.now();
+        } finally {
+          state.healthRequestInFlight = false;
         }
         state.proximoHealthCheckEn = state.ultimoHealthCheckEn + HEALTH_CHECK_MS;
 
@@ -6636,6 +6654,8 @@
     }
 
     async function refrescarEstado() {
+      if (state.statusRequestInFlight) return;
+      state.statusRequestInFlight = true;
       const enEjecucionPrevio = new Set(state.enEjecucion);
       try {
         const respuesta = await fetch('/api/status');
@@ -6723,8 +6743,7 @@
           console.error('Error actualizando UI del dashboard:', renderError);
         }
 
-        const fuerzaSalud = Object.keys(state.salud || {}).length === 0 || state.modo !== 'none';
-        await refrescarSalud(fuerzaSalud);
+        await refrescarSalud(false);
         state.estadoEntornosReales = obtenerEstadosEntornosReales().envs;
         actualizarEstadoStackReal();
         actualizarBotonesEntorno();
@@ -6794,6 +6813,9 @@
         });
 
         aplicarAnimo();
+      }
+      finally {
+        state.statusRequestInFlight = false;
       }
     }
 
@@ -7886,16 +7908,21 @@
     }, 1000);
 
     setInterval(() => {
-      refrescarEstadoUpdate();
-    }, 12000);
+      const estadoUpdate = String(state.update?.state || '').toLowerCase();
+      const operacionActiva = ['checking', 'downloading', 'applying'].includes(estadoUpdate);
+      const intervaloMinimo = operacionActiva ? UPDATE_ACTIVO_POLL_MS : ESTADO_AUXILIAR_POLL_MS;
+      if (!state.ultimaConsultaUpdateEn || Date.now() - state.ultimaConsultaUpdateEn >= intervaloMinimo) {
+        refrescarEstadoUpdate();
+      }
+    }, UPDATE_ACTIVO_POLL_MS);
 
     setInterval(() => {
       refrescarEstadoHub();
-    }, 12000);
+    }, ESTADO_AUXILIAR_POLL_MS);
 
     setInterval(() => {
       refrescarContinuidad();
-    }, 12000);
+    }, ESTADO_AUXILIAR_POLL_MS);
 
     setInterval(() => {
       vigilarEstadoDesactualizado();

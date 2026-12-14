@@ -16,21 +16,26 @@ import {
   ordenarSincronizacionesRecientes
 } from '../sincronizacionUtils';
 
+export const INTERVALO_AUTOACTUALIZACION_SINCRONIZACION_MS = 60_000;
+
 export function useEstadoSincronizacion({
   ultimaActualizacionDatos,
   limite = 12,
-  autoRefreshMs = 45_000
+  autoRefreshMs = INTERVALO_AUTOACTUALIZACION_SINCRONIZACION_MS
 }: {
   ultimaActualizacionDatos: number | null;
   limite?: number;
   autoRefreshMs?: number;
 }) {
+  const intervaloMinimoMs = Math.max(INTERVALO_AUTOACTUALIZACION_SINCRONIZACION_MS, autoRefreshMs);
   const [sincronizaciones, setSincronizaciones] = useState<RegistroSincronizacion[]>([]);
   const [cargandoEstado, setCargandoEstado] = useState(true);
   const [errorEstado, setErrorEstado] = useState('');
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [filtroHistorial, setFiltroHistorial] = useState('');
   const montadoRef = useRef(true);
+  const solicitudEnCursoRef = useRef(false);
+  const ultimaConsultaAutomaticaRef = useRef(0);
 
   const fechaActualizacion = useMemo(() => {
     if (!ultimaActualizacionDatos) return '-';
@@ -47,11 +52,13 @@ export function useEstadoSincronizacion({
   const totalesEstado = useMemo(() => calcularTotalesPorEstado(ordenadas), [ordenadas]);
 
   const refrescarEstado = useCallback(() => {
+    if (document.visibilityState === 'hidden' || solicitudEnCursoRef.current) return;
+    solicitudEnCursoRef.current = true;
     setCargandoEstado(true);
     setErrorEstado('');
 
     clienteApi
-      .obtener<{ sincronizaciones?: RegistroSincronizacion[] }>(`/sincronizaciones?limite=${limite}`)
+      .obtener<{ sincronizaciones?: RegistroSincronizacion[] }>(`/sincronizaciones?limite=${limite}`, { retry: { intentos: 0 } })
       .then((payload) => {
         if (!montadoRef.current) return;
         const lista = Array.isArray(payload.sincronizaciones) ? payload.sincronizaciones : [];
@@ -62,34 +69,50 @@ export function useEstadoSincronizacion({
         setErrorEstado(mensajeDeError(error, 'No se pudo obtener el estado de sincronización'));
       })
       .finally(() => {
+        solicitudEnCursoRef.current = false;
         if (!montadoRef.current) return;
         setCargandoEstado(false);
       });
   }, [limite]);
 
+  const refrescarEstadoSiVence = useCallback(() => {
+    const ahora = Date.now();
+    if (ahora - ultimaConsultaAutomaticaRef.current < intervaloMinimoMs) return;
+    ultimaConsultaAutomaticaRef.current = ahora;
+    refrescarEstado();
+  }, [intervaloMinimoMs, refrescarEstado]);
+
   useEffect(() => {
     montadoRef.current = true;
     const id = window.setTimeout(() => {
-      void refrescarEstado();
+      if (document.visibilityState !== 'hidden') {
+        ultimaConsultaAutomaticaRef.current = Date.now();
+        void refrescarEstado();
+      }
     }, 0);
+    const alVolverVisible = () => {
+      if (document.visibilityState === 'visible') void refrescarEstadoSiVence();
+    };
+    document.addEventListener('visibilitychange', alVolverVisible);
 
     return () => {
       window.clearTimeout(id);
+      document.removeEventListener('visibilitychange', alVolverVisible);
       montadoRef.current = false;
     };
-  }, [refrescarEstado]);
+  }, [refrescarEstado, refrescarEstadoSiVence]);
 
   useEffect(() => {
     if (!autoRefresh) return;
     const id = window.setInterval(() => {
-      if (!montadoRef.current) return;
-      refrescarEstado();
-    }, autoRefreshMs);
+      if (!montadoRef.current || document.visibilityState === 'hidden') return;
+      refrescarEstadoSiVence();
+    }, intervaloMinimoMs);
 
     return () => {
       window.clearInterval(id);
     };
-  }, [autoRefresh, autoRefreshMs, refrescarEstado]);
+  }, [autoRefresh, intervaloMinimoMs, refrescarEstadoSiVence]);
 
   return {
     sincronizaciones,

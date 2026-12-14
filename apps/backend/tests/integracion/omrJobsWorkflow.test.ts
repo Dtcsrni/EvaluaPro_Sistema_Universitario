@@ -14,6 +14,7 @@ import path from 'node:path';
 import { prisma } from '../../src/infraestructura/baseDatos/sqlite.js';
 import { resolverRutaPdfExamen } from '../../src/infraestructura/archivos/almacenLocal.js';
 import { ErrorAplicacion } from '../../src/compartido/errores/errorAplicacion.js';
+import { extraerResumenQrExamen } from '../../src/modulos/modulo_generacion_pdf/domain/qrExamen.js';
 import { crearCargadorArchivosPdfOmr } from '../../src/modulos/modulo_escaneo_omr/rutasEscaneoOmr.js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cerrarSqliteTest, conectarSqliteTest, limpiarSqliteTest } from '../utils/sqliteTestDatabase.js';
@@ -385,25 +386,34 @@ describe('workflow OMR por jobs', () => {
         preguntas: Array<{ numeroPregunta: number }>;
       }>;
     };
+    const manifiestoRecuperacion = JSON.parse(String(examen.recoveryManifest)) as {
+      pages: Array<{ numeroPagina: number; qrTexto: string }>;
+    };
+    const qrTextoPorPagina = new Map(manifiestoRecuperacion.pages.map((pagina) => [pagina.numeroPagina, pagina.qrTexto]));
     const paginas = mapaOmr.paginas
       .filter((pagina) => pagina.tipoPagina !== 'reverso-vacio')
-      .map((pagina) => ({
-        sheetSerial: `${examen.folio}-P${pagina.numeroPagina}`,
-        pageIndex: pagina.numeroPagina,
-        ...(pagina.tipoPagina ? { pageType: pagina.tipoPagina } : {}),
-        scanStatus: 'accepted',
-        confidence: 1,
-        autoGradable: true,
-        manualReviewRequired: false,
-        identityResult: { studentId: alumnoId },
-        responses: pagina.preguntas.map((pregunta) => ({
-          numeroPregunta: pregunta.numeroPregunta,
-          opcion: 'A',
-          estadoRespuesta: 'respondida',
-          flags: []
-        })),
-        exceptions: []
-      }));
+      .map((pagina) => {
+        const observedQrText = qrTextoPorPagina.get(pagina.numeroPagina);
+        if (!observedQrText) throw new Error(`El manifiesto no incluye QR firmado para la página ${pagina.numeroPagina}.`);
+        return {
+          sheetSerial: `${examen.folio}-P${pagina.numeroPagina}`,
+          pageIndex: pagina.numeroPagina,
+          ...(pagina.tipoPagina ? { pageType: pagina.tipoPagina } : {}),
+          scanStatus: 'accepted',
+          confidence: 1,
+          autoGradable: true,
+          manualReviewRequired: false,
+          identityResult: { studentId: alumnoId },
+          resultado: { qrTexto: observedQrText },
+          responses: pagina.preguntas.map((pregunta) => ({
+            numeroPregunta: pregunta.numeroPregunta,
+            opcion: 'A',
+            estadoRespuesta: 'respondida',
+            flags: []
+          })),
+          exceptions: []
+        };
+      });
     expect(paginas.length).toBeGreaterThan(0);
 
     const jobId = randomUUID();
@@ -444,6 +454,236 @@ describe('workflow OMR por jobs', () => {
       .expect(200);
     expect(repetido.body.job.status).toBe('finalized');
     expect(repetido.body.job.summary.finalizedAt).toBe(finalizado.body.job.summary.finalizedAt);
+    expect(await prisma.calificacion.count({ where: { examenGeneradoId: escenario.examenId } })).toBe(calificacionesAntes);
+
+    const manifiesto = JSON.parse(String(examen.recoveryManifest)) as { signature: string };
+    const { verificarRecoveryManifest } = await import('../../src/modulos/modulo_generacion_pdf/domain/recoveryManifest.js');
+    expect(verificarRecoveryManifest(manifiesto as never)).toBe(true);
+    const manifiestoAlterado = {
+      ...manifiesto,
+      signature: (manifiesto.signature.startsWith('A') ? 'B' : 'A') + manifiesto.signature.slice(1)
+    };
+    expect(verificarRecoveryManifest(manifiestoAlterado as never)).toBe(false);
+    await prisma.examenGenerado.update({
+      where: { id: escenario.examenId },
+      data: { recoveryManifest: JSON.stringify(manifiestoAlterado) }
+    });
+    const jobManifiestoCorruptoId = randomUUID();
+    await prisma.omrScanJob.create({
+      data: {
+        id: jobManifiestoCorruptoId,
+        docenteId: periodo.docenteId,
+        periodoId: escenario.periodoId,
+        plantillaId: escenario.plantillaId,
+        estado: 'completed',
+        totalHojas: paginas.length,
+        procesadas: paginas.length,
+        metadata: JSON.stringify({
+          version: 1,
+          assessmentId: escenario.examenId,
+          folio: examen.folio,
+          sourceType: 'image_batch',
+          pages: paginas,
+          errors: [],
+          reviewResolutions: []
+        })
+      }
+    });
+    const cierreManifiestoCorrupto = await request(app)
+      .post('/api/omr/jobs/' + jobManifiestoCorruptoId + '/finalize')
+      .set(auth)
+      .send({});
+    expect(cierreManifiestoCorrupto.body.error.codigo).toBe('OMR_MANIFIESTO_RECUPERACION_INVALIDO');
+    const jobManifiestoCorrupto = await prisma.omrScanJob.findUniqueOrThrow({ where: { id: jobManifiestoCorruptoId } });
+    const finalizedAtManifiestoCorrupto = JSON.parse(String(jobManifiestoCorrupto.metadata)).finalizedAt;
+    const calificacionesDespuesDeManifiestoCorrupto = await prisma.calificacion.count({ where: { examenGeneradoId: escenario.examenId } });
+    expect({
+      httpStatus: cierreManifiestoCorrupto.status,
+      estado: jobManifiestoCorrupto.estado,
+      finalizedAt: finalizedAtManifiestoCorrupto,
+      calificaciones: calificacionesDespuesDeManifiestoCorrupto
+    }).toEqual({ httpStatus: 409, estado: 'completed', finalizedAt: undefined, calificaciones: calificacionesAntes });
+
+    await prisma.examenGenerado.update({
+      where: { id: escenario.examenId },
+      data: { recoveryManifest: null, recoveryManifestHash: null }
+    });
+    const cierreManifiestoAusente = await request(app)
+      .post('/api/omr/jobs/' + jobManifiestoCorruptoId + '/finalize')
+      .set(auth)
+      .send({})
+      .expect(409);
+    expect(cierreManifiestoAusente.body.error.codigo).toBe('OMR_MANIFIESTO_RECUPERACION_INVALIDO');
+    const jobSigueAbiertoSinManifiesto = await prisma.omrScanJob.findUniqueOrThrow({ where: { id: jobManifiestoCorruptoId } });
+    expect(jobSigueAbiertoSinManifiesto.estado).toBe('completed');
+    expect(JSON.parse(String(jobSigueAbiertoSinManifiesto.metadata)).finalizedAt).toBeUndefined();
+    expect(await prisma.calificacion.count({ where: { examenGeneradoId: escenario.examenId } })).toBe(calificacionesAntes);
+
+    const mapaOmrValido = String(examen.mapaOmr);
+    const mapaOmrAlterado = { ...JSON.parse(mapaOmrValido), integridadProbe: true };
+    await prisma.examenGenerado.update({
+      where: { id: escenario.examenId },
+      data: {
+        recoveryManifest: String(examen.recoveryManifest),
+        recoveryManifestHash: String(examen.recoveryManifestHash),
+        mapaOmr: JSON.stringify(mapaOmrAlterado)
+      }
+    });
+    const cierreMapaDiscrepante = await request(app)
+      .post('/api/omr/jobs/' + jobManifiestoCorruptoId + '/finalize')
+      .set(auth)
+      .send({})
+      .expect(409);
+    expect(cierreMapaDiscrepante.body.error.codigo).toBe('OMR_MANIFIESTO_RECUPERACION_INVALIDO');
+    const jobSigueAbiertoConMapaDiscrepante = await prisma.omrScanJob.findUniqueOrThrow({ where: { id: jobManifiestoCorruptoId } });
+    expect(jobSigueAbiertoConMapaDiscrepante.estado).toBe('completed');
+    expect(JSON.parse(String(jobSigueAbiertoConMapaDiscrepante.metadata)).finalizedAt).toBeUndefined();
+    expect(await prisma.calificacion.count({ where: { examenGeneradoId: escenario.examenId } })).toBe(calificacionesAntes);
+
+    const hashValido = String(examen.recoveryManifestHash);
+    const hashPersistidoAlterado = (hashValido.startsWith('A') ? 'B' : 'A') + hashValido.slice(1);
+    await prisma.examenGenerado.update({
+      where: { id: escenario.examenId },
+      data: { recoveryManifest: String(examen.recoveryManifest), recoveryManifestHash: hashPersistidoAlterado, mapaOmr: mapaOmrValido }
+    });
+    const cierreHashPersistidoAlterado = await request(app)
+      .post('/api/omr/jobs/' + jobManifiestoCorruptoId + '/finalize')
+      .set(auth)
+      .send({})
+      .expect(409);
+    expect(cierreHashPersistidoAlterado.body.error.codigo).toBe('OMR_MANIFIESTO_RECUPERACION_INVALIDO');
+    const jobSigueAbiertoTrasHashAlterado = await prisma.omrScanJob.findUniqueOrThrow({ where: { id: jobManifiestoCorruptoId } });
+    expect(jobSigueAbiertoTrasHashAlterado.estado).toBe('completed');
+    expect(JSON.parse(String(jobSigueAbiertoTrasHashAlterado.metadata)).finalizedAt).toBeUndefined();
+    expect(await prisma.calificacion.count({ where: { examenGeneradoId: escenario.examenId } })).toBe(calificacionesAntes);
+  }, 300_000);
+
+  it('bloquea un QR de otro examen del mismo alumno aunque la hoja se resuelva manualmente', async () => {
+    const token = await registrar('omr-jobs-foreign-qr-same-student@prueba.test');
+    const auth = { Authorization: `Bearer ${token}` };
+    const escenario = await prepararExamen(auth, 'Periodo OMR QR mismo alumno');
+    const otroExamen = await request(app)
+      .post('/api/examenes/generados')
+      .set(auth)
+      .send({ plantillaId: escenario.plantillaId })
+      .expect(201);
+    const sufijo = Date.now();
+    const alumno = await request(app)
+      .post('/api/alumnos')
+      .set(auth)
+      .send({
+        periodoId: escenario.periodoId,
+        matricula: `CUH${String(sufijo % 1_000_000_000).padStart(9, '0')}`,
+        nombreCompleto: 'Alumno QA QR ajeno',
+        correo: `omr-foreign-qr-same-student-${sufijo}@prueba.test`,
+        grupo: 'A'
+      })
+      .expect(201);
+    const alumnoId = String(alumno.body.alumno._id);
+    await prisma.examenGenerado.updateMany({
+      where: { id: { in: [escenario.examenId, String(otroExamen.body.examenGenerado._id)] } },
+      data: { alumnoId }
+    });
+
+    const [examen, examenAjeno, periodo] = await Promise.all([
+      prisma.examenGenerado.findUniqueOrThrow({ where: { id: escenario.examenId } }),
+      prisma.examenGenerado.findUniqueOrThrow({ where: { id: String(otroExamen.body.examenGenerado._id) } }),
+      prisma.periodo.findUniqueOrThrow({ where: { id: escenario.periodoId }, select: { docenteId: true } })
+    ]);
+    const mapa = JSON.parse(String(examen.mapaOmr)) as {
+      paginas: Array<{ numeroPagina: number; tipoPagina?: string; preguntas: Array<{ numeroPregunta: number }> }>;
+    };
+    const paginasExamen = JSON.parse(String(examen.paginas)) as Array<{ numero: number; qrTexto: string }>;
+    const paginasAjeno = JSON.parse(String(examenAjeno.paginas)) as Array<{ numero: number; qrTexto: string }>;
+    const paginas = mapa.paginas
+      .filter((page) => page.tipoPagina !== 'reverso-vacio')
+      .map((page) => ({
+        sheetSerial: `${examen.folio}-P${page.numeroPagina}`,
+        pageIndex: page.numeroPagina,
+        ...(page.tipoPagina ? { pageType: page.tipoPagina } : {}),
+        scanStatus: 'accepted',
+        confidence: 1,
+        autoGradable: true,
+        manualReviewRequired: false,
+        identityResult: { studentId: alumnoId },
+        resultado: {
+          estadoAnalisis: 'ok',
+          calidadPagina: 1,
+          ratioAmbiguas: 0,
+          confianzaPromedioPagina: 1,
+          qrTexto: String(paginasExamen.find((candidate) => candidate.numero === page.numeroPagina)?.qrTexto ?? '')
+        },
+        responses: page.preguntas.map((pregunta) => ({
+          numeroPregunta: pregunta.numeroPregunta,
+          opcion: 'A',
+          estadoRespuesta: 'respondida',
+          flags: []
+        })),
+        exceptions: [] as Array<{ code: string; severity: string; message: string }>
+      }));
+    const paginaAjena = paginas.find((page) => page.pageIndex === 1)!;
+    const qrDeOtroExamen = String(paginasAjeno.find((page) => page.numero === 1)?.qrTexto ?? '');
+    expect(qrDeOtroExamen).not.toBe('');
+    expect(qrDeOtroExamen).not.toBe(paginaAjena.resultado.qrTexto);
+    expect(extraerResumenQrExamen(qrDeOtroExamen)?.payloadSignatureValid).toBe(true);
+    paginaAjena.scanStatus = 'needs_review';
+    paginaAjena.autoGradable = false;
+    paginaAjena.manualReviewRequired = true;
+    paginaAjena.resultado.qrTexto = qrDeOtroExamen;
+    paginaAjena.responses = paginaAjena.responses.map((response) => ({
+      ...response,
+      opcion: null,
+      estadoRespuesta: 'ambigua'
+    }));
+    paginaAjena.exceptions = [{
+      code: 'OMR_QR_FUERA_DEL_LOTE_SELECCIONADO',
+      severity: 'blocking',
+      message: 'QR firmado de otro examen del mismo alumno.'
+    }];
+
+    const jobId = randomUUID();
+    await prisma.omrScanJob.create({
+      data: {
+        id: jobId,
+        docenteId: periodo.docenteId,
+        periodoId: escenario.periodoId,
+        plantillaId: escenario.plantillaId,
+        estado: 'completed',
+        totalHojas: paginas.length,
+        procesadas: paginas.length,
+        metadata: JSON.stringify({
+          version: 1,
+          assessmentId: escenario.examenId,
+          folio: examen.folio,
+          sourceType: 'image_batch',
+          pages: paginas,
+          errors: [],
+          reviewResolutions: []
+        })
+      }
+    });
+    await request(app)
+      .post(`/api/omr/jobs/${jobId}/exceptions/${encodeURIComponent(paginaAjena.sheetSerial)}/resolve`)
+      .set(auth)
+      .send({
+        resolutionReason: 'Cotejo sintético de respuestas con el examen seleccionado.',
+        finalIdentity: { studentId: alumnoId },
+        finalResponses: paginaAjena.responses.map((response) => ({ numeroPregunta: response.numeroPregunta, opcion: 'A' })),
+        overrides: { versionCode: 'A' }
+      })
+      .expect(200);
+
+    const calificacionesAntes = await prisma.calificacion.count({ where: { examenGeneradoId: escenario.examenId } });
+    const cierre = await request(app)
+      .post(`/api/omr/jobs/${jobId}/finalize`)
+      .set(auth)
+      .send({})
+      .expect(409);
+    expect(cierre.body.error.codigo).toBe('OMR_JOB_PENDIENTE_REVISION');
+    expect(cierre.body.error.detalles.reasonCodes).toContain('OMR_QR_NO_CORRESPONDE');
+    const job = await prisma.omrScanJob.findUniqueOrThrow({ where: { id: jobId } });
+    expect(job.estado).toBe('completed');
+    expect(JSON.parse(String(job.metadata)).finalizedAt).toBeUndefined();
     expect(await prisma.calificacion.count({ where: { examenGeneradoId: escenario.examenId } })).toBe(calificacionesAntes);
   }, 300_000);
 
@@ -584,6 +824,7 @@ describe('workflow OMR por jobs', () => {
     expect(finalizado.body.error.detalles.reasonCodes).toContain('OMR_PAGINA_FALTANTE');
     const sigueAbierto = await request(app).get(`/api/omr/jobs/${jobId}`).set(auth).expect(200);
     expect(sigueAbierto.body.job.status).toBe('completed');
+    expect(await prisma.calificacion.count({ where: { examenGeneradoId: escenario.examenId } })).toBe(0);
 
     const segundoToken = await registrar('omr-jobs-b@prueba.test');
     const listaSegundoDocente = await request(app)
@@ -718,6 +959,54 @@ describe('workflow OMR por jobs', () => {
         overrides: { versionCode: hojaConReactivos.versionResult?.versionCode ?? 'A' }
       })
       .expect(200);
+
+    const jobAntesDelCierre = await prisma.omrScanJob.findUniqueOrThrow({ where: { id: jobId } });
+    const metadataAntesDelCierre = JSON.parse(String(jobAntesDelCierre.metadata)) as {
+      pages: Array<{ pageIndex: number; resultado?: { qrTexto?: string } }>;
+      finalizedAt?: string;
+    };
+    const paginaConQrFirmado = metadataAntesDelCierre.pages.find((pagina) => pagina.pageIndex === paginaVacia?.numeroPagina);
+    const qrOriginal = String(paginaConQrFirmado?.resultado?.qrTexto ?? '');
+    expect(extraerResumenQrExamen(qrOriginal)?.payloadSignatureValid).toBe(true);
+    const qrFirmaAlterada = `${qrOriginal.slice(0, -1)}${qrOriginal.endsWith('A') ? 'B' : 'A'}`;
+    expect(extraerResumenQrExamen(qrFirmaAlterada)?.payloadSignatureValid).toBe(false);
+    if (!paginaConQrFirmado?.resultado) throw new Error('La página de prueba perdió el QR del manifiesto.');
+    paginaConQrFirmado.resultado.qrTexto = qrFirmaAlterada;
+    await prisma.omrScanJob.update({ where: { id: jobId }, data: { metadata: JSON.stringify(metadataAntesDelCierre) } });
+
+    const cierreFirmaInvalida = await request(app)
+      .post(`/api/omr/jobs/${jobId}/finalize`)
+      .set(auth)
+      .send({})
+      .expect(409);
+    expect(cierreFirmaInvalida.body.error.codigo).toBe('OMR_JOB_PENDIENTE_REVISION');
+    expect(cierreFirmaInvalida.body.error.detalles.reasonCodes).toContain('OMR_QR_FIRMA_INVALIDA');
+    const jobSigueAbierto = await prisma.omrScanJob.findUniqueOrThrow({ where: { id: jobId } });
+    expect(jobSigueAbierto.estado).toBe('completed');
+    expect(JSON.parse(String(jobSigueAbierto.metadata)).finalizedAt).toBeUndefined();
+
+    const qrDeOtraPagina = paginasPdf.find((pagina) => pagina.numero !== paginaVacia?.numeroPagina)?.qrTexto;
+    expect(qrDeOtraPagina).toBeTruthy();
+    expect(qrDeOtraPagina).not.toBe(qrOriginal);
+    expect(extraerResumenQrExamen(String(qrDeOtraPagina))?.payloadSignatureValid).toBe(true);
+    paginaConQrFirmado.resultado.qrTexto = String(qrDeOtraPagina);
+    await prisma.omrScanJob.update({ where: { id: jobId }, data: { metadata: JSON.stringify(metadataAntesDelCierre) } });
+    const calificacionesAntesQrAjeno = await prisma.calificacion.count({ where: { examenGeneradoId: escenario.examenId } });
+
+    const cierreQrDeOtraPagina = await request(app)
+      .post(`/api/omr/jobs/${jobId}/finalize`)
+      .set(auth)
+      .send({})
+      .expect(409);
+    expect(cierreQrDeOtraPagina.body.error.codigo).toBe('OMR_JOB_PENDIENTE_REVISION');
+    expect(cierreQrDeOtraPagina.body.error.detalles.reasonCodes).toContain('OMR_QR_NO_CORRESPONDE');
+    const jobSigueAbiertoTrasQrAjeno = await prisma.omrScanJob.findUniqueOrThrow({ where: { id: jobId } });
+    expect(jobSigueAbiertoTrasQrAjeno.estado).toBe('completed');
+    expect(JSON.parse(String(jobSigueAbiertoTrasQrAjeno.metadata)).finalizedAt).toBeUndefined();
+    expect(await prisma.calificacion.count({ where: { examenGeneradoId: escenario.examenId } })).toBe(calificacionesAntesQrAjeno);
+
+    paginaConQrFirmado.resultado.qrTexto = qrOriginal;
+    await prisma.omrScanJob.update({ where: { id: jobId }, data: { metadata: JSON.stringify(metadataAntesDelCierre) } });
     const finalizado = await request(app)
       .post(`/api/omr/jobs/${jobId}/finalize`)
       .set(auth)

@@ -12,6 +12,7 @@ import { SeccionAutenticacion } from './SeccionAutenticacion';
 import { SeccionAlumnos } from './SeccionAlumnos';
 import { SeccionPeriodos, SeccionPeriodosArchivados } from './SeccionPeriodos';
 import type { EstadoLeaseUI } from './SeccionLeaseSincronizacion';
+import { useLeaseDocente } from './hooks/useLeaseDocente';
 import { usePermisosDocente } from './hooks/usePermisosDocente';
 import { useSesionDocente } from './hooks/useSesionDocente';
 import { useRecordatorioPaseLista } from './hooks/useRecordatorioPaseLista';
@@ -55,15 +56,19 @@ const SeccionAsistencias = lazy(() => import('./SeccionAsistencias').then(({ Sec
 const SeccionTemarios = lazy(() => import('./SeccionTemarios').then(({ SeccionTemarios: modulo }) => ({ default: modulo })));
 const SeccionPlantillas = lazy(() => import('./SeccionPlantillas').then(({ SeccionPlantillas: modulo }) => ({ default: modulo })));
 const SeccionSincronizacion = lazy(() => import('./SeccionSincronizacion').then(({ SeccionSincronizacion: modulo }) => ({ default: modulo })));
-export function AppDocente({ googleClientId, onReintentarGoogle }: { googleClientId?: string; onReintentarGoogle?: () => Promise<boolean> } = {}) {
+export function AppDocente({
+  googleClientId,
+  onGoogleClientIdChange
+}: {
+  googleClientId?: string;
+  onGoogleClientIdChange?: (clientId: string) => void;
+} = {}) {
   const montadoRef = useRef(true);
   const recargarCapacidadesRef = useRef<(() => Promise<boolean>) | null>(null);
   const solicitudSolicitudesRef = useRef(0);
   const docenteSolicitudesRef = useRef('');
   const solicitudesCargadasRef = useRef(false);
   const [docente, setDocente] = useState<Docente | null>(null);
-  const [estadoLease, setEstadoLease] = useState<EstadoLeaseUI | null>(null);
-  const [errorConsultaLease, setErrorConsultaLease] = useState(false);
   const [capacidadesIntegraciones, setCapacidadesIntegraciones] = useState<{
     oauthGoogleBackend: boolean;
     oauthGoogleDesktopBackend: boolean;
@@ -205,7 +210,7 @@ export function AppDocente({ googleClientId, onReintentarGoogle }: { googleClien
   }, [itemsVista, vista]);
   const { sesionComprobada } = useSesionDocente({ setDocente, onCerrarSesion: cerrarSesion, montadoRef });
   const equipoIdSincronizacion = obtenerIdEquipoSincronizacion();
-  const docenteIdSincronizacion = docente?.id;
+  const { estadoLease, setEstadoLease, errorConsultaLease, reintentarConsultaLease } = useLeaseDocente(docente?.id, equipoIdSincronizacion, sesionComprobada);
   useEffect(() => {
     montadoRef.current = true;
     return () => {
@@ -226,124 +231,80 @@ export function AppDocente({ googleClientId, onReintentarGoogle }: { googleClien
       requiereRegistroInicial: true
     };
 
-    const cargarCapacidades = async (intento = 0): Promise<boolean> => {
-      try {
-        const respuesta = await clienteApi.obtener<{
-          capacidadesIntegraciones?: {
-            oauthGoogleBackend?: boolean;
-            oauthGoogleDesktopBackend?: boolean;
-            snapshotGoogleDisponible?: boolean;
-            classroomBackend?: boolean;
-            smtpBackend?: boolean;
-            requireGoogleOAuth?: boolean;
-            passwordLoginAllowed?: boolean;
-            primerUso?: boolean;
-            requiereRegistroInicial?: boolean;
-          };
-        }>('/autenticacion/capacidades-integraciones');
-        if (!activo) return false;
-        const caps = respuesta?.capacidadesIntegraciones;
-        setErrorConsultaCapacidades(false);
-        setCapacidadesIntegraciones({
-          oauthGoogleBackend: Boolean(caps?.oauthGoogleBackend),
-          oauthGoogleDesktopBackend: Boolean(caps?.oauthGoogleDesktopBackend),
-          snapshotGoogleDisponible: Boolean(caps?.snapshotGoogleDisponible),
-          classroomBackend: Boolean(caps?.classroomBackend),
-          smtpBackend: Boolean(caps?.smtpBackend),
-          requireGoogleOAuth: Boolean(caps?.requireGoogleOAuth),
-          passwordLoginAllowed: caps?.passwordLoginAllowed !== false,
-          primerUso: Boolean(caps?.primerUso),
-          requiereRegistroInicial: Boolean(caps?.requiereRegistroInicial)
-        });
-        return Boolean(caps?.oauthGoogleBackend || caps?.oauthGoogleDesktopBackend);
-      } catch {
-        if (!activo) return false;
-        if (intento < 5) {
-          const esperaMs = Math.min(500 * (intento + 1), 2500);
-          await new Promise((resolve) => window.setTimeout(resolve, esperaMs));
-          return cargarCapacidades(intento + 1);
+    let solicitudCapacidadesEnCurso: Promise<boolean> | null = null;
+    let ultimaConsultaAutomaticaCapacidades: number | null = null;
+
+    const cargarCapacidades = (automaticaPorReconectar = false, manual = false): Promise<boolean> => {
+      if (solicitudCapacidadesEnCurso) return solicitudCapacidadesEnCurso;
+      const ahora = Date.now();
+      if (automaticaPorReconectar) {
+        if (ultimaConsultaAutomaticaCapacidades !== null && ahora - ultimaConsultaAutomaticaCapacidades < 60_000) {
+          return Promise.resolve(false);
         }
-        setErrorConsultaCapacidades(true);
-        setCapacidadesIntegraciones(fallback);
-        return false;
+        ultimaConsultaAutomaticaCapacidades = ahora;
       }
+
+      const solicitud = (async (): Promise<boolean> => {
+        try {
+          const respuesta = await clienteApi.obtener<{
+            capacidadesIntegraciones?: {
+              oauthGoogleBackend?: boolean;
+              oauthGoogleDesktopBackend?: boolean;
+              snapshotGoogleDisponible?: boolean;
+              classroomBackend?: boolean;
+              smtpBackend?: boolean;
+              requireGoogleOAuth?: boolean;
+              passwordLoginAllowed?: boolean;
+              primerUso?: boolean;
+              requiereRegistroInicial?: boolean;
+              googleOauthClientId?: string;
+            };
+          }>('/autenticacion/capacidades-integraciones', { retry: manual ? undefined : { intentos: 0 } });
+          if (!activo) return false;
+          const caps = respuesta?.capacidadesIntegraciones;
+          setErrorConsultaCapacidades(false);
+          const clientId = String(caps?.googleOauthClientId || '').trim();
+          if (clientId) onGoogleClientIdChange?.(clientId);
+          setCapacidadesIntegraciones({
+            oauthGoogleBackend: Boolean(caps?.oauthGoogleBackend),
+            oauthGoogleDesktopBackend: Boolean(caps?.oauthGoogleDesktopBackend),
+            snapshotGoogleDisponible: Boolean(caps?.snapshotGoogleDisponible),
+            classroomBackend: Boolean(caps?.classroomBackend),
+            smtpBackend: Boolean(caps?.smtpBackend),
+            requireGoogleOAuth: Boolean(caps?.requireGoogleOAuth),
+            passwordLoginAllowed: caps?.passwordLoginAllowed !== false,
+            primerUso: Boolean(caps?.primerUso),
+            requiereRegistroInicial: Boolean(caps?.requiereRegistroInicial)
+          });
+          return Boolean(caps?.oauthGoogleBackend || caps?.oauthGoogleDesktopBackend);
+        } catch {
+          if (!activo) return false;
+          setErrorConsultaCapacidades(true);
+          setCapacidadesIntegraciones(fallback);
+          return false;
+        }
+      })();
+      solicitudCapacidadesEnCurso = solicitud;
+      return solicitud.finally(() => {
+        if (solicitudCapacidadesEnCurso === solicitud) solicitudCapacidadesEnCurso = null;
+      });
     };
 
-    recargarCapacidadesRef.current = () => cargarCapacidades();
+    recargarCapacidadesRef.current = () => cargarCapacidades(false, true);
     void cargarCapacidades();
+    const alVolverOnline = () => {
+      if (navigator.onLine) void cargarCapacidades(true);
+    };
+    window.addEventListener('online', alVolverOnline);
     return () => {
       activo = false;
+      window.removeEventListener('online', alVolverOnline);
       recargarCapacidadesRef.current = null;
     };
-  }, []);
+  }, [onGoogleClientIdChange]);
   const reintentarGoogle = useCallback(async () => {
-    const [clientId, capacidades] = await Promise.allSettled([
-      onReintentarGoogle?.() ?? Promise.resolve(false),
-      recargarCapacidadesRef.current?.() ?? Promise.resolve(false)
-    ]);
-    return (clientId.status === 'fulfilled' && clientId.value) ||
-      (capacidades.status === 'fulfilled' && capacidades.value);
-  }, [onReintentarGoogle]);
-  useEffect(() => {
-    if (!docenteIdSincronizacion || !sesionComprobada) {
-      setEstadoLease(null);
-      setErrorConsultaLease(false);
-      return;
-    }
-    let activo = true;
-    setEstadoLease(null);
-    setErrorConsultaLease(false);
-    const sincronizarEstado = async () => {
-      try {
-        const estado = await clienteApi.obtener<EstadoLeaseUI>('/sincronizaciones/local/lease');
-        if (!activo) return;
-        if (!estado.configurado) {
-          setEstadoLease(estado);
-          return;
-        }
-        try {
-          const adquirido = await clienteApi.enviar<{ lease: EstadoLeaseUI['lease']; ttlMs: number }>('/sincronizaciones/local/lease/adquirir', { equipoId: equipoIdSincronizacion });
-          if (activo) setEstadoLease({ ...estado, modo: 'escritura', ttlMs: adquirido.ttlMs, lease: adquirido.lease });
-        } catch {
-          const actualizado = await clienteApi.obtener<EstadoLeaseUI>('/sincronizaciones/local/lease');
-          if (activo) setEstadoLease(actualizado);
-        }
-      } catch {
-        if (activo) {
-          setEstadoLease(null);
-          setErrorConsultaLease(true);
-        }
-      }
-    };
-    void sincronizarEstado();
-    return () => { activo = false; };
-  }, [docenteIdSincronizacion, equipoIdSincronizacion, sesionComprobada]);
-
-  async function reintentarConsultaLease(): Promise<boolean> {
-    try {
-      const estado = await clienteApi.obtener<EstadoLeaseUI>('/sincronizaciones/local/lease');
-      setEstadoLease(estado);
-      setErrorConsultaLease(false);
-      return true;
-    } catch {
-      setErrorConsultaLease(true);
-      return false;
-    }
-  }
-  useEffect(() => {
-    const leaseId = estadoLease?.lease?.leaseId;
-    const leasePropio = estadoLease?.lease?.propio;
-    if (!estadoLease?.configurado || estadoLease.modo !== 'escritura' || !leasePropio || !leaseId) return;
-    const intervalo = window.setInterval(async () => {
-      try {
-        const respuesta = await clienteApi.enviar<{ lease: EstadoLeaseUI['lease']; ttlMs: number }>('/sincronizaciones/local/lease/renovar', { equipoId: equipoIdSincronizacion, leaseId });
-        setEstadoLease((actual) => actual ? { ...actual, modo: 'escritura', ttlMs: respuesta.ttlMs, lease: respuesta.lease } : actual);
-      } catch {
-        try { setEstadoLease(await clienteApi.obtener<EstadoLeaseUI>('/sincronizaciones/local/lease')); } catch { /* el backend bloqueará escrituras si se pierde el lease */ }
-      }
-    }, Math.max(10_000, Math.floor(estadoLease.ttlMs / 3)));
-    return () => window.clearInterval(intervalo);
-  }, [estadoLease?.configurado, estadoLease?.modo, estadoLease?.lease?.propio, estadoLease?.lease?.leaseId, estadoLease?.ttlMs, equipoIdSincronizacion]);
+    return await (recargarCapacidadesRef.current?.() ?? Promise.resolve(false));
+  }, []);
 
   const googleFrontendConfigurado = Boolean(String(googleClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim());
   // Mientras se consulta el contrato de capacidades, conserva visible Google

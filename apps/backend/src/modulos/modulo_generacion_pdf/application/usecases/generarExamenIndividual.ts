@@ -118,7 +118,7 @@ export async function generarExamenIndividual(
       densityMode: params.bookletConfig?.densityMode,
       fontScale,
       lineSpacing,
-      distribuirEnPaginasObjetivo: params.bookletConfig?.distribuirEnPaginasObjetivo === true || params.tipoExamen === 'extraordinario',
+      distribuirEnPaginasObjetivo: params.bookletConfig?.distribuirEnPaginasObjetivo ?? (params.tipoExamen === 'extraordinario'),
       enforcePageBudget: params.bookletConfig?.enforcePageBudget === true,
       allowCapacityProbe: params.bookletConfig?.allowCapacityProbe === true,
       logos: params.bookletConfig?.logos

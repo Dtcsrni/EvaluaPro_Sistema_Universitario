@@ -33,18 +33,30 @@ function mockRelease(release: typeof stableRelease & Record<string, unknown>) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   delete (window as Window & { chrome?: unknown }).chrome;
   window.sessionStorage.clear();
 });
 
 describe('UpdateAvailabilityBanner', () => {
+  it('no consulta releases externas cuando el build E2E desactiva la red de actualización', () => {
+    vi.stubEnv('VITE_DISABLE_UPDATE_CHECK', '1');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<UpdateAvailabilityBanner />);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
   it('muestra las versiones del manifiesto y abre la pantalla local del Hub', async () => {
     mockRelease(stableRelease);
     const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
 
     render(<UpdateAvailabilityBanner />);
 
-    const button = await screen.findByRole('button', { name: 'Actualizar EvaluaPro' });
+    const button = await screen.findByRole('button', { name: 'Actualizar Xadiva Pro' });
     expect(screen.getByRole('status')).toHaveTextContent('App v9.9.9 · Hub v9.9.9');
     fireEvent.click(button);
     expect(open).toHaveBeenCalledWith('http://127.0.0.1:4519/update?run=1', '_blank', 'noopener,noreferrer');
@@ -54,14 +66,14 @@ describe('UpdateAvailabilityBanner', () => {
     mockRelease(stableRelease);
     const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
     render(<UpdateAvailabilityBanner />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Actualizar EvaluaPro' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Actualizar Xadiva Pro' }));
     expect(open).toHaveBeenCalledWith('http://127.0.0.1:4519/update?run=1', '_blank', 'noopener,noreferrer');
   });
 
   it('reconoce el tag hub-v usado por releases estables', async () => {
     mockRelease(stableRelease);
     render(<UpdateAvailabilityBanner />);
-    expect(await screen.findByRole('button', { name: 'Actualizar EvaluaPro' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Actualizar Xadiva Pro' })).toBeInTheDocument();
   });
 
   it('oculta la actualización cuando app y Hub ya coinciden con el manifiesto', async () => {
@@ -88,7 +100,7 @@ describe('UpdateAvailabilityBanner', () => {
   it('permite corregir el Hub aunque la app ya coincida con el manifiesto', async () => {
     mockRelease({ ...stableRelease, appVersion: obtenerVersionTecnicaApp() } as typeof stableRelease & Record<string, unknown>);
     render(<UpdateAvailabilityBanner />);
-    expect(await screen.findByRole('button', { name: 'Actualizar EvaluaPro' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Actualizar Xadiva Pro' })).toBeInTheDocument();
   });
 
   it.each([

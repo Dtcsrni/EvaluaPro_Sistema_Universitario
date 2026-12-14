@@ -478,12 +478,12 @@ export function SeccionClassroomLegacy({
     if (materiaExistente) {
       const vincularConfirmado = await confirm({
         title: 'Materia Existente Detectada',
-        message: `Ya existe la materia "${materiaExistente.nombre}" en EvaluaPro. ¿Deseas vincular este curso de Classroom a tu materia existente para evitar duplicaciones?`,
+        message: `Ya existe la materia "${materiaExistente.nombre}" en Xadiva Pro. ¿Deseas vincular este curso de Classroom a tu materia existente para evitar duplicaciones?`,
         confirmLabel: 'Vincular a Materia Existente',
         cancelLabel: 'Cancelar',
         tone: 'default',
         details: [
-          `Materia existente en EvaluaPro: "${materiaExistente.nombre}"`,
+          `Materia existente en Xadiva Pro: "${materiaExistente.nombre}"`,
           'Protección de datos: se conservan intactos todos los alumnos, temarios y calificaciones previas.',
           'No se crearán materias duplicadas.'
         ]
@@ -503,7 +503,7 @@ export function SeccionClassroomLegacy({
     // Confirmación explícita del docente para crear nueva materia
     const confirmado = await confirm({
       title: 'Confirmar Creación de Materia',
-      message: `¿Deseas crear la materia "${curso.name}" en EvaluaPro vinculada a este curso de Google Classroom?`,
+      message: `¿Deseas crear la materia "${curso.name}" en Xadiva Pro vinculada a este curso de Google Classroom?`,
       confirmLabel: 'Confirmar y Crear Materia',
       cancelLabel: 'Cancelar',
       tone: 'default',
@@ -519,13 +519,13 @@ export function SeccionClassroomLegacy({
       emitToast({
         level: 'info',
         title: 'Operación Cancelada',
-        message: 'No se creó ninguna materia en EvaluaPro.'
+        message: 'No se creó ninguna materia en Xadiva Pro.'
       });
       return;
     }
 
     setCreandoMateria(true);
-    emitToast({ level: 'info', title: 'Materia', message: `Creando materia "${curso.name}" en EvaluaPro...` });
+    emitToast({ level: 'info', title: 'Materia', message: `Creando materia "${curso.name}" en Xadiva Pro...` });
     try {
       const ahora = new Date();
       const fin = new Date();
@@ -586,7 +586,7 @@ export function SeccionClassroomLegacy({
       tone: 'warning',
       details: [
         'Se cerrará la sesión y el acceso a los cursos de Google Classroom.',
-        'Todos los alumnos, materias y calificaciones importados en EvaluaPro se conservan intactos.'
+        'Todos los alumnos, materias y calificaciones importados en Xadiva Pro se conservan intactos.'
       ]
     });
 
@@ -617,7 +617,7 @@ export function SeccionClassroomLegacy({
       emitToast({
         level: 'warn',
         title: 'Importación de Alumnos',
-        message: 'Selecciona una materia en EvaluaPro para registrar a los alumnos.'
+        message: 'Selecciona una materia en Xadiva Pro para registrar a los alumnos.'
       });
       return;
     }
@@ -636,7 +636,7 @@ export function SeccionClassroomLegacy({
     emitToast({
       level: 'info',
       title: 'Importando Alumnos',
-      message: `Registrando ${seleccionados.length} alumnos en EvaluaPro...`
+      message: `Registrando ${seleccionados.length} alumnos en Xadiva Pro...`
     });
     try {
       const payload = {
@@ -665,13 +665,13 @@ export function SeccionClassroomLegacy({
       emitToast({
         level: 'ok',
         title: 'Alumnos Importados',
-        message: `${respuesta.creados} alumnos creados y ${respuesta.actualizados} matrículas actualizadas en EvaluaPro.`
+        message: `${respuesta.creados} alumnos creados y ${respuesta.actualizados} matrículas actualizadas en Xadiva Pro.`
       });
       if (onRecargarMaterias) {
         await onRecargarMaterias();
       }
     } catch (error) {
-      const msg = mensajeDeError(error, 'No se pudieron importar los alumnos a EvaluaPro.');
+      const msg = mensajeDeError(error, 'No se pudieron importar los alumnos a Xadiva Pro.');
       emitToast({ level: 'error', title: 'Error al importar alumnos', message: msg });
     } finally {
       setImportandoAlumnos(false);
@@ -694,7 +694,7 @@ export function SeccionClassroomLegacy({
 
   async function guardarMapeoCurso() {
     if (!courseIdSeleccionado || !periodoId) {
-      emitToast({ level: 'warn', title: 'Mapeo de Alumnos', message: 'Selecciona una materia en EvaluaPro para guardar el mapeo.' });
+      emitToast({ level: 'warn', title: 'Mapeo de Alumnos', message: 'Selecciona una materia en Xadiva Pro para guardar el mapeo.' });
       return;
     }
 
@@ -708,7 +708,7 @@ export function SeccionClassroomLegacy({
       cancelLabel: 'Cancelar',
       tone: 'default',
       details: [
-        'Se actualizarán los enlaces entre cuentas de Classroom y los registros de alumnos en EvaluaPro.',
+        'Se actualizarán los enlaces entre cuentas de Classroom y los registros de alumnos en Xadiva Pro.',
         'No se alteran ni eliminan alumnos ni calificaciones existentes.'
       ]
     });
@@ -749,7 +749,7 @@ export function SeccionClassroomLegacy({
 
   async function previsualizarImportacion(confirmaciones = faltantesConfirmados) {
     if (!periodoId || !courseIdSeleccionado) {
-      emitToast({ level: 'warn', title: 'Importación', message: 'Selecciona la materia en EvaluaPro antes de previsualizar.' });
+      emitToast({ level: 'warn', title: 'Importación', message: 'Selecciona la materia en Xadiva Pro antes de previsualizar.' });
       return;
     }
     if (actividadIdsSeleccionados.length === 0) {
@@ -788,7 +788,7 @@ export function SeccionClassroomLegacy({
 
   async function ejecutarImportacion() {
     if (!periodoId || !courseIdSeleccionado) {
-      emitToast({ level: 'warn', title: 'Importación', message: 'Selecciona la materia en EvaluaPro antes de sincronizar.' });
+      emitToast({ level: 'warn', title: 'Importación', message: 'Selecciona la materia en Xadiva Pro antes de sincronizar.' });
       return;
     }
     if (actividadIdsSeleccionados.length === 0) {
@@ -809,7 +809,7 @@ export function SeccionClassroomLegacy({
       emitToast({
         level: 'ok',
         title: 'Sincronización Exitosa',
-        message: `Se importaron ${resultado.importadas} evidencias y ${resultado.submissionsProcesadas} calificaciones a EvaluaPro.`
+        message: `Se importaron ${resultado.importadas} evidencias y ${resultado.submissionsProcesadas} calificaciones a Xadiva Pro.`
       });
       void cargarActividades(courseIdSeleccionado, periodoId);
     } catch (error) {
@@ -968,17 +968,17 @@ export function SeccionClassroomLegacy({
                 <span>Asignación de Materia & Curso</span>
               </span>
               <h3 className="entregas-title-heading">
-                <Icono nombre="periodos" /> Materia en EvaluaPro vs. Curso en Classroom
+                <Icono nombre="periodos" /> Materia en Xadiva Pro vs. Curso en Classroom
               </h3>
             </div>
           </div>
 
           <div className="grid grid--2">
             <label className="campo">
-              <span>Materia en EvaluaPro</span>
+              <span>Materia en Xadiva Pro</span>
               <select value={periodoId} onChange={(e) => setPeriodoId(e.target.value)}>
                 {periodos.length === 0 ? (
-                  <option value="">-- Sin materias registradas en EvaluaPro --</option>
+                  <option value="">-- Sin materias registradas en Xadiva Pro --</option>
                 ) : (
                   <>
                     <option value="">-- Selecciona una materia local --</option>
@@ -1033,7 +1033,7 @@ export function SeccionClassroomLegacy({
                 disabled={creandoMateria}
                 onClick={() => void crearMateriaDesdeCurso()}
               >
-                {creandoMateria ? 'Creando materia...' : 'Crear materia en EvaluaPro desde este curso'}
+                {creandoMateria ? 'Creando materia...' : 'Crear materia en Xadiva Pro desde este curso'}
               </Boton>
             )}
           </div>
@@ -1053,7 +1053,7 @@ export function SeccionClassroomLegacy({
                 <Icono nombre="alumnos" /> Mapeo de Alumnos ({alumnosClassroom.length})
               </h3>
               <p className="nota">
-                Asocia a los estudiantes de Google Classroom con los alumnos registrados en EvaluaPro.
+                Asocia a los estudiantes de Google Classroom con los alumnos registrados en Xadiva Pro.
               </p>
             </div>
             <div className="banco-section-side-meta">
@@ -1136,7 +1136,7 @@ export function SeccionClassroomLegacy({
                   <div className="classroom-select-col">
                     <label className="campo">
                       <span className="classroom-matricula-label">
-                        {estaEnEvaluaPro ? 'Vinculado en EvaluaPro' : 'Estado en EvaluaPro'}
+                        {estaEnEvaluaPro ? 'Vinculado en Xadiva Pro' : 'Estado en Xadiva Pro'}
                       </span>
                       <select
                         value={mapeoEditable[fila.classroomUserId] || ''}
@@ -1170,8 +1170,8 @@ export function SeccionClassroomLegacy({
               onClick={() => void importarAlumnosAEvaluaPro()}
             >
               {importandoAlumnos
-                ? 'Importando alumnos a EvaluaPro...'
-                : `Importar ${alumnosSeleccionadosImportar.length} alumnos a EvaluaPro`}
+                ? 'Importando alumnos a Xadiva Pro...'
+                : `Importar ${alumnosSeleccionadosImportar.length} alumnos a Xadiva Pro`}
             </Boton>
             <Boton
               type="button"
@@ -1331,7 +1331,7 @@ export function SeccionClassroomLegacy({
               disabled={ejecutando || cargandoActividades || actividades.length === 0}
               onClick={() => void ejecutarImportacion()}
             >
-              {ejecutando ? 'Sincronizando...' : 'Ejecutar Sincronización a EvaluaPro'}
+              {ejecutando ? 'Sincronizando...' : 'Ejecutar Sincronización a Xadiva Pro'}
             </Boton>
             <Boton
               type="button"
@@ -1368,7 +1368,7 @@ export function SeccionClassroomLegacy({
                 <h4 id="classroom-faltantes-heading">Faltantes vencidos · confirmación docente</h4>
                 <p className="nota">
                   Solo aparecen entregas sin calificación, con vencimiento UTC pasado y asignadas a “Tareas y Ejercicios 2do Parcial” en Corte 2.
-                  Al confirmar, cuentan como cero en el promedio de EvaluaPro; no se escribe una calificación en Classroom.
+                  Al confirmar, cuentan como cero en el promedio de Xadiva Pro; no se escribe una calificación en Classroom.
                 </p>
                 {(preview.actividades ?? []).flatMap((actividad) => actividad.submissions
                   .filter((submission) => submission.puedeConfirmarFaltante && submission.alumnoId)

@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { ErrorAplicacion } from '../../compartido/errores/errorAplicacion.js';
 import { obtenerDocenteId, type SolicitudDocente } from '../modulo_autenticacion/index.js';
 import { prisma } from '../../infraestructura/baseDatos/sqlite.js';
-import { rasterizarPdfParaPreview } from '../modulo_generacion_pdf/index.js';
+import { extraerResumenQrExamen, rasterizarPdfParaPreview, verificarRecoveryManifest, type RecoveryManifest } from '../modulo_generacion_pdf/index.js';
 import { analizarImagen } from './controladorEscaneoOmr.js';
 import { esquemaListarJobsOmr } from './validacionesOmr.js';
 import { proyectarRespuestaParaRevisionOmr, type RespuestaRevisionOmr } from './omr/decision/respuestaRevision.js';
@@ -74,6 +74,51 @@ function parseJsonSafe<T>(value: unknown, fallback: T): T {
   } catch {
     return fallback;
   }
+}
+
+function qrContieneFirmaInvalida(textoQr?: string) {
+  const raw = String(textoQr ?? '').trim();
+  if (!raw) return false;
+  const resumen = extraerResumenQrExamen(raw);
+  if (resumen?.payloadSignature) return resumen.payloadSignatureValid !== true;
+  // Si se guardó una cadena con marcador de firma pero no puede interpretarse
+  // como QR, no debe aceptarse como evidencia verificable al cerrar el job.
+  return /(?:^|:)SG:|(?:^|:)S:/i.test(raw);
+}
+
+function recoveryManifestValidoParaExamen(
+  rawManifest: unknown,
+  examen: {
+    id: string;
+    folio: string;
+    periodoId: string | null;
+    plantillaId: string | null;
+    loteId: string | null;
+    recoveryManifestHash: string | null;
+  },
+  docenteId: string,
+  mapaOmr: unknown
+): RecoveryManifest | null {
+  const manifest = parseJsonSafe<RecoveryManifest | null>(rawManifest, null);
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || mapaOmr === null) return null;
+  try {
+    if (!verificarRecoveryManifest(manifest)) return null;
+  } catch {
+    return null;
+  }
+
+  const normalizarId = (value: unknown) => String(value ?? '').trim();
+  const hashPersistido = normalizarId(examen.recoveryManifestHash).toUpperCase();
+  const hashManifiesto = normalizarId(manifest.manifestHash).toUpperCase();
+  const coincide = manifest.examId === examen.id
+    && normalizarId(manifest.docenteId) === docenteId
+    && normalizarId(manifest.periodoId) === normalizarId(examen.periodoId)
+    && normalizarId(manifest.plantillaId) === normalizarId(examen.plantillaId)
+    && normalizarId(manifest.loteId) === normalizarId(examen.loteId)
+    && String(manifest.folio ?? '').trim().toUpperCase() === examen.folio.trim().toUpperCase()
+    && JSON.stringify(manifest.mapaOmrSnapshot) === JSON.stringify(mapaOmr)
+    && (!hashPersistido || hashPersistido === hashManifiesto);
+  return coincide ? manifest : null;
 }
 
 function quitarPrefijoDataUrl(value: string) {
@@ -646,7 +691,17 @@ export async function finalizarJobOmr(req: SolicitudDocente, res: Response) {
   const metadata = parseJsonSafe<JobMetadata>(job.metadata, { version: 1, assessmentId: '', folio: '', sourceType: 'image_batch', pages: [], errors: [], reviewResolutions: [] });
   const examen = await prisma.examenGenerado.findFirst({
     where: { id: metadata.assessmentId, docenteId },
-    select: { id: true, alumnoId: true, periodoId: true, mapaOmr: true }
+    select: {
+      id: true,
+      alumnoId: true,
+      periodoId: true,
+      plantillaId: true,
+      loteId: true,
+      folio: true,
+      mapaOmr: true,
+      recoveryManifest: true,
+      recoveryManifestHash: true
+    }
   });
   if (!examen) throw new ErrorAplicacion('EXAMEN_NO_ENCONTRADO', 'Examen generado no encontrado', 404);
   if (!examen.alumnoId) {
@@ -662,20 +717,37 @@ export async function finalizarJobOmr(req: SolicitudDocente, res: Response) {
   });
   if (!alumno) throw new ErrorAplicacion('OMR_IDENTIDAD_NO_VERIFICADA', 'El alumno vinculado no pertenece al periodo y docente del examen.', 409);
   const mapaOmr = parseJsonSafe<any>(examen.mapaOmr, null);
+  const recoveryManifest = recoveryManifestValidoParaExamen(examen.recoveryManifest, examen, docenteId, mapaOmr);
+  if (!recoveryManifest) {
+    throw new ErrorAplicacion(
+      'OMR_MANIFIESTO_RECUPERACION_INVALIDO',
+      'No se puede cerrar el job: el manifiesto firmado de recuperación falta, no supera la verificación de integridad o no corresponde al examen guardado.',
+      409
+    );
+  }
   const expectedPages = Array.isArray(mapaOmr?.paginas)
     ? mapaOmr.paginas
         .filter((page: any) => page.tipoPagina !== 'reverso-vacio')
-        .map((page: any) => ({
-          numeroPagina: Number(page.numeroPagina),
-          tipoPagina: page.tipoPagina,
-          preguntas: Array.isArray(page.preguntas)
-            ? page.preguntas.map((question: any) => ({ numeroPregunta: Number(question.numeroPregunta) }))
-            : []
-        }))
+        .map((page: any) => {
+          const numeroPagina = Number(page.numeroPagina);
+          const paginaFirmada = recoveryManifest.pages.find((candidate) => candidate.numeroPagina === numeroPagina);
+          return {
+            numeroPagina,
+            expectedQrText: String(paginaFirmada?.qrTexto ?? ''),
+            tipoPagina: page.tipoPagina,
+            preguntas: Array.isArray(page.preguntas)
+              ? page.preguntas.map((question: any) => ({ numeroPregunta: Number(question.numeroPregunta) }))
+              : []
+          };
+        })
     : [];
   const decisionCierre = evaluarCierreJobOmr({
     expectedPages,
-    pages: metadata.pages,
+    pages: metadata.pages.map((page) => ({
+      ...page,
+      observedQrText: String(page.resultado?.qrTexto ?? ''),
+      qrSignatureInvalid: qrContieneFirmaInvalida(page.resultado?.qrTexto)
+    })),
     errors: metadata.errors,
     reviewResolutions: metadata.reviewResolutions,
     expectedStudentId: examen.alumnoId

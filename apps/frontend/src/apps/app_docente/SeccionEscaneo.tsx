@@ -193,14 +193,14 @@ export function SeccionEscaneo({
   const bloqueoAnalisis = !puedeAnalizar;
   const preparandoLote = Boolean(progresoPreparacionLote && !progresoPreparacionLote.completado);
   const ayudaAnalizarImagen = !puedeAnalizar
-    ? 'Tu perfil no tiene permiso para analizar exámenes. Pide a quien administra EvaluaPro que habilite el permiso de análisis OMR.'
+    ? 'Tu perfil no tiene permiso para analizar exámenes. Pide a quien administra Xadiva Pro que habilite el permiso de análisis OMR.'
     : !archivoCapturaNombre
       ? 'Carga una imagen para habilitar el análisis.'
       : null;
   const ayudaAnalizarLote = !puedeAnalizar
-    ? 'Tu perfil no tiene permiso para analizar exámenes. Pide a quien administra EvaluaPro que habilite el permiso de análisis OMR.'
+    ? 'Tu perfil no tiene permiso para analizar exámenes. Pide a quien administra Xadiva Pro que habilite el permiso de análisis OMR.'
     : !puedeCalificar
-      ? 'Tu perfil no tiene permiso para procesar calificaciones en lote. Pide a quien administra EvaluaPro que habilite el permiso de calificación.'
+      ? 'Tu perfil no tiene permiso para procesar calificaciones en lote. Pide a quien administra Xadiva Pro que habilite el permiso de calificación.'
       : lote.length === 0 && !preparandoLote
         ? 'Carga uno o más archivos para habilitar el análisis del lote.'
         : null;

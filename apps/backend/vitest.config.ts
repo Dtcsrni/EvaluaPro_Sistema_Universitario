@@ -5,7 +5,8 @@
  * Limites: Mantener contrato y comportamiento observable del modulo.
  */
 // Configuracion Vitest del backend.
-import { defineConfig } from 'vitest/config';
+import { defaultTestExcludes } from '../../scripts/testing/run-backend-test-batches.mjs';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { baseVitestConfig } from '../../vitest.base';
 import { getVitestFsModuleCachePath } from '../../scripts/testing/vitest-cache-path.mjs';
 
@@ -15,6 +16,10 @@ export default defineConfig({
     fsModuleCachePath: getVitestFsModuleCachePath(import.meta.url),
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    // Los runners de CI y cobertura ya seleccionan sus propios módulos.
+    ...(process.env.npm_lifecycle_event === 'test'
+      ? { exclude: [...configDefaults.exclude, ...defaultTestExcludes()] }
+      : {}),
     setupFiles: ['tests/setup.ts'],
     pool: 'forks',
     forks: {

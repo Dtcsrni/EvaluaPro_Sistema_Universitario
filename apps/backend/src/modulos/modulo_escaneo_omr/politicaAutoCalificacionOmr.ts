@@ -619,6 +619,9 @@ export function evaluarAutoCalificableOmr(args: EntradaAutoCalificacionOmr) {
   }
   if (!respuestas?.length) motivos.add('respuestas_detalladas_ausentes');
   for (const respuesta of respuestas ?? []) {
+    if (respuesta.opcion !== null && respuesta.flags?.includes('bajo_contraste')) {
+      motivos.add('marca_debil_requiere_revision');
+    }
     if (!respuesta.estadoRespuesta) motivos.add('respuesta_estado_ausente');
     else if (!['respondida', 'sin_marca', 'ambigua', 'doble_marca', 'tachada'].includes(respuesta.estadoRespuesta)) {
       motivos.add('respuesta_estado_no_calificable');

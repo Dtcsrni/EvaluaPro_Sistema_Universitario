@@ -231,6 +231,15 @@ describe('periodos (materias)', () => {
     expect(archivadas.body.periodos[0].resumenArchivado?.alumnos).toBe(1);
     expect(archivadas.body.periodos[0].resumenArchivado?.bancoPreguntas).toBe(1);
 
+    const periodoActivoId = await crearPeriodo(token, 'Materia activa consulta completa');
+    const todos = await request(app)
+      .get('/api/periodos?activo=todos')
+      .set({ Authorization: `Bearer ${token}` })
+      .expect(200);
+    expect(todos.body.periodos.map((periodo: { _id: string }) => periodo._id).sort()).toEqual(
+      [periodoActivoId, periodoId].sort()
+    );
+
     const alumnos = await request(app)
       .get('/api/alumnos')
       .set({ Authorization: `Bearer ${token}` })

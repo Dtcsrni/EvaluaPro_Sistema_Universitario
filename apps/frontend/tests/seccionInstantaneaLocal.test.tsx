@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SeccionInstantaneaLocal } from '../src/apps/app_docente/SeccionInstantaneaLocal';
 import { emitToast } from '../src/ui/toast/toastBus';
@@ -84,5 +84,37 @@ describe('SeccionInstantaneaLocal', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(/Escribe la contraseña actual de tu cuenta docente y vuelve a seleccionar el archivo/i);
     expect(onImportar).not.toHaveBeenCalled();
+  });
+
+  it('envía el archivo como Blob sin leerlo ni copiarlo a un buffer completo', async () => {
+    mockConfirm.mockResolvedValue(true);
+    const onImportar = vi.fn().mockResolvedValue({ mensaje: 'Instantánea importada.' });
+    const arrayBuffer = vi.spyOn(File.prototype, 'arrayBuffer');
+    render(
+      <SeccionInstantaneaLocal
+        puedeUsarContrasena
+        puedeUsarGoogle={false}
+        onExportar={vi.fn()}
+        onImportar={onImportar}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/Contraseña actual/i), { target: { value: 'clave-dummy-123' } });
+    fireEvent.change(screen.getByLabelText(/Importar respaldo completo/i), {
+      target: { files: [new File(['snapshot-fixture'], 'respaldo.ep-snapshot', { type: 'application/octet-stream' })] }
+    });
+
+    await waitFor(() => expect(onImportar).toHaveBeenCalledTimes(2));
+    expect(arrayBuffer).not.toHaveBeenCalled();
+
+    for (const [index, [payload]] of onImportar.mock.calls.entries()) {
+      const cuerpo = payload.cuerpo as Blob;
+      expect(cuerpo).toBeInstanceOf(Blob);
+      const bytesLongitud = new DataView(await cuerpo.slice(0, 4).arrayBuffer());
+      const longitudCabecera = bytesLongitud.getUint32(0);
+      const cabecera = JSON.parse(await cuerpo.slice(4, 4 + longitudCabecera).text()) as { metodo: string; credencial: string; dryRun: boolean };
+      expect(cabecera).toMatchObject({ metodo: 'contrasena', credencial: 'clave-dummy-123', dryRun: index === 0 });
+      expect(await cuerpo.slice(4 + longitudCabecera).text()).toBe('snapshot-fixture');
+    }
   });
 });

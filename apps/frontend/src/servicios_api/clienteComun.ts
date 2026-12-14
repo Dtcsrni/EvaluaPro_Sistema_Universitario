@@ -9,6 +9,24 @@ import { emitToast, type ToastAction } from '../ui/toast/toastBus';
 export type TipoSesion = 'docente' | 'alumno';
 
 const EVENT_SESION_INVALIDADA = 'app:sesion-invalidada';
+const UMBRAL_DUPLICADO_AVISO_RED_MS = 60_000;
+const ultimoAvisoRedPorId = new Map<string, number>();
+const getEnCursoGlobal = new Map<string, Promise<unknown>>();
+
+function emitirAvisoRedUnico(toast: { id: string; title: string; message: string; action?: ToastAction }) {
+  const ahora = Date.now();
+  const ultimaEmision = ultimoAvisoRedPorId.get(toast.id);
+  if (ultimaEmision !== undefined && ahora >= ultimaEmision && ahora - ultimaEmision < UMBRAL_DUPLICADO_AVISO_RED_MS) return;
+  ultimoAvisoRedPorId.set(toast.id, ahora);
+  emitToast({
+    id: toast.id,
+    level: 'error',
+    title: toast.title,
+    message: toast.message,
+    durationMs: UMBRAL_DUPLICADO_AVISO_RED_MS,
+    ...(toast.action ? { action: toast.action } : {})
+  });
+}
 
 export function emitirSesionInvalidada(tipo: TipoSesion) {
   if (typeof window === 'undefined') return;
@@ -293,7 +311,7 @@ function mensajeAmigablePorCodigo(codigo?: string): string | undefined {
     return 'Adquiere o renueva el control de edición antes de guardar cambios.';
   }
   if (c.includes('CLASSROOM_NO_CONFIG')) {
-    return 'Google Classroom no está disponible en esta instalación. Actualiza EvaluaPro o contacta al administrador.';
+    return 'Google Classroom no está disponible en esta instalación. Actualiza Xadiva Pro o contacta al administrador.';
   }
   if (c.includes('EXAMEN_NO_ENCONTR')) return 'No se encontro el examen solicitado.';
   if (c.includes('EXAMEN_YA_ENTREGAD')) return 'Este examen ya fue entregado.';
@@ -318,7 +336,7 @@ function limpiarMensajeTecnico(texto?: string): string | undefined {
     }
   }
   if (limpio.includes('ECONNREFUSED') || limpio.includes('Backend API no disponible') || limpio.includes('Failed to fetch')) {
-    return 'Servidor local no disponible. Verifica que el backend de EvaluaPro este iniciado.';
+    return 'Servidor local no disponible. Verifica que el backend de Xadiva Pro este iniciado.';
   }
   return limpio;
 }
@@ -364,7 +382,7 @@ export function sugerenciaUsuarioDeError(error: unknown): string | undefined {
     const textoError = String(detalle?.mensaje || '') + ' ' + String(detalle?.detalles || '') + ' ' + String(error);
 
     if (textoError.includes('ECONNREFUSED') || textoError.includes('Backend API no disponible')) {
-      return 'Tip: inicia el servicio backend de EvaluaPro o recarga la pagina.';
+      return 'Tip: inicia el servicio backend de Xadiva Pro o recarga la pagina.';
     }
 
     if (codigo?.includes('SYNC_SERVIDOR_NO_CONFIG') || codigo?.includes('PORTAL_NO_CONFIG')) {
@@ -448,7 +466,9 @@ export async function fetchConManejoErrores<T>(opts: {
     jitterMs: opts.retry?.jitterMs ?? 120
   };
   const maxIntentos = Math.max(0, retryCfg.intentos);
-  const retryableStatus = new Set([502, 503, 504, 429]);
+  // 429 ya indica que el servidor está limitando al cliente; repetirlo aquí
+  // amplifica la carga y puede agotar la misma cuota en todas las pestañas.
+  const retryableStatus = new Set([502, 503, 504]);
 
   const esperar = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   const calcularEspera = (intento: number) => {
@@ -457,8 +477,6 @@ export async function fetchConManejoErrores<T>(opts: {
     const jitter = retryCfg.jitterMs > 0 ? Math.floor(Math.random() * retryCfg.jitterMs) : 0;
     return cap + jitter;
   };
-
-  let ultimoError: unknown;
 
   for (let intento = 0; intento <= maxIntentos; intento += 1) {
     let respuesta: unknown;
@@ -472,11 +490,10 @@ export async function fetchConManejoErrores<T>(opts: {
         if (timer) globalThis.clearTimeout(timer);
       }
     } catch (error) {
-      ultimoError = error;
-      if (intento < maxIntentos) {
-        await esperar(calcularEspera(intento + 1));
-        continue;
-      }
+      // No repetir excepciones de transporte o timeout: en una API caída cada
+      // reintento duplica la carga y no aporta una respuesta HTTP que indique
+      // que el servidor está recuperándose. Los reintentos quedan reservados
+      // para 502/503/504, que se procesan abajo con backoff.
 
       if (esAbortError(error)) {
         const toast = opts.toastTimeout ?? {
@@ -491,14 +508,7 @@ export async function fetchConManejoErrores<T>(opts: {
       }
 
       if (!opts.silenciarUnreachable) {
-        emitToast({
-          id: opts.toastUnreachable.id,
-          level: 'error',
-          title: opts.toastUnreachable.title,
-          message: opts.toastUnreachable.message,
-          durationMs: 5200,
-          ...(opts.toastUnreachable.action ? { action: opts.toastUnreachable.action } : {})
-        });
+        emitirAvisoRedUnico(opts.toastUnreachable);
       }
       throw new ErrorRemoto(opts.mensajeServicio, { mensaje: 'Sin conexion', detalles: String(error) });
     }
@@ -529,7 +539,7 @@ export async function fetchConManejoErrores<T>(opts: {
     return leerJsonOk<T>(respuesta, opts.mensajeServicio);
   }
 
-  throw new ErrorRemoto(opts.mensajeServicio, { mensaje: 'Sin conexion', detalles: String(ultimoError) });
+  throw new ErrorRemoto(opts.mensajeServicio, { mensaje: 'Sin conexion' });
 }
 
 type ToastDescriptor = {
@@ -556,6 +566,7 @@ type ClienteRequestOptions = {
   timeoutMs?: number;
   headers?: Record<string, string>;
   silenciarErrores?: boolean;
+  retry?: RetryDescriptor;
 };
 
 type CrearClienteJsonBaseOptions = {
@@ -611,7 +622,8 @@ export function crearClienteJsonBase(opts: CrearClienteJsonBaseOptions) {
       payload,
       timeoutMs = 12_000,
       headers: requestHeaders,
-      silenciarErrores = false
+      silenciarErrores = false,
+      retry
     }: ClienteRequestOptions & { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; payload?: unknown } = {}
   ): Promise<T> => {
     const token = opts.obtenerToken?.() ?? null;
@@ -642,7 +654,7 @@ export function crearClienteJsonBase(opts: CrearClienteJsonBaseOptions) {
         toastUnreachable: opts.toastUnreachable,
         toastTimeout: opts.toastTimeout,
         toastServerError: opts.toastServerError,
-        retry: method === 'GET' ? opts.retry : { intentos: 0 },
+        retry: method === 'GET' ? retry ?? opts.retry : { intentos: 0 },
         silenciarUnreachable: silenciar || silenciarErrores,
         silenciarTimeout: silenciar || silenciarErrores,
         silenciarServerError: silenciar || silenciarErrores
@@ -667,7 +679,54 @@ export function crearClienteJsonBase(opts: CrearClienteJsonBaseOptions) {
   };
 
   return {
-    obtener: <T>(ruta: string, opciones?: ClienteRequestOptions) => solicitar<T>(ruta, { method: 'GET', timeoutMs: opciones?.timeoutMs, headers: opciones?.headers, silenciarErrores: opciones?.silenciarErrores }),
+    obtener: <T>(ruta: string, opciones?: ClienteRequestOptions) => {
+      const token = opts.obtenerToken?.() ?? null;
+      const headers = Object.entries({ ...(opts.headers || {}), ...(opciones?.headers || {}) })
+        .map(([nombre, valor]) => [nombre.toLowerCase(), valor] as const)
+        .sort(([a], [b]) => a.localeCompare(b));
+      const retry = opciones?.retry ?? opts.retry;
+      const clave = JSON.stringify([
+        opts.baseUrl + ruta,
+        token,
+        opts.credentials,
+        headers,
+        opciones?.timeoutMs ?? 12_000,
+        opciones?.silenciarErrores ?? false,
+        opts.silenciarDuranteArranque?.() ?? false,
+        {
+          intentos: retry?.intentos ?? 2,
+          baseMs: retry?.baseMs ?? 250,
+          maxMs: retry?.maxMs ?? 1500,
+          jitterMs: retry?.jitterMs ?? 120
+        },
+        opts.mensajeServicio,
+        opts.toastUnreachable.id,
+        opts.toastUnreachable.title,
+        opts.toastUnreachable.message,
+        opts.toastUnreachable.action?.label,
+        opts.toastTimeout.id,
+        opts.toastTimeout.title,
+        opts.toastTimeout.message,
+        opts.toastServerError.id,
+        opts.toastServerError.title,
+        // Los callbacks de refresh y formato de error son cierres distintos
+        // por instancia, aunque compartan la misma sesión y configuración.
+        // Su identidad no debe impedir unir GET equivalentes en vuelo.
+      ]);
+      const existente = getEnCursoGlobal.get(clave);
+      if (existente) return existente as Promise<T>;
+      const solicitud = solicitar<T>(ruta, {
+        method: 'GET',
+        timeoutMs: opciones?.timeoutMs,
+        headers: opciones?.headers,
+        silenciarErrores: opciones?.silenciarErrores,
+        retry: opciones?.retry
+      }).finally(() => {
+        if (getEnCursoGlobal.get(clave) === solicitud) getEnCursoGlobal.delete(clave);
+      });
+      getEnCursoGlobal.set(clave, solicitud);
+      return solicitud;
+    },
     enviar: <T>(ruta: string, payload: unknown, opciones?: ClienteRequestOptions) =>
       solicitar<T>(ruta, { method: 'POST', payload, timeoutMs: opciones?.timeoutMs ?? 15_000, headers: opciones?.headers, silenciarErrores: opciones?.silenciarErrores }),
     actualizar: <T>(ruta: string, payload: unknown, opciones?: ClienteRequestOptions) =>

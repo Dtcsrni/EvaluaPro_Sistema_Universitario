@@ -1,15 +1,13 @@
 /**
  * Selector de app docente o alumno segun variable de entorno.
  */
-import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { TemaProvider } from './tema/TemaProvider';
 import { TooltipLayer } from './ui/ux/tooltip/TooltipLayer';
 import { RuntimeEnvironmentRibbon } from './ui/version/RuntimeEnvironmentRibbon';
 import { obtenerBuildIdCompilado, obtenerModoApp } from './ui/version/versionInfo';
 import { RuntimeBuildGuard } from './ui/version/RuntimeBuildGuard';
-
-const apiBaseUrl = String(import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
 
 const destinoCompilado = import.meta.env.VITE_APP_DESTINO || 'docente';
 const AppAlumno = import.meta.env.DEV || destinoCompilado === 'alumno'
@@ -76,52 +74,19 @@ function App() {
   const destino = import.meta.env.VITE_APP_DESTINO || 'docente';
   const googleClientIdCompilado = String(import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
   const [googleClientId, setGoogleClientId] = useState(googleClientIdCompilado);
-  const cargarClientIdGoogle = useCallback(async (): Promise<boolean> => {
-    try {
-      const respuesta = await fetch(`${apiBaseUrl}/autenticacion/capacidades-integraciones`, {
-        credentials: 'include',
-        cache: 'no-store'
-      });
-      if (!respuesta.ok) return false;
-      let payload: { capacidadesIntegraciones?: { oauthGoogleBackend?: boolean; googleOauthClientId?: string } };
-      try {
-        payload = await respuesta.json() as typeof payload;
-      } catch {
-        return false;
-      }
-      const capacidades = payload?.capacidadesIntegraciones;
-      const clientId = String(capacidades?.googleOauthClientId || '').trim();
-      if (!clientId) return false;
-      setGoogleClientId(clientId);
-      return true;
-    } catch {
-      return false;
-    }
-  }, []);
   const esVersionInfo = typeof window !== 'undefined' && String(window.location.hash || '').startsWith('#/version-info');
   const hash = typeof window !== 'undefined' ? window.location.hash : '';
   const esFirmaEncuadre = hash.startsWith('#/firmar-encuadre/');
   const tokenFirma = esFirmaEncuadre ? hash.replace('#/firmar-encuadre/', '') : '';
 
   useEffect(() => {
-    if (destino !== 'docente') return;
-    const reintento = window.setInterval(() => void cargarClientIdGoogle(), 15_000);
-    window.addEventListener('online', cargarClientIdGoogle);
-    void cargarClientIdGoogle();
-    return () => {
-      window.clearInterval(reintento);
-      window.removeEventListener('online', cargarClientIdGoogle);
-    };
-  }, [destino, cargarClientIdGoogle]);
-
-  useEffect(() => {
     const esAlumno = destino === 'alumno';
     const esAdminNegocio = destino === 'admin_negocio';
     document.title = esAlumno
-      ? 'Portal Alumno - EvaluaPro'
+      ? 'Portal Alumno - Xadiva Pro'
       : esAdminNegocio
-        ? 'Panel de Negocio - EvaluaPro'
-        : 'Plataforma Docente - EvaluaPro';
+        ? 'Panel de Negocio - Xadiva Pro'
+        : 'Plataforma Docente - Xadiva Pro';
     establecerFavicon(esAlumno ? '/favicon-alumno.svg' : '/favicon-docente.svg');
   }, [destino]);
 
@@ -131,9 +96,14 @@ function App() {
     let activo = true;
     let assetActual = obtenerAssetPrincipalActual();
     let versionManifestInicial: string | null = null;
+    let solicitudEnCurso: Promise<void> | null = null;
+    let ultimaVerificacionEn = 0;
 
     const verificarCambios = async () => {
-      if (!activo) return;
+      const ahora = Date.now();
+      if (!activo || document.visibilityState === 'hidden' || solicitudEnCurso || ahora - ultimaVerificacionEn < 60_000) return;
+      ultimaVerificacionEn = ahora;
+      const solicitud = (async () => {
       try {
         const [respuestaHtml, respuestaManifest] = await Promise.all([
           fetch('/index.html', { cache: 'no-store', credentials: 'same-origin' }),
@@ -167,17 +137,29 @@ function App() {
       } catch {
         // silencioso: siguiente ciclo vuelve a intentar
       }
+      })();
+      solicitudEnCurso = solicitud;
+      try {
+        await solicitud;
+      } finally {
+        if (solicitudEnCurso === solicitud) solicitudEnCurso = null;
+      }
     };
 
     const intervalo = window.setInterval(() => {
       void verificarCambios();
-    }, 30_000);
+    }, 5 * 60_000);
+    const alVolverVisible = () => {
+      if (document.visibilityState === 'visible') void verificarCambios();
+    };
+    document.addEventListener('visibilitychange', alVolverVisible);
 
     void verificarCambios();
 
     return () => {
       activo = false;
       window.clearInterval(intervalo);
+      document.removeEventListener('visibilitychange', alVolverVisible);
     };
   }, []);
 
@@ -206,17 +188,15 @@ function App() {
     ? (AppAlumno ? <AppAlumno /> : null)
     : destino === 'admin_negocio'
       ? (AppAdminNegocio ? <AppAdminNegocio /> : null)
-      : (AppDocente ? <AppDocente googleClientId={googleClientId} onReintentarGoogle={cargarClientIdGoogle} /> : null);
+      : (AppDocente ? <AppDocente googleClientId={googleClientId} onGoogleClientIdChange={setGoogleClientId} /> : null);
   const contenido = esVersionInfo
     ? <VersionInfoPage />
     : esFirmaEncuadre
       ? <PaginaFirmaEncuadre token={tokenFirma} />
       : contenidoDestino;
-  const contenidoProtegido = destino === 'docente'
+  const contenidoProtegido = googleClientId && destino !== 'alumno'
     ? <GoogleOAuthProvider clientId={googleClientId}>{contenido}</GoogleOAuthProvider>
-    : (googleClientId && destino !== 'alumno'
-      ? <GoogleOAuthProvider clientId={googleClientId}>{contenido}</GoogleOAuthProvider>
-      : contenido);
+    : contenido;
   const contenidoVerificado = protegerBuildDocente(contenidoProtegido, destino, esVersionInfo, esFirmaEncuadre);
 
   return (
@@ -224,7 +204,7 @@ function App() {
       <div className="app-runtime-frame" data-runtime-profile={obtenerModoApp()}>
         <RuntimeEnvironmentRibbon />
         <main className={`page page--${destino}`} data-app-destino={destino}>
-          <Suspense fallback={<div className="panel app-loading" role="status" aria-live="polite">Cargando EvaluaPro…</div>}>
+          <Suspense fallback={<div className="panel app-loading" role="status" aria-live="polite">Cargando Xadiva Pro…</div>}>
             {contenidoVerificado}
           </Suspense>
         </main>

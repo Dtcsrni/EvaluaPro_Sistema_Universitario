@@ -1,9 +1,11 @@
 # Installer Hub (Windows)
 
 Esta guía cubre el Installer Hub que se distribuye para el perfil `docente-local` en Windows. Consulta [GitHub Releases](https://github.com/Dtcsrni/EvaluaPro_Sistema_Universitario/releases/latest) para identificar la descarga pública actual; el valor de `main` o una release en borrador no equivale a un instalador publicado.
-Bootstrapper oficial de Windows para instalacion, reparacion y desinstalacion de EvaluaPro.
+Bootstrapper oficial de Windows para instalacion, reparacion y desinstalacion de Xadiva Pro.
 La superficie pública es `WiX Burn + Bootstrapper Application WPF .NET 8 + helper .NET nativo headless`.
 El contrato visual y UX del Hub vive en `DESIGN.md`.
+
+La [guía de firma privada](FIRMA_PRIVADA.md) describe la verificación Ed25519, el registro del editor, las claves de confianza y su renovación. Ningún instalador registra automáticamente una raíz en Windows.
 
 ## Objetivo
 

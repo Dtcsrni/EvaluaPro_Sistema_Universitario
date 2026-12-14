@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "EvaluaPro API docente",
-    "version": "1.2.34",
+    "version": "1.2.36",
     "description": "Contrato de las operaciones clave para automatizar autoría de reactivos, generación de exámenes, procesamiento OMR, calificación y consulta académica. Las operaciones usan los mismos servicios y persistencia que la GUI."
   },
   "servers": [
@@ -4157,6 +4157,23 @@
         "x-evaluapro-router": "apps/backend/src/modulos/modulo_alumnos/rutasPeriodos.ts",
         "x-evaluapro-permissions": [
           "periodos:leer"
+        ],
+        "parameters": [
+          {
+            "name": "activo",
+            "in": "query",
+            "required": false,
+            "description": "Filtra materias activas, archivadas o el catálogo completo.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1",
+                "0",
+                "todos"
+              ],
+              "default": "1"
+            }
+          }
         ]
       },
       "post": {
@@ -24694,6 +24711,62 @@
           }
         },
         "x-evaluapro-router": "apps/backend/src/modulos/modulo_autenticacion/rutasAutenticacion.ts"
+      }
+    },
+    "/salud/e2e-identity": {
+      "get": {
+        "tags": [
+          "Sistema"
+        ],
+        "operationId": "get_salud_e2e_identity",
+        "summary": "Identidad del runtime E2E aislado",
+        "description": "Endpoint interno del runner. Solo responde en NODE_ENV=test con EVALUAPRO_E2E_BUILD=1; en otros entornos devuelve 404. El runId permite confirmar que Playwright apunta a la API iniciada por su misma corrida.",
+        "responses": {
+          "200": {
+            "description": "Identidad no secreta de la API E2E aislada.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "e2e",
+                    "runId"
+                  ],
+                  "properties": {
+                    "e2e": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "runId": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z0-9_-]{8,100}$"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error HTTP con envelope de aplicación, código y mensaje.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-evaluapro-router": "apps/backend/src/compartido/salud/rutasSalud.ts"
       }
     }
   },

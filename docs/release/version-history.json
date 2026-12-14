@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "baselineVersion": "1.2.32",
-  "currentVersion": "1.2.34",
+  "currentVersion": "1.2.36",
   "decisions": [
     {
       "fromVersion": "1.2.32",
@@ -18,6 +18,22 @@
       "specId": "SPEC-179",
       "reason": "Entrega la corrección significativa de firma de licencias de producción y permite actualizar instalaciones 1.2.33 con el MSI.",
       "recordedAt": "2026-12-06T09:18:55.560Z"
+    },
+    {
+      "fromVersion": "1.2.34",
+      "toVersion": "1.2.35",
+      "impact": "patch",
+      "specId": "SPEC-176",
+      "reason": "Conservar la configuración al retirar el bundle anterior y exigir el verificador de firma dentro del ZIP instalado.",
+      "recordedAt": "2026-12-13T20:43:43.465Z"
+    },
+    {
+      "fromVersion": "1.2.35",
+      "toVersion": "1.2.36",
+      "impact": "patch",
+      "specId": "SPEC-176",
+      "reason": "Corregir el rollback MSI, la recuperación del Hub y el inicio de Xadiva Pro",
+      "recordedAt": "2026-12-14T03:22:02.900Z"
     }
   ]
 }

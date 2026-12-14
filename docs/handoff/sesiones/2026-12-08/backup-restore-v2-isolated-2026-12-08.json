@@ -1,0 +1,329 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "backup-restore-v2-isolated-2026-12-08",
+  "status": "final",
+  "generatedAt": "2026-12-08T07:33:49.613Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "OpenAI",
+    "kind": "assistant",
+    "channel": "Codex desktop"
+  },
+  "request": {
+    "summary": "Continuar la validacion del respaldo en una copia local aislada."
+  },
+  "objective": "Demostrar que la instantanea v2 restaura datos academicos relacionados y adjuntos en SQLite QA, y que una entrada alterada no modifica el estado anterior.",
+  "scope": [
+    "Exportacion e importacion cifrada v2",
+    "Restauracion de periodo activo y alumno ficticios",
+    "Restauracion de adjunto local",
+    "Rechazo de contenedor alterado",
+    "Trazabilidad SPEC-147"
+  ],
+  "constraints": [
+    "SQLite temporal y datos sinteticos",
+    "Sin acceso ni escritura en materias reales o Classroom",
+    "Sin leer, copiar ni materializar secretos de configuracion",
+    "Sin instalar, empaquetar, publicar ni modificar runtime"
+  ],
+  "actions": [
+    {
+      "type": "diagnostic",
+      "summary": "La prueba roja detecto que el fallo del tag AES-GCM v2 escapaba como error criptografico interno en vez de SYNC_INSTANTANEA_INVALIDA.",
+      "timestamp": "2026-12-08T07:21:46.000Z",
+      "status": "ok"
+    },
+    {
+      "type": "implementation",
+      "summary": "El lector de flujo normaliza errores de autenticacion/descompresion al contrato de instantanea invalida antes de aplicar el reemplazo.",
+      "timestamp": "2026-12-08T07:21:46.000Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Round-trip v2 en SQLite efimera restaura periodo activo, alumno relacionado y adjunto; PRAGMA foreign_key_check vacio; contenedor alterado rechazado sin mutacion y respaldo previo accesible.",
+      "timestamp": "2026-12-08T07:21:46.000Z",
+      "status": "ok"
+    },
+    {
+      "type": "diagnostic",
+      "summary": "La CLI legacy de importacion eliminaba el archivo de entrada cuando detectaba que el respaldo estaba vencido.",
+      "timestamp": "2026-12-08T07:28:04.442Z",
+      "status": "ok"
+    },
+    {
+      "type": "implementation",
+      "summary": "La CLI ahora conserva el archivo rechazado e informa que queda disponible para revision o reintento.",
+      "timestamp": "2026-12-08T07:28:04.442Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "La regresion red reprodujo ENOENT tras el rechazo; despues, 6/6 pruebas backupMeta pasaron con el artefacto intacto.",
+      "timestamp": "2026-12-08T07:28:04.442Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "La prueba opt-in genero y valido una instantanea cifrada con un artefacto aleatorio de 66 MiB; el suite snapshot completo paso 9/9 con 1 prueba grande omitida por defecto.",
+      "timestamp": "2026-12-08T07:33:49.612Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "apps/backend/src/modulos/modulo_sincronizacion_nube/domain/instantaneaLocal.ts",
+      "apps/backend/src/modulos/modulo_sincronizacion_nube/domain/instantaneaLocalStreaming.ts",
+      "apps/backend/tests/sincronizacion.snapshot.test.ts",
+      "docs/specs/SPEC-147_instantaneas_local_streaming.spec.md",
+      "docs/INSTANCE_LIFECYCLE.md",
+      "docs/handoff/trace.schema.json",
+      "docs/POLITICA_TDD.md",
+      "scripts/import-backup.mjs",
+      "scripts/docs.mjs"
+    ],
+    "changed": [
+      "apps/backend/src/modulos/modulo_sincronizacion_nube/domain/instantaneaLocalStreaming.ts",
+      "apps/backend/tests/sincronizacion.snapshot.test.ts",
+      "docs/specs/SPEC-147_instantaneas_local_streaming.spec.md",
+      "scripts/import-backup.mjs",
+      "apps/backend/tests/sincronizacion.backupMeta.test.ts",
+      "docs/AUTO_ENV.md"
+    ],
+    "artifacts": []
+  },
+  "commands": [
+    {
+      "name": "snapshot_v2_red_contract",
+      "command": "npm run test -- --run tests/sincronizacion.snapshot.test.ts",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 13950,
+      "resultSummary": "Rojo: 8/9 pasaron; el contenedor con tag alterado arrojo error criptografico crudo.",
+      "timestamp": "2026-12-08T07:22:29.754Z"
+    },
+    {
+      "name": "snapshot_v2_red_after_first_mapping",
+      "command": "npm run test -- --run tests/sincronizacion.snapshot.test.ts",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 14310,
+      "resultSummary": "El evento de stream aun expuso el error original; se ajusto el limite de lectura asincrona.",
+      "timestamp": "2026-12-08T07:22:29.754Z"
+    },
+    {
+      "name": "backend_changed_files_lint",
+      "command": "npx eslint src/modulos/modulo_sincronizacion_nube/domain/instantaneaLocalStreaming.ts tests/sincronizacion.snapshot.test.ts --max-warnings=0",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3870,
+      "resultSummary": "ESLint focal sin errores ni warnings.",
+      "timestamp": "2026-12-08T07:22:29.754Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 980,
+      "resultSummary": "Auditoria SDD aprobada para todas las specs.",
+      "timestamp": "2026-12-08T07:22:29.754Z"
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1810,
+      "resultSummary": "8/8 contratos del gate y deuda vigente aprobados.",
+      "timestamp": "2026-12-08T07:22:29.754Z"
+    },
+    {
+      "name": "traceability",
+      "command": "npm run test:ia:traceability",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 810,
+      "resultSummary": "7/7 pruebas de trazabilidad aprobadas.",
+      "timestamp": "2026-12-08T07:22:29.754Z"
+    },
+    {
+      "name": "handoff_contract",
+      "command": "npm run test:ia:handoff",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 810,
+      "resultSummary": "11/11 pruebas del envelope interoperable aprobadas.",
+      "timestamp": "2026-12-08T07:22:29.754Z"
+    },
+    {
+      "name": "pipeline_contract",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3020,
+      "resultSummary": "94/94 contratos aprobados; escenarios simulados de qa:full fallaron como se esperaba; exit code 0.",
+      "timestamp": "2026-12-08T07:22:29.754Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1490,
+      "resultSummary": "Docs check aprobado.",
+      "timestamp": "2026-12-08T07:22:29.754Z"
+    },
+    {
+      "name": "snapshot_v2_green_final",
+      "command": "npm run test -- --run tests/sincronizacion.snapshot.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 15680,
+      "resultSummary": "9/9 pruebas aprobadas despues del refactor; restauracion v2 y rechazo sin mutacion.",
+      "timestamp": "2026-12-08T07:28:04.443Z"
+    },
+    {
+      "name": "backup_cli_red",
+      "command": "npm run test -- --run tests/sincronizacion.backupMeta.test.ts -t \"conserva el archivo de entrada\"",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 2675,
+      "resultSummary": "Rojo: el respaldo vencido fue borrado; la asercion de lectura encontro ENOENT.",
+      "timestamp": "2026-12-08T07:28:04.443Z"
+    },
+    {
+      "name": "backup_meta_green",
+      "command": "npm run test -- --run tests/sincronizacion.backupMeta.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3012,
+      "resultSummary": "6/6 pruebas pasaron; la CLI conserva el respaldo vencido y la cobertura criptografica existente sigue verde.",
+      "timestamp": "2026-12-08T07:28:04.443Z"
+    },
+    {
+      "name": "backend_typecheck_final",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4513,
+      "resultSummary": "Prisma generate y TypeScript backend completos tras incorporar la regresion de CLI.",
+      "timestamp": "2026-12-08T07:28:04.443Z"
+    },
+    {
+      "name": "backup_test_lint",
+      "command": "npx eslint tests/sincronizacion.backupMeta.test.ts --max-warnings=0",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 3040,
+      "resultSummary": "ESLint del test aprobado.",
+      "timestamp": "2026-12-08T07:28:04.443Z"
+    },
+    {
+      "name": "legacy_cli_direct_lint",
+      "command": "npx eslint scripts/import-backup.mjs apps/backend/tests/sincronizacion.backupMeta.test.ts --max-warnings=0",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 3336,
+      "resultSummary": "20 hallazgos en areas no editadas: globals Buffer/process, complejidad de main y asignacion sin uso; el test aislado pasa lint.",
+      "timestamp": "2026-12-08T07:28:04.443Z"
+    },
+    {
+      "name": "legacy_cli_syntax",
+      "command": "node --check scripts/import-backup.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 257,
+      "resultSummary": "Sintaxis ESM valida.",
+      "timestamp": "2026-12-08T07:28:04.443Z"
+    },
+    {
+      "name": "sdd_audit_final",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1034,
+      "resultSummary": "Todas las especificaciones cumplen la politica SDD.",
+      "timestamp": "2026-12-08T07:28:04.443Z"
+    },
+    {
+      "name": "tdd_enforcement_final",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1883,
+      "resultSummary": "8/8 pruebas del gate y registro de exclusiones aprobado.",
+      "timestamp": "2026-12-08T07:28:04.443Z"
+    },
+    {
+      "name": "docs_check_final",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1514,
+      "resultSummary": "Docs check aprobado.",
+      "timestamp": "2026-12-08T07:28:04.443Z"
+    },
+    {
+      "name": "backup_streaming_large_optin",
+      "command": "PowerShell: set EVALUAPRO_BACKUP_STREAMING_LARGE=1 y ejecutar npm run test -- --run tests/sincronizacion.snapshot.test.ts -t mayor de 65 MiB",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 7550,
+      "resultSummary": "66 MiB, exportacion >65 MiB y dry-run validado, 1/1 aprobada; proceso 5.99 s reportados por Vitest.",
+      "timestamp": "2026-12-08T07:33:49.613Z"
+    },
+    {
+      "name": "snapshot_suite_after_large_test",
+      "command": "npm run test -- --run tests/sincronizacion.snapshot.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 14670,
+      "resultSummary": "9/9 aprobadas; prueba de 66 MiB omitida por defecto para mantener la suite rapida.",
+      "timestamp": "2026-12-08T07:33:49.613Z"
+    },
+    {
+      "name": "docs_generate",
+      "command": "npm run docs:generate",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1220,
+      "resultSummary": "AUTO_ENV y AUTO_DOCS_INDEX regenerados por el generador oficial; AUTO_ENV refleja la nueva variable opt-in del test.",
+      "timestamp": "2026-12-08T07:33:49.613Z"
+    },
+    {
+      "name": "docs_check_after_generate",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1200,
+      "resultSummary": "Docs check aprobado.",
+      "timestamp": "2026-12-08T07:33:49.613Z"
+    }
+  ],
+  "decisions": [
+    "Usar el importador v2 soportado y DB/artefactos temporales; no ejecutar el importador legacy sobre ningun archivo real.",
+    "La prueba cubre SQLite, relaciones y adjuntos sinteticos; la restauracion de configuracion protegida sigue separada y sin validar.",
+    "Los respaldos rechazados se preservan; la CLI legacy no vuelve a borrar el archivo entregado por el usuario."
+  ],
+  "assumptions": [],
+  "risks": [
+    "No se verifico respaldo/restauracion de configuracion DPAPI real.",
+    "No se ejecuto la copia aislada completa de Tezkatli, Classroom live, OMR fisico ciego u otros flujos docentes.",
+    "El lint directo del .mjs reporta 20 hallazgos en lineas no editadas y configuracion de globals Node; se verifico sintaxis y lint del test.",
+    "La restauracion de configuracion protegida, el limite de 2 GiB y la copia aislada real de Tezkatli siguen pendientes."
+  ],
+  "nextStep": "Completar la restauracion permitida en una copia QA completa y el inventario de configuracion no secreta; el perfil de memoria y el limite maximo de 2 GiB siguen pendientes.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": ".",
+    "branch": "main",
+    "commit": "7ff75278",
+    "workingTreeStatus": "M apps/backend/tests/sincronizacion.snapshot.test.ts\n M docs/AUTO_ENV.md\n M docs/specs/SPEC-147_instantaneas_local_streaming.spec.md\n?? apps/backend/spa.traineddata"
+  }
+}

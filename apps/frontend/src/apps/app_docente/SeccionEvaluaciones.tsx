@@ -189,7 +189,7 @@ export function SeccionEvaluaciones(params: {
     setEvidenciaCalificacion('');
     setEvidenciaPonderacion('');
     setEvidenciaCorte('1');
-    setEvidenciaMotivo('Corrección manual en EvaluaPro');
+    setEvidenciaMotivo('Corrección manual en Xadiva Pro');
     setIntentoGuardarEvidencia(false);
     setEvidenciaCamposTocados({ calificacion: false, ponderacion: false });
   }
@@ -209,7 +209,7 @@ export function SeccionEvaluaciones(params: {
   const [evidenciaCalificacion, setEvidenciaCalificacion] = useState('');
   const [evidenciaPonderacion, setEvidenciaPonderacion] = useState('');
   const [evidenciaCorte, setEvidenciaCorte] = useState('1');
-  const [evidenciaMotivo, setEvidenciaMotivo] = useState('Corrección manual en EvaluaPro');
+  const [evidenciaMotivo, setEvidenciaMotivo] = useState('Corrección manual en Xadiva Pro');
 
   const [corteExamen, setCorteExamen] = useState<'parcial1' | 'parcial2' | 'global'>('parcial1');
   const [teorico, setTeorico] = useState('');

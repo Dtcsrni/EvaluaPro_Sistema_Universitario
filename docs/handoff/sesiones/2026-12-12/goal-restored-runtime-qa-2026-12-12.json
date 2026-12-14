@@ -1,0 +1,165 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "goal-restored-runtime-qa-2026-12-12",
+  "status": "final",
+  "generatedAt": "2026-12-12T17:03:50.099Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "OpenAI",
+    "kind": "assistant",
+    "channel": "API"
+  },
+  "request": {
+    "summary": "Continuar el objetivo estable: demostrar una restauración real en copia aislada antes de actualizar Tezkatli."
+  },
+  "objective": "Restaurar una copia íntegra del último backup, iniciar el backend y la UI candidatos con esa base sin modificar producción y registrar el alcance exacto demostrado.",
+  "scope": [
+    "Copia local privada del backup recovery-current-20261212-092400",
+    "Startup aislado del backend y UI candidatos 1.2.34",
+    "Verificación de integridad y agregados de datos",
+    "Health/version de la instalación productiva tras cerrar QA"
+  ],
+  "constraints": [
+    "No leer ni cargar secretos productivos; entorno usa secretos aleatorios efímeros",
+    "No leer nombres, calificaciones ni PII; solo agregados",
+    "No conectar ni escribir Classroom/Portal",
+    "No alterar backup ni restauración original; migraciones limitadas al clon QA"
+  ],
+  "actions": [
+    {
+      "type": "validation",
+      "summary": "Backup y clon restaurado conservan por SHA-256 la SQLite, 38 PDF y configuración DPAPI cifrada.",
+      "timestamp": "2026-12-12T16:48:35.683Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "API candidata y UI docente Vite iniciaron con el clon restaurado; readiness/proxy 200 y versión 1.2.34.",
+      "timestamp": "2026-12-12T16:48:35.683Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "SQLite clon íntegra, sin violaciones FK, 83 tablas/8992 filas sin cambios, 7 periodos activos y 20 alumnos activos.",
+      "timestamp": "2026-12-12T16:48:35.683Z",
+      "status": "ok"
+    },
+    {
+      "type": "diagnostic",
+      "summary": "La restauración no equivale a validación completa de Hub/AppHost, autenticación docente, Classroom, OMR físico ni migración de marca.",
+      "timestamp": "2026-12-12T16:48:35.683Z",
+      "status": "pending"
+    },
+    {
+      "type": "validation",
+      "summary": "DPAPI CurrentUser descifró el archivo del clon en memoria; se comprobó el hash, no se escribió el texto claro ni se cargó en el runtime candidato.",
+      "timestamp": "2026-12-12T17:03:50.099Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "docs/specs/SPEC-147_instantaneas_local_streaming.spec.md",
+      "docs/INSTANCE_LIFECYCLE.md",
+      ".agents/skills/xadiva-backup-restore/SKILL.md",
+      ".agents/skills/xadiva-local-e2e/SKILL.md",
+      "apps/backend/src/arranqueMantenimiento.ts",
+      "apps/backend/src/infraestructura/baseDatos/sqlite.ts",
+      "apps/frontend/vite.config.ts"
+    ],
+    "changed": [],
+    "artifacts": [
+      "C:/ProgramData/EvaluaPro/qa/restore-fullapp-20261212-goal01/fullapp-restored-startup-evidence.json"
+    ]
+  },
+  "commands": [
+    {
+      "name": "backup_inventory_hashes",
+      "command": "Compare recovery-current backup, restored QA copy and startup clone by SHA-256; count only aggregate files/bytes.",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 9000,
+      "resultSummary": "DB, 38 PDF y DPAPI coinciden; backup intacto. Los manifiestos JSON difieren por diseño entre backup y restore.",
+      "timestamp": "2026-12-12T16:48:35.683Z"
+    },
+    {
+      "name": "startup_url_preflight",
+      "command": "Attempt QA backend startup with file URL from pathToFileURL.",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 4700,
+      "resultSummary": "La aplicación rechazó la URL por su resolvedor SQLite legado; el proceso no llegó a escuchar. Se corrigió al formato file:C:/ usado por el runtime.",
+      "timestamp": "2026-12-12T16:48:35.683Z"
+    },
+    {
+      "name": "restored_api_startup",
+      "command": "Start candidate backend with isolated QA env, restored DB/attachments, random secrets, startup tasks disabled, port 43127.",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 10000,
+      "resultSummary": "API 1.2.34 escuchó en 127.0.0.1; readiness ok; OMR CV smoke disponible; recovery, seed y schedulers omitidos.",
+      "timestamp": "2026-12-12T16:48:35.683Z"
+    },
+    {
+      "name": "restored_frontend_startup",
+      "command": "Start Vite docente test mode with empty E2E envDir, proxy to QA API, bind 127.0.0.1:43128.",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 500,
+      "resultSummary": "Vite 8.3.8 inició; UI 200 y API proxied readiness 200.",
+      "timestamp": "2026-12-12T16:48:35.683Z"
+    },
+    {
+      "name": "restored_db_integrity_and_aggregates",
+      "command": "Read-only better-sqlite3 checks on QA clone: integrity_check, foreign_key_check, table/row counts, active-period/student aggregates.",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2200,
+      "resultSummary": "integrity_check ok; 0 FK; 83 tablas; 8992 filas antes/después; 7 periodos activos y 20 alumnos activos; sin PII.",
+      "timestamp": "2026-12-12T16:48:35.683Z"
+    },
+    {
+      "name": "restored_app_version",
+      "command": "GET QA API /api/version and UI/API readiness through Vite proxy.",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1200,
+      "resultSummary": "API y UI reportaron 1.2.34, readiness ok, HTTP 200.",
+      "timestamp": "2026-12-12T16:48:35.683Z"
+    },
+    {
+      "name": "production_unchanged",
+      "command": "GET installed API/UI/Hub and verify QA ports closed after shutdown.",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1400,
+      "resultSummary": "Puertos QA cerrados; instalación 1.2.33 API/UI/Hub HTTP 200.",
+      "timestamp": "2026-12-12T16:48:35.683Z"
+    }
+  ],
+  "decisions": [
+    "El backend candidato se arrancó solo contra una copia clonada del backup, con NODE_ENV=test, docente-local-test y startup tasks desactivadas.",
+    "La config DPAPI se conservó y verificó por hash, pero no se cargó; el candidate runtime usó secretos QA efímeros.",
+    "No se inicia paquete o instalación hasta cerrar los demás gates locales."
+  ],
+  "assumptions": [],
+  "risks": [
+    "No se ejecutó Hub/AppHost ni login autenticado; el flujo probado fue API/UI web.",
+    "Classroom desconectado; no se consultaron cursos.",
+    "OMR físico ciego, cinco flujos completos con datos reales y migración/rollback del nombre siguen pendientes.",
+    "La configuración quedó recuperable bajo DPAPI CurrentUser en esta identidad; no se conectó al candidato para evitar cargar secretos de producción."
+  ],
+  "nextStep": "Continuar validando los cinco flujos en la instalación QA restaurada; mantener Tezkatli 1.2.33 sin cambios hasta que los gates y el respaldo estén completos.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": ".",
+    "branch": "main",
+    "commit": "2e1d3c6a",
+    "workingTreeStatus": "?? apps/backend/spa.traineddata\n?? docs/handoff/sesiones/2026-12-08/local-gui-journey-2026-12-08.json\n?? docs/handoff/sesiones/2026-12-08/local-gui-journey-2026-12-08.md\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T07-15-16.356Z.json\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T07-15-16.356Z.md\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T13-27-08.601Z.json\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T13-27-08.601Z.md\n?? docs/handoff/sesiones/2026-12-12/thread-6b102bcc-0f1c-83e9-80ee-ed523bde10c6.json\n?? docs/handoff/sesiones/2026-12-12/thread-6b102bcc-0f1c-83e9-80ee-ed523bde10c6.md"
+  }
+}

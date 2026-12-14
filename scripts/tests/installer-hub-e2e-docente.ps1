@@ -2968,6 +2968,15 @@ function Test-InstalledState {
           'scripts\start-docente-native.mjs',
           'scripts\runtime-env.mjs',
           'scripts\native-process-log.mjs',
+          'scripts\testing\e2e-sandbox.mjs',
+          'scripts\release-integrity.mjs',
+          'scripts\release-trust.json',
+          'scripts\verify-update-installer-signature.ps1',
+          'scripts\dashboard-refresh-policy.mjs',
+          'scripts\runtime-profiles.mjs',
+          'scripts\update-manager.mjs',
+          'scripts\dashboard.html',
+          'scripts\launcher-dashboard.mjs',
           'scripts\prepare-docente-sqlite.mjs',
           'config\update-config.json',
           'config\build-info.json'
@@ -2976,7 +2985,7 @@ function Test-InstalledState {
       $missingCritical = @($critical | Where-Object { -not [bool]$_.exists } | ForEach-Object { [string]$_.path })
       $criticalPathSet = @($critical | ForEach-Object { ([string]$_.path).Replace('/', '\').ToLowerInvariant() })
       $hasRequiredCritical = @($requiredCriticalPaths | Where-Object { $criticalPathSet -notcontains $_.ToLowerInvariant() }).Count -eq 0
-      $hasNoLegacyCritical = $isLegacyBaseline -or @($criticalPathSet | Where-Object { $_ -match '\.(ps1|vbs)$' }).Count -eq 0
+      $hasNoLegacyCritical = $isLegacyBaseline -or @($criticalPathSet | Where-Object { $_ -match '\.(ps1|vbs)$' -and $_ -ne 'scripts\verify-update-installer-signature.ps1' }).Count -eq 0
       $buildAligned = $isLegacyBaseline
       if (-not $isLegacyBaseline -and [version]::Parse([string]$installedManifest.app.version) -ge [version]'1.2.33') {
         $buildInfoPath = Join-Path $installedRoot 'config\build-info.json'

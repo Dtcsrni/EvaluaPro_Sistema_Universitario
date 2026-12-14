@@ -1,7 +1,7 @@
 /**
  * VersionInfoPage
  *
- * Responsabilidad: Centro de versión y especificación técnica de EvaluaPro.
+ * Responsabilidad: Centro de versión y especificación técnica de Xadiva Pro.
  * Limites: Preservar accesibilidad y contratos de props existentes.
  */
 import { useEffect, useMemo, useState } from 'react';
@@ -166,7 +166,7 @@ const LICENCIAS_DIRECTAS = [
 const LICENCIAS_PLATAFORMA = [
   { elemento: 'Node.js', version: `${VERSION_NODE_REQUERIDA} · versión exacta reportada por el runtime`, licencia: 'MIT + avisos de componentes incluidos' },
   { elemento: 'SQLite local', version: '3 · versión del motor no expuesta por el endpoint', licencia: 'Public Domain' },
-  { elemento: 'Motor OMR de EvaluaPro', version: OMR_CANONICAL_CONTRACT_ID, licencia: 'AGPL-3.0-or-later' },
+  { elemento: 'Motor OMR de Xadiva Pro', version: OMR_CANONICAL_CONTRACT_ID, licencia: 'AGPL-3.0-or-later' },
   { elemento: 'AES-256-GCM', version: 'algoritmo criptográfico', licencia: 'Sin licencia de componente' }
 ];
 
@@ -512,7 +512,7 @@ export function VersionInfoPage() {
     <div className="version-page">
       <header className="version-hero">
         <div className="version-hero__copy">
-          <p className="version-eyebrow">EvaluaPro · {portal === 'alumno' ? 'Portal Alumno' : 'Portal Docente'}</p>
+          <p className="version-eyebrow">Xadiva Pro · {portal === 'alumno' ? 'Portal Alumno' : 'Portal Docente'}</p>
           <h1>Versión y novedades</h1>
           <p className="version-hero__intro">Consulta qué incluye esta instalación, revisa cambios y encuentra los detalles técnicos cuando los necesites.</p>
           <a className="version-repo-link" href={vm.repositoryUrl} target="_blank" rel="noreferrer noopener">
@@ -611,7 +611,7 @@ export function VersionInfoPage() {
             <h2 id="version-licenses-title">Licencias</h2>
           </div>
         </div>
-        <p><strong>EvaluaPro:</strong> núcleo abierto bajo <a href="https://www.gnu.org/licenses/agpl.html" target="_blank" rel="noreferrer noopener">AGPL-3.0-or-later</a>.</p>
+        <p><strong>Xadiva Pro:</strong> núcleo abierto bajo <a href="https://www.gnu.org/licenses/agpl.html" target="_blank" rel="noreferrer noopener">AGPL-3.0-or-later</a>.</p>
         <p><strong>Lucide React {versionDeclarada(FRONTEND_PACKAGE, 'lucide-react')}:</strong> licencia ISC. Los iconos derivados de Feather incluyen aviso MIT.</p>
         <VersionLicenseInventory />
         <details className="version-license-details">

@@ -1,8 +1,8 @@
 ---
 id: SPEC-070
 titulo: Operación docente automatizable por API con correspondencia en GUI
-version: 1.23.19
-fecha: 2026-12-02
+version: 1.23.21
+fecha: 2026-12-12
 autor: Codex / EvaluaPro Team
 modulo: api_docente_automatizacion
 estado: approved
@@ -325,6 +325,15 @@ extCursor` explícito. El SDK puede recorrer todas las páginas sin
   nuevo por invocación para que el cliente pueda persistirlo antes de iniciar una
   mutación Classroom y reutilizarlo solo con el mismo payload. La generación no
   envía solicitudes ni amplía permisos.
+- **REQ-044:** El borrado físico de una plantilla solo se permite si no tiene
+  exámenes generados ni artefactos de lote asociados al docente. Si existe
+  cualquiera de esos registros, la API responde `409 PLANTILLA_TIENE_HISTORIAL`
+  sin borrar filas ni archivos; el docente puede archivarla para retirarla del uso
+  y conservar el historial consultable.
+- **REQ-045:** Al restaurar payloads de examen desde la papelera, las columnas
+  JSON opcionales cuyo valor original sea `null` deben seguir siendo SQL `NULL`;
+  no deben convertirse en el texto JSON `"null"`. Las columnas JSON requeridas
+  conservan sus valores y defaults vigentes.
 
 ## Criterios de Aceptación
 
@@ -375,6 +384,13 @@ extCursor` explícito. El SDK puede recorrer todas las páginas sin
   el requisito de aprobación explícita y no revoca credenciales anteriores.
 - **AC-042:** Dos invocaciones de `crearClientRequestIdClassroom()` producen valores
   UUID v4 válidos y distintos, sin realizar solicitudes de red.
+- **AC-043:** Después de generar un examen individual o un lote, intentar eliminar
+  físicamente su plantilla devuelve `409 PLANTILLA_TIENE_HISTORIAL`; permanecen
+  iguales el número de exámenes, las referencias del lote y la descarga del PDF.
+  Una plantilla nueva sin historial mantiene el borrado confirmado existente.
+- **AC-044:** Restaurar un examen cuyo mapa, artefactos y resúmenes JSON opcionales
+  sean `null` deja esas columnas en `NULL`; los campos obligatorios con defaults
+  mantienen sus valores esperados. La regresión cubre el payload de plantilla.
 - **AC-038:** Una versión solo pasa a revisión/publicación si existe constancia
   append-only que corresponde al hash y la clave exacta; un legacy sin evidencia
   queda bloqueado para nuevos blueprints. La plantilla vuelve a validar evidencia
@@ -581,7 +597,7 @@ implica que ya satisfagan todos los criterios nuevos.
 | REQ-022 / AC-020 | Reintento idempotente de generación individual preservando compatibilidad GUI | `apps/backend/tests/integracion/plantillasCrudYPreview.test.ts`; `scripts/tests/evaluapro-client.test.mjs`; `scripts/api/check-openapi-contract.mjs` | Validado en foco; auditoría CRUD general pendiente |
 | REQ-023 / AC-021 | Lista paginada de paquetes consolidados y correspondencia con historial GUI | `apps/backend/tests/integracion/examenesLotesApi.test.ts`; `scripts/tests/evaluapro-client.test.mjs`; `scripts/api/check-openapi-contract.mjs` | Validado en foco; auditoría CRUD general pendiente |
 | REQ-027 / AC-025 | Inmutabilidad del lote y recuperación con el mismo ID | `apps/backend/tests/integracion/examenesRetention.test.ts`; `apps/backend/tests/integracion/examenesLotesApi.test.ts` | Implementado; incompatibilidad cubierta por el contrato de recuperación |
-| REQ-030 / AC-028 | Archivo/restauración atómica, idempotente y auditable del artefacto PDF con paridad GUI | `apps/backend/tests/integracion/examenesLotesApi.test.ts`; `scripts/tests/evaluapro-client.test.mjs`; `apps/frontend/tests/plantillasHistorialLotes.archivo.test.tsx`; `scripts/tests/migrate-examen-lotes-ciclo-vida-sqlite.test.mjs` | Backend/SDK/migración y representación GUI/paginación validados en foco |
+| REQ-030 / AC-028 | Archivo/restauración atómica, idempotente y auditable del artefacto PDF con paridad GUI | `apps/backend/tests/integracion/examenesLotesApi.test.ts`; `scripts/tests/evaluapro-client.test.mjs`; `apps/frontend/tests/plantillasHistorialLotes.archivo.test.tsx`; `scripts/tests/migrate-examen-lotes-ciclo-vida-sqlite.test.mjs` | F02 validada localmente en `tests/gui-responsive/journey-docente-integral.spec.ts` (08989549). Archivo confirmado con respuesta interrumpida, reintento sin duplicados, 401 sin sesión, 410 archivado y restauración con SHA-256 idéntico. Paginación validada en API y componente |
 | REQ-033 / AC-032 | Generación y calificación aparte de extraordinarios asignados a alumnos seleccionados | `apps/backend/tests/integracion/flujoExamen.test.ts`; `apps/backend/tests/examenExtraordinario.rules.test.ts`; `apps/frontend/tests/plantillas.refactor.test.tsx`; `scripts/tests/migrate-examen-tipo-examen-sqlite.test.mjs` | Implementado; validación focal |
 | REQ-034 / AC-033 | Preferencia API de retención solo para parciales archivados y contrato OpenAPI | `apps/backend/tests/integracion/examenesRetention.test.ts`; `scripts/tests/migrate-preferencias-retencion-parcial-sqlite.test.mjs`; `scripts/api/generate-openapi.mjs`; `scripts/api/check-openapi-contract.mjs` | Implementado; plazo, alcance, migración y contrato documentados |
 | REQ-035 / AC-034 | Registro idempotente de Extra externo con elegibilidad y procedencia | `docs/specs/SPEC-076_solicitud_extra_por_reprobacion.spec.md`; `apps/backend/tests/integracion/listaAcademicaContratos.test.ts`; `scripts/tests/migrate-resultados-extra-externos-sqlite.test.mjs`; `scripts/api/generate-openapi.mjs`; `scripts/api/check-openapi-contract.mjs` | Implementado conforme a SPEC-076; migración y contrato incluidos |
@@ -620,6 +636,8 @@ implica que ya satisfagan todos los criterios nuevos.
 | REQ-041 / AC-040 | Restauración automática de sesión delegada persistida durante preflight o primer 401, sin pedir permisos nuevos | `scripts/tests/evaluapro-client.test.mjs`; `apps/backend/tests/autenticacionApiDelegado.test.ts` | Cliente API y escenarios de refresh validados; preflight autenticado de instalación local verificado el 2026-11-30 |
 | REQ-042 / AC-041 | Reutilizar credencial vigente en `authorize`; bloquear creación duplicada y fallar cerrado si la API no confirma estado | `scripts/tests/api-session-permissions.test.mjs`; `scripts/api/sesion-local-auth.mjs` | 12/12 pruebas focales de sesión; 64/64 pruebas combinadas de sesión y SDK API; `ci:policy:audit` aprobado |
 | REQ-043 / AC-042 | Generar UUID v4 Classroom nuevo por invocación sin red | `scripts/tests/evaluapro-client.test.mjs` | Regresión y cliente API: 54/54 pruebas aprobadas |
+| REQ-044 / AC-043 | Impedir borrado físico de plantillas con historial o artefactos de lote | `apps/backend/tests/integracion/plantillasCrudYPreview.test.ts` | Rojo antes del cambio (200 inesperado); luego 2/2 casos focales pasan para examen individual, lote íntegro y artefacto con historial de exámenes incompleto |
+| REQ-045 / AC-044 | Conservar `null` en columnas JSON opcionales al restaurar exámenes desde papelera | `apps/backend/tests/papelera.controlador.test.ts` | Regresión roja: 11 columnas se restauraban como texto `"null"`; verde tras serializador null-safe |
 
 ## Análisis de cobertura del flujo de listas
 

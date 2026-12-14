@@ -24,6 +24,7 @@ La mitigación debe proteger install, repair y update contra concurrencia, fallo
 - REQ-006: El helper confirma la transacción solo tras completar las validaciones críticas de payload, runtime, configuración y manifiesto. Retira el respaldo únicamente después del commit.
 - REQ-007: Si la recuperación o rollback falla, la instalación queda marcada como no lista, conserva diario y respaldos diagnósticos, informa rutas/PID/etapa sin secretos y no presenta éxito.
 - REQ-008: El lock y toda recuperación validan que las rutas operadas permanezcan bajo la raíz canónica solicitada; nunca detienen procesos ajenos ni eliminan datos fuera del payload administrado.
+- REQ-009: Si la limpieza del respaldo transaccional falla después de `committed` o `recovered`, el estado durable no se revierte ni se informa como fallo de aplicación. Se conserva evidencia suficiente para reintentar la limpieza al siguiente arranque y se emite una advertencia sin secretos.
 
 ## Criterios de Aceptación
 
@@ -33,6 +34,8 @@ La mitigación debe proteger install, repair y update contra concurrencia, fallo
 - Dos operaciones simultáneas sobre la misma raíz no intercalan etapas; una operación sobre otra raíz independiente puede continuar.
 - Un payload inválido nunca crea ni reemplaza destinos.
 - Solo un commit completo elimina el respaldo transaccional; errores de recuperación conservan evidencia y fallan cerrados.
+- Un fallo inyectado al limpiar después de `committed` conserva el estado confirmado, no inicia rollback, conserva el respaldo restante y permite completar la limpieza en el siguiente arranque.
+- Un fallo al limpiar después de `recovered` conserva el payload restaurado y el journal para el siguiente arranque, sin convertir la restauración exitosa en error.
 - El E2E Windows verifica install, repair, upgrade, persistencia SQLite, rollback y ausencia de procesos residuales sobre rutas QA aisladas. Los smoke previos del bundle deben cerrar el árbol de procesos que iniciaron y confirmar que no dejaron un Installer Hub huérfano antes de comenzar la E2E.
 
 ## Matriz de Trazabilidad
@@ -44,6 +47,7 @@ La mitigación debe proteger install, repair y update contra concurrencia, fallo
 | REQ-003, REQ-004 | Staging validado y rollback de promoción | `scripts/tests/installer-hub-lifecycle-contract.test.mjs` | Implementado; inyección de fallos pendiente |
 | REQ-005, REQ-007 | Recuperación ante transacción incompleta y fallo de rollback | `scripts/tests/installer-hub-lifecycle-contract.test.mjs` | Implementado; recuperación Windows pendiente |
 | REQ-006 | Commit y eliminación de respaldo tras validar manifiesto | `scripts/tests/installer-hub-lifecycle-contract.test.mjs` | Implementado; E2E Windows pendiente |
+| REQ-009 | Limpieza posterior a commit idempotente y reintentable | `scripts/tests/installer-hub-contract.test.mjs` | Implementado; validación PowerShell focal local |
 | Criterios Windows | Instalación, reparación, upgrade, persistencia y procesos residuales | `scripts/tests/installer-upgrade-e2e-contract.test.mjs`, `scripts/tests/installer-hub-e2e-docente.ps1` | Pendiente |
 | Runner Windows | El smoke del bundle cierra su árbol de procesos y falla con nombres/PID si deja huérfanos | `scripts/tests/installer-upgrade-e2e-contract.test.mjs`, `.github/workflows/ci-installer-windows.yml` | Implementado; CI Windows pendiente |
 

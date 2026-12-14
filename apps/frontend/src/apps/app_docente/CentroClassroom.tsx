@@ -530,7 +530,7 @@ export function CentroClassroom({
 
               <div className="panel">
                 <h5>Actividades</h5>
-                <p className="nota">EvaluaPro importa descripciones, temas y calificaciones. El texto de adjuntos Google Docs se consulta solo al abrir el contenido; otros tipos conservan su enlace. El acceso ampliado se solicita una sola vez cuando corresponda.</p>
+                <p className="nota">Xadiva Pro importa descripciones, temas y calificaciones. El texto de adjuntos Google Docs se consulta solo al abrir el contenido; otros tipos conservan su enlace. El acceso ampliado se solicita una sola vez cuando corresponda.</p>
                 <label className="campo">
                   <span>Buscar por actividad o tema de Classroom</span>
                   <input type="search" value={busquedaActividades} onChange={(event) => setBusquedaActividades(event.target.value)} placeholder="Título o tema" />

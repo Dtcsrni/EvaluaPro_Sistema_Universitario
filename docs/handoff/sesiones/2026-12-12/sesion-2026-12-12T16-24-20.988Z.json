@@ -1,0 +1,184 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "sesion-2026-12-12T16-24-20.988Z",
+  "status": "final",
+  "generatedAt": "2026-12-12T16:30:55.750Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "OpenAI",
+    "kind": "assistant",
+    "channel": "API"
+  },
+  "request": {
+    "summary": "Ajustar las solicitudes automáticas para no consultar el progreso OMR con demasiada frecuencia ni mientras la pestaña está oculta."
+  },
+  "objective": "Alinear el sondeo de ingestas OMR con SPEC-183: como máximo una consulta automática por minuto, sin solapamiento y en pausa cuando la pestaña está oculta.",
+  "scope": [
+    "Sondeo de ingestas OMR en creación y reintento",
+    "Prueba de regresión frontend",
+    "Evidencia SPEC-183"
+  ],
+  "constraints": [
+    "Entorno de pruebas local aislado con SQLite/puertos temporales",
+    "No modificar ni reiniciar la instalación activa 1.2.33",
+    "No escribir en materias reales ni Google Classroom"
+  ],
+  "actions": [
+    {
+      "type": "implementation",
+      "summary": "Sustituí el sondeo progresivo de 5/10/15 s por 60 s y pauso la lectura mientras document.visibilityState está oculta.",
+      "timestamp": "2026-12-12T16:29:39.148Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "La regresión probó rojo antes del parche y verde después; el E2E integral sintético también pasó.",
+      "timestamp": "2026-12-12T16:29:39.148Z",
+      "status": "ok"
+    },
+    {
+      "type": "diagnostic",
+      "summary": "API/UI/Hub activos respondieron 200; el Hub permanece en 1.2.33, por lo que el código nuevo aún no está instalado allí.",
+      "timestamp": "2026-12-12T16:29:39.148Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "AGENTS.md",
+      "docs/specs/SPEC-183_eficiencia_solicitudes_api.spec.md",
+      "apps/frontend/src/apps/app_docente/features/plantillas/hooks/usePlantillasOmrActions.ts",
+      "apps/frontend/tests/plantillas.hooks.test.tsx",
+      "tests/gui-responsive/journey-docente-integral.spec.ts"
+    ],
+    "changed": [
+      "apps/frontend/src/apps/app_docente/features/plantillas/hooks/usePlantillasOmrActions.ts",
+      "apps/frontend/tests/plantillas.hooks.test.tsx",
+      "docs/specs/SPEC-183_eficiencia_solicitudes_api.spec.md"
+    ],
+    "artifacts": []
+  },
+  "commands": [
+    {
+      "name": "tdd_red",
+      "command": "npm --workspace apps/frontend test -- tests/plantillas.hooks.test.tsx -t \"espacia el sondeo de una ingesta OMR\"",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 2900,
+      "resultSummary": "Falló como se esperaba: el sondeo 5/10/15 s incumplía el límite de una consulta automática por minuto.",
+      "timestamp": "2026-12-12T16:29:39.149Z"
+    },
+    {
+      "name": "test_plantillas_hooks",
+      "command": "npm --workspace apps/frontend test -- tests/plantillas.hooks.test.tsx",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1840,
+      "resultSummary": "16/16 pruebas pasan; incluye cadencia de 60 s y pausa/reanudación por visibilidad.",
+      "timestamp": "2026-12-12T16:29:39.149Z"
+    },
+    {
+      "name": "frontend_typecheck",
+      "command": "npm --workspace apps/frontend run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1250,
+      "resultSummary": "Typecheck del frontend aprobado.",
+      "timestamp": "2026-12-12T16:29:39.149Z"
+    },
+    {
+      "name": "frontend_lint",
+      "command": "npm --workspace apps/frontend run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 10000,
+      "resultSummary": "ESLint del frontend aprobado.",
+      "timestamp": "2026-12-12T16:29:39.149Z"
+    },
+    {
+      "name": "wcag",
+      "command": "npm run guard:wcag",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 10000,
+      "resultSummary": "103/103 pares de contraste y guardas WCAG aprobados.",
+      "timestamp": "2026-12-12T16:29:39.149Z"
+    },
+    {
+      "name": "journey_e2e",
+      "command": "npm exec -- playwright test -c tests/gui-responsive/playwright.ciclo.config.mjs tests/gui-responsive/journey-docente-integral.spec.ts --grep \"recorre diseño, generación, entrega, evaluación, calificación y publicación\"",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 162000,
+      "resultSummary": "E2E local sintético aislado: 1/1 pasó en 2.7 min; incluye OMR, calificación, lista y portal QA.",
+      "timestamp": "2026-12-12T16:29:39.149Z"
+    },
+    {
+      "name": "diff_check",
+      "command": "git diff --check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 400,
+      "resultSummary": "Sin errores de whitespace.",
+      "timestamp": "2026-12-12T16:29:39.149Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 955,
+      "resultSummary": "Todas las specs cumplen SDD; SPEC-183 reconoce 13 pruebas vinculadas.",
+      "timestamp": "2026-12-12T16:30:55.750Z"
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1803,
+      "resultSummary": "8/8 comprobaciones del gate TDD aprobadas.",
+      "timestamp": "2026-12-12T16:30:55.750Z"
+    },
+    {
+      "name": "traceability_and_handoff",
+      "command": "npm run test:ia:traceability && npm run test:ia:handoff",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1276,
+      "resultSummary": "Pruebas de trazabilidad/handoff aprobadas.",
+      "timestamp": "2026-12-12T16:30:55.750Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1506,
+      "resultSummary": "Documentación validada.",
+      "timestamp": "2026-12-12T16:30:55.750Z"
+    }
+  ],
+  "decisions": [
+    "Mantener la lectura de reconciliación inmediata tras el POST; espaciar solo las lecturas automáticas de progreso.",
+    "No aumentar el límite global: no se observó un 429 y la causa específica fue cadencia del sondeo incompatible con el requisito."
+  ],
+  "assumptions": [],
+  "risks": [
+    "El límite es por lote activo y pestaña; múltiples pestañas o lotes pueden multiplicar llamadas.",
+    "La versión instalada no contiene todavía este cambio; se requiere estabilización local completa antes de empaquetar/instalar."
+  ],
+  "nextStep": "Continuar con los bloqueos de estabilidad local; al cerrar SPEC-183, medir 60 s de tráfico en reposo después de una actualización validada.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": ".",
+    "branch": "main",
+    "commit": "84d625dd",
+    "workingTreeStatus": "M apps/frontend/src/apps/app_docente/features/plantillas/hooks/usePlantillasOmrActions.ts\n M apps/frontend/tests/plantillas.hooks.test.tsx\n M docs/specs/SPEC-183_eficiencia_solicitudes_api.spec.md\n?? apps/backend/spa.traineddata\n?? docs/handoff/sesiones/2026-12-08/local-gui-journey-2026-12-08.json\n?? docs/handoff/sesiones/2026-12-08/local-gui-journey-2026-12-08.md\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T07-15-16.356Z.json\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T07-15-16.356Z.md\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T13-27-08.601Z.json\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T13-27-08.601Z.md\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T16-24-20.988Z.json\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T16-24-20.988Z.md\n?? docs/handoff/sesiones/2026-12-12/thread-6b102bcc-0f1c-83e9-80ee-ed523bde10c6.json\n?? docs/handoff/sesiones/2026-12-12/thread-6b102bcc-0f1c-83e9-80ee-ed523bde10c6.md"
+  }
+}

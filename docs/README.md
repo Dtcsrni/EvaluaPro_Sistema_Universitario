@@ -24,6 +24,10 @@ La base SQLite activa no es un mecanismo de sincronización. Usa la guía de [re
 
 ## Desarrollo y operación técnica
 
+[Plan UX/UI por pantalla](PLAN_UX_PANTALLAS.md) · [SPEC-187](specs/SPEC-187_ux_por_pantalla.spec.md)
+
+- [Pendientes de integración de Xadiva Pro](PENDIENTES_INTEGRACION.md) · [Lotes por prioridad](LOTES_INTEGRACION.md)
+
 | Tema | Referencia |
 | --- | --- |
 | Estructura y módulos | [Arquitectura](ARQUITECTURA.md), [diagramas C4](ARQUITECTURA_C4.md), [diagramas](diagramas/) |
@@ -32,6 +36,7 @@ La base SQLite activa no es un mecanismo de sincronización. Usa la guía de [re
 | Contratos por módulo | [Especificaciones](specs/) y [contratos](contracts/) |
 | Desarrollo guiado por specs | [Política SDD](POLITICA_SDD.md) |
 | Desarrollo guiado por pruebas | [Política TDD](POLITICA_TDD.md) |
+| Ingeniería asistida por IA, medición y ROI | [Política de ingeniería asistida por IA](POLITICA_INGENIERIA_IA_DORA.md) |
 | Interfaz accesible | [Política WCAG](WCAG_UI_POLICY.md) y [criterios UX](UX_QUALITY_CRITERIA.md) |
 | Seguridad y cumplimiento | [Política de seguridad](SECURITY_POLICY.md), [seguridad operativa](SEGURIDAD_OPERATIVA.md), [cumplimiento](CUMPLIMIENTO.md) |
 | CI/CD y dependencias | [DevOps baseline](DEVOPS_BASELINE.md) |

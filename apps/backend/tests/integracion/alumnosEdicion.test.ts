@@ -42,6 +42,23 @@ describe('alumnos (edicion)', () => {
     return resp.body.periodo._id as string;
   }
 
+  it('rechaza matrículas duplicadas al crear y editar sin modificar el padrón', async () => {
+    const token = await registrar('docente-unicidad@local.test');
+    const auth = { Authorization: `Bearer ${token}` };
+    const periodoId = await crearPeriodo(token, 'Materia A');
+    const datos = { periodoId, matricula: 'CUH512410168', nombres: 'Ana', apellidos: 'Gomez', grupo: 'A' };
+    const alta = await request(app).post('/api/alumnos').set(auth).send(datos).expect(201);
+    await request(app).post('/api/alumnos').set(auth).send({ ...datos, grupo: 'B' }).expect(409);
+    const segundo = { ...datos, matricula: 'CUH512410169', nombres: 'Luis' };
+    const otro = await request(app).post('/api/alumnos').set(auth).send(segundo).expect(201);
+    await request(app).post(`/api/alumnos/${otro.body.alumno._id}/actualizar`).set(auth).send(datos).expect(409);
+    const lista = await request(app).get(`/api/alumnos?periodoId=${periodoId}`).set(auth).expect(200);
+    expect(lista.body.alumnos).toMatchObject([
+      { _id: alta.body.alumno._id, matricula: datos.matricula, grupo: 'A' },
+      { _id: otro.body.alumno._id, matricula: segundo.matricula, nombres: 'Luis' }
+    ]);
+  });
+
   it('permite actualizar datos del alumno (mismo docente)', async () => {
     const token = await registrar('docente-edit@local.test');
     const periodoId = await crearPeriodo(token, 'Materia A');
@@ -67,6 +84,12 @@ describe('alumnos (edicion)', () => {
     expect(detalle.body.alumno._id).toBe(alumnoId);
     const tokenAjeno = await registrar('docente-ajeno@local.test');
     await request(app).get(`/api/alumnos/${alumnoId}`).set({ Authorization: `Bearer ${tokenAjeno}` }).expect(404);
+
+    const periodoAjeno = await crearPeriodo(tokenAjeno, 'Materia ajena');
+    await request(app).post(`/api/alumnos/${alumnoId}/actualizar`)
+      .set({ Authorization: `Bearer ${token}` })
+      .send({ periodoId: periodoAjeno, matricula: 'CUH512410168', nombres: 'Ana', apellidos: 'Gomez' })
+      .expect(404);
 
     const actualizado = await request(app)
       .post(`/api/alumnos/${alumnoId}/actualizar`)

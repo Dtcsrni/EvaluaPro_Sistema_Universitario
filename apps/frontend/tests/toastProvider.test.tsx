@@ -49,6 +49,27 @@ describe('ToastProvider', () => {
     expect(screen.getByRole('group', { name: 'No se guardó' })).toBeInTheDocument();
   });
 
+  it('no duplica un mismo aviso global si hay proveedores montados en más de un árbol', () => {
+    render(
+      <>
+        <ToastProvider><span>Aplicación principal</span></ToastProvider>
+        <ToastProvider><span>Aplicación embebida</span></ToastProvider>
+      </>
+    );
+
+    act(() => emitToast({
+      id: 'api-unreachable',
+      level: 'error',
+      title: 'Sin conexion',
+      message: 'No se pudo contactar la API docente.',
+      durationMs: 60_000,
+      action: { label: 'Reconectar' }
+    }));
+
+    expect(screen.getAllByRole('group', { name: 'Sin conexion' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Reconectar' })).toHaveLength(1);
+  });
+
   it('pausa el tiempo restante mientras el aviso tiene foco', () => {
     render(<ToastProvider><button type="button">Acción de origen</button></ToastProvider>);
     act(() => emitToast({ level: 'info', title: 'Proceso', message: 'Sigue activo.', durationMs: 5000 }));

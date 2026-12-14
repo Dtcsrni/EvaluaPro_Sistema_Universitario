@@ -210,7 +210,7 @@ export function PlantillasHistorialLotes({
                             <span className="badge badge-meta">Exámenes visibles: {p.total}</span>
                             <span
                               className="badge badge-meta"
-                              title="Cuenta exámenes incluidos en PDF o ZIP respondidos por EvaluaPro; no confirma que el navegador guardó el archivo."
+                              title="Cuenta exámenes incluidos en PDF o ZIP respondidos por Xadiva Pro; no confirma que el navegador guardó el archivo."
                             >
                               Descarga registrada en folios visibles: {p.descargados}/{p.total}
                             </span>

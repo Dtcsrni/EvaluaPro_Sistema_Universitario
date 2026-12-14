@@ -64,6 +64,8 @@ export function crearApp() {
         'X-EvaluaPro-Snapshot-Exported-At',
         'X-EvaluaPro-Snapshot-Counts',
         'X-EvaluaPro-Snapshot-Methods',
+        'X-EvaluaPro-PDF-SHA256',
+        'X-EvaluaPro-PDF-Pages',
         'X-EvaluaPro-ZIP-SHA256',
         'X-EvaluaPro-ZIP-Entries',
         'X-EvaluaPro-ZIP-Pages'

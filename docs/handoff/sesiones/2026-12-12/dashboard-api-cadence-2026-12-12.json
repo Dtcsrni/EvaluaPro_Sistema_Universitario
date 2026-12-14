@@ -1,0 +1,191 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "dashboard-api-cadence-2026-12-12",
+  "status": "final",
+  "generatedAt": "2026-12-12T18:46:55.263Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "unknown",
+    "version": "unknown",
+    "provider": "unknown",
+    "kind": "unknown",
+    "channel": "unknown"
+  },
+  "request": {
+    "summary": "Reducir llamadas API simultáneas redundantes sin cambiar los límites del servidor."
+  },
+  "objective": "Coalescer GET equivalentes en vuelo entre instancias del cliente API y conservar las consultas secuenciales y políticas distintas.",
+  "scope": [
+    "cliente JSON frontend",
+    "SPEC-183",
+    "pruebas focales de cadencia"
+  ],
+  "constraints": [
+    "No alterar cuotas, renovación de lease ni instalación activa.",
+    "No conservar respuestas GET en caché."
+  ],
+  "actions": [
+    {
+      "type": "implement",
+      "summary": "Añadir regresión roja y coalescencia global de GET equivalentes en vuelo.",
+      "timestamp": "2026-12-12T18:47:00.000Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [],
+    "changed": [
+      "AGENTS.md",
+      "apps/backend/src/modulos/modulo_generacion_pdf/application/usecases/gestionPlantillas.ts",
+      "apps/backend/src/modulos/modulo_generacion_pdf/servicioRetencionExamenes.ts",
+      "apps/backend/tests/integracion/examenesRetention.test.ts",
+      "apps/backend/tests/integracion/plantillasCrudYPreview.test.ts",
+      "apps/frontend/src/servicios_api/clienteComun.ts",
+      "apps/frontend/tests/appDocente.test.tsx",
+      "apps/frontend/tests/clienteComun.test.ts",
+      "docs/specs/SPEC-068_generacion_lotes_pdf_integridad.spec.md",
+      "docs/specs/SPEC-070_api_first_automatizacion_docente.spec.md",
+      "docs/specs/SPEC-124_installer_hub_operational_ux_refresh.spec.md",
+      "docs/specs/SPEC-183_eficiencia_solicitudes_api.spec.md",
+      "package.json",
+      "scripts/api/RESOURCE_LIFECYCLE.md",
+      "scripts/dashboard.html",
+      "scripts/launcher-dashboard.mjs",
+      "scripts/tests/dashboard-ui.test.mjs",
+      "apps/backend/spa.traineddata",
+      "docs/handoff/sesiones/2026-12-08/local-gui-journey-2026-12-08.json",
+      "docs/handoff/sesiones/2026-12-08/local-gui-journey-2026-12-08.md",
+      "docs/handoff/sesiones/2026-12-12/dashboard-api-cadence-2026-12-12.json",
+      "docs/handoff/sesiones/2026-12-12/dashboard-api-cadence-2026-12-12.md",
+      "docs/handoff/sesiones/2026-12-12/goal-restored-runtime-qa-2026-12-12.json",
+      "docs/handoff/sesiones/2026-12-12/goal-restored-runtime-qa-2026-12-12.md",
+      "docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T07-15-16.356Z.json",
+      "docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T07-15-16.356Z.md",
+      "docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T13-27-08.601Z.json",
+      "docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T13-27-08.601Z.md",
+      "docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T17-34-41.360Z.json",
+      "docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T17-34-41.360Z.md",
+      "docs/handoff/sesiones/2026-12-12/thread-6b102bcc-0f1c-83e9-80ee-ed523bde10c6.json",
+      "docs/handoff/sesiones/2026-12-12/thread-6b102bcc-0f1c-83e9-80ee-ed523bde10c6.md",
+      "scripts/dashboard-refresh-policy.mjs",
+      "scripts/tests/dashboard-refresh-policy.test.mjs"
+    ],
+    "artifacts": [
+      "docs/handoff/sesiones/2026-12-12/dashboard-api-cadence-2026-12-12.json",
+      "docs/handoff/sesiones/2026-12-12/dashboard-api-cadence-2026-12-12.md"
+    ]
+  },
+  "commands": [
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-12-12T18:46:55.263Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-12-12T18:46:55.263Z"
+    },
+    {
+      "name": "test_frontend_ci",
+      "command": "npm run test:frontend:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-12-12T18:46:55.263Z"
+    },
+    {
+      "name": "test_coverage_ci",
+      "command": "npm run test:coverage:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-12-12T18:46:55.263Z"
+    },
+    {
+      "name": "test_tdd_enforcement_ci",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-12-12T18:46:55.263Z"
+    },
+    {
+      "name": "test_backend_ci",
+      "command": "npm run test:backend:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-12-12T18:46:55.263Z"
+    },
+    {
+      "name": "test_portal_ci",
+      "command": "npm run test:portal:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-12-12T18:46:55.263Z"
+    },
+    {
+      "name": "perf_check",
+      "command": "npm run perf:check",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-12-12T18:46:55.263Z"
+    },
+    {
+      "name": "pipeline_contract_check",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2590,
+      "resultSummary": "✔ Stable Gate invoca el mismo guard para checkout inicial, checkpoints y guard final (2.5544ms) | ▶ el guard del checkout candidato solo permite EOL sin cambios semánticos | ✔ acepta diferencias CRLF/LF sin contenido distinto (434.4776ms) | ✔ acepta EOL-only en JSON de evidencia fuera de la allowlist histórica (337.5323ms) | ... | npm notice run evaluapro@1.2.34 pipeline:contract:check | npm notice run node scripts/pipeline-contract-check.mjs",
+      "timestamp": "2026-12-12T18:46:55.263Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1164,
+      "resultSummary": "[docs] ok | npm notice run evaluapro@1.2.34 docs:check | npm notice run node scripts/docs.mjs --check",
+      "timestamp": "2026-12-12T18:46:55.263Z"
+    }
+  ],
+  "decisions": [
+    "Compartir solo GET equivalentes dentro del documento; incluir token y configuración de respuesta/error en la identidad.",
+    "Mantener intactos los límites de cuota y los intervalos de lease."
+  ],
+  "assumptions": [
+    "El servidor local permanece sin cambios por este ajuste frontend."
+  ],
+  "risks": [
+    "La cadencia efectiva del runtime activo no se midió ni se actualizó en esta sesión."
+  ],
+  "nextStep": "Integrar este cambio en el build local tras los gates del checkout y medir una ventana comparable de 60 segundos en Tezkatli.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": ".",
+    "branch": "main",
+    "commit": "2e1d3c6a",
+    "workingTreeStatus": "M AGENTS.md\n M apps/backend/src/modulos/modulo_generacion_pdf/application/usecases/gestionPlantillas.ts\n M apps/backend/src/modulos/modulo_generacion_pdf/servicioRetencionExamenes.ts\n M apps/backend/tests/integracion/examenesRetention.test.ts\n M apps/backend/tests/integracion/plantillasCrudYPreview.test.ts\n M apps/frontend/src/servicios_api/clienteComun.ts\n M apps/frontend/tests/appDocente.test.tsx\n M apps/frontend/tests/clienteComun.test.ts\n M docs/specs/SPEC-068_generacion_lotes_pdf_integridad.spec.md\n M docs/specs/SPEC-070_api_first_automatizacion_docente.spec.md\n M docs/specs/SPEC-124_installer_hub_operational_ux_refresh.spec.md\n M docs/specs/SPEC-183_eficiencia_solicitudes_api.spec.md\n M package.json\n M scripts/api/RESOURCE_LIFECYCLE.md\n M scripts/dashboard.html\n M scripts/launcher-dashboard.mjs\n M scripts/tests/dashboard-ui.test.mjs\n?? apps/backend/spa.traineddata\n?? docs/handoff/sesiones/2026-12-08/local-gui-journey-2026-12-08.json\n?? docs/handoff/sesiones/2026-12-08/local-gui-journey-2026-12-08.md\n?? docs/handoff/sesiones/2026-12-12/dashboard-api-cadence-2026-12-12.json\n?? docs/handoff/sesiones/2026-12-12/dashboard-api-cadence-2026-12-12.md\n?? docs/handoff/sesiones/2026-12-12/goal-restored-runtime-qa-2026-12-12.json\n?? docs/handoff/sesiones/2026-12-12/goal-restored-runtime-qa-2026-12-12.md\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T07-15-16.356Z.json\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T07-15-16.356Z.md\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T13-27-08.601Z.json\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T13-27-08.601Z.md\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T17-34-41.360Z.json\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T17-34-41.360Z.md\n?? docs/handoff/sesiones/2026-12-12/thread-6b102bcc-0f1c-83e9-80ee-ed523bde10c6.json\n?? docs/handoff/sesiones/2026-12-12/thread-6b102bcc-0f1c-83e9-80ee-ed523bde10c6.md\n?? scripts/dashboard-refresh-policy.mjs\n?? scripts/tests/dashboard-refresh-policy.test.mjs"
+  }
+}

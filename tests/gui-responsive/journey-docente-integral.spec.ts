@@ -5,7 +5,7 @@
  * Limites: Mantener contrato y comportamiento observable del modulo.
  */
 import { expect, test } from './visual-fixtures';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -15,7 +15,7 @@ const alumnoWebPort = process.env.E2E_ALUMNO_WEB_PORT || '4174';
 test.describe('Journey docente integral visual', () => {
   test.setTimeout(240_000);
 
-  async function crearFixtureAcademico(page: import('@playwright/test').Page, request: import('@playwright/test').APIRequestContext) {
+  async function crearFixtureAcademico(page: import('@playwright/test').Page, request: import('@playwright/test').APIRequestContext, cantidadReactivos = 20) {
     const token = await page.evaluate(() => localStorage.getItem('tokenDocente'));
     if (!token) throw new Error('No hay token docente en el contexto visual');
     const base = `http://127.0.0.1:${docenteApiPort}/api`;
@@ -40,7 +40,7 @@ test.describe('Journey docente integral visual', () => {
       batchId: `e2e-integral-${Date.now()}`,
       target: { periodoId: String(periodo._id), temaIds: [temaId] },
       source: { kind: 'manual', generator: 'playwright-e2e', generatedAt: new Date().toISOString() },
-      items: Array.from({ length: 20 }, (_, indice) => ({
+      items: Array.from({ length: cantidadReactivos }, (_, indice) => ({
         externalKey: `integral-${indice + 1}`,
         itemId: null,
         expectedVersion: null,
@@ -54,14 +54,14 @@ test.describe('Journey docente integral visual', () => {
     const previewResp = await request.post(`${base}/banco-preguntas/importaciones/preview`, { headers: auth, data: batch });
     expect(previewResp.status()).toBe(200);
     const preview = await previewResp.json();
-    expect(preview.summary.create).toBe(20);
+    expect(preview.summary.create).toBe(cantidadReactivos);
     const confirmarResp = await request.post(`${base}/banco-preguntas/importaciones/${preview.importId}/confirmar`, {
       headers: auth,
       data: { planHash: preview.planHash, payload: batch }
     });
     expect(confirmarResp.status()).toBe(200);
     const confirmado = await confirmarResp.json();
-    expect(confirmado.reactivoIds).toHaveLength(20);
+    expect(confirmado.reactivoIds).toHaveLength(cantidadReactivos);
     for (const reactivoId of confirmado.reactivoIds as string[]) {
       const detalleResp = await request.get(`${base}/banco-preguntas/reactivos/${reactivoId}`, { headers: auth });
       expect(detalleResp.status()).toBe(200);
@@ -84,8 +84,187 @@ test.describe('Journey docente integral visual', () => {
       const publicarResp = await request.post(`${base}/banco-preguntas/reactivos/${reactivoId}/publicar`, { headers: auth, data: {} });
       expect(publicarResp.status()).toBe(200);
     }
-    return { periodoId: String(periodo._id), alumnoId: String(alumno._id), alumnoMatricula: String(alumno.matricula) };
+    return { periodoId: String(periodo._id), alumnoId: String(alumno._id), alumnoMatricula: String(alumno.matricula), temaId };
   }
+
+  test('genera y descarga desde la interfaz el lote sintético completo de 14 alumnos', async ({ page, request }) => {
+    const sufijo = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const nombreMateria = `Materia E2E Lote ${sufijo}`;
+    const apiBase = `http://127.0.0.1:${docenteApiPort}/api`;
+
+    await page.goto('/acceso');
+    await page.getByRole('button', { name: 'Registrar', exact: true }).dispatchEvent('click');
+    const registrarCorreo = page.getByRole('button', { name: /Registrar con correo/i });
+    if (await registrarCorreo.isVisible().catch(() => false)) await registrarCorreo.click();
+    await page.fill('input[placeholder="Ej. Juan Carlos"]', 'Docente');
+    await page.getByLabel('Apellidos', { exact: true }).fill('Lote E2E');
+    await page.fill('input[type="email"]', `lote_${sufijo}@evaluapro.local`);
+    await page.fill('input[type="password"]', 'P@ssword123');
+    await page.getByRole('button', { name: /Crear cuenta/i }).click({ noWaitAfter: true });
+    await expect(page.getByRole('button', { name: 'Banco', exact: true })).toBeVisible({ timeout: 20_000 });
+
+    await page.getByRole('button', { name: 'Materias', exact: true }).click();
+    const mostrarFormularioMateria = page.getByRole('button', { name: /Mostrar formulario/i });
+    if (await mostrarFormularioMateria.isVisible().catch(() => false)) await mostrarFormularioMateria.click();
+    await page.locator('label:has-text("Nombre de la materia") >> input').fill(nombreMateria);
+    await page.locator('label:has-text("Fecha de inicio") >> input').fill('2026-01-01');
+    await page.locator('label:has-text("Fecha de término") >> input').fill('2026-12-31');
+    await page.locator('label:has-text("Grupos") >> input').fill('Grupo A');
+    await page.getByRole('button', { name: 'Crear materia', exact: true }).click();
+    await expect(page.getByText(new RegExp(nombreMateria, 'i')).first()).toBeVisible({ timeout: 20_000 });
+
+    await page.getByRole('button', { name: 'Alumnos', exact: true }).click();
+    const matriculaInicial = `CUH${Math.floor(100000000 + Math.random() * 899999999)}`;
+    await page.getByLabel('Matrícula').fill(matriculaInicial);
+    await page.locator('label:has-text("Nombres") >> input').fill('Alumno');
+    await page.locator('label:has-text("Apellidos") >> input').fill('Lote 01');
+    await page.getByRole('combobox', { name: 'Materia del alumno', exact: true }).selectOption({ index: 1 });
+    await page.locator('label:has-text("Grupo") >> input').fill('Grupo A');
+    await page.getByRole('button', { name: /Crear alumno/i }).click();
+    await expect(page.getByText(/Alumno Lote 01/i).first()).toBeVisible({ timeout: 20_000 });
+
+    const fixture = await crearFixtureAcademico(page, request, 5);
+    const token = await page.evaluate(() => localStorage.getItem('tokenDocente'));
+    if (!token) throw new Error('No hay token docente en el contexto E2E');
+    const auth = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    for (let indice = 2; indice <= 14; indice += 1) {
+      const matricula = `CUH${String(900000000 + indice).padStart(9, '0')}`;
+      const alta = await request.post(`${apiBase}/alumnos`, {
+        headers: auth,
+        data: { periodoId: fixture.periodoId, matricula, nombres: 'Alumno', apellidos: `Lote ${String(indice).padStart(2, '0')}`, grupo: 'Grupo A', activo: true }
+      });
+      expect(alta.status()).toBe(201);
+    }
+
+    await page.reload();
+    await page.getByRole('button', { name: 'Diseño de Exámenes', exact: true }).click();
+    const formulario = page.getByRole('region', { name: 'Formulario de plantilla' });
+    const tituloPlantilla = `Plantilla E2E Lote ${sufijo}`;
+    await formulario.getByLabel('Título', { exact: false }).fill(tituloPlantilla);
+    await formulario.getByLabel('Materia', { exact: false }).selectOption(fixture.periodoId);
+    await page.getByRole('button', { name: /Tema E2E Integral/i }).click();
+    await formulario.getByLabel('Preguntas del examen').fill('5');
+    await formulario.getByRole('button', { name: 'Crear plantilla', exact: true }).click();
+    await expect(formulario.getByText('Plantilla creada', { exact: true })).toBeVisible({ timeout: 20_000 });
+
+    const previewPlantilla = page.getByRole('button', { name: 'Previsualizar PDF', exact: true }).first();
+    await expect(previewPlantilla).toBeVisible({ timeout: 20_000 });
+    const previewResponse = page.waitForResponse((response) => response.url().includes('/previsualizar/pdf/visual') && response.status() === 200);
+    const resumenPreviewResponse = page.waitForResponse((response) => response.url().endsWith('/previsualizar') && response.request().method() === 'GET');
+    await previewPlantilla.click();
+    await previewResponse;
+    const resumenPreview = await resumenPreviewResponse;
+    expect(resumenPreview.status()).toBe(200);
+    expect(await resumenPreview.json()).toMatchObject({ layoutConfirmado: true, totalDisponibles: 5, totalUsados: 5 });
+    await expect(page.getByText(/^PDF real:/)).toBeVisible({ timeout: 20_000 });
+
+    await page.getByRole('tab', { name: /Generar Paquete PDF\/OMR/i }).click();
+    const generacion = page.getByRole('tabpanel', { name: 'Generar Paquete PDF/OMR' });
+    const selectorPlantilla = generacion.locator('select').first();
+    const opcionPlantilla = selectorPlantilla.locator('option', { hasText: tituloPlantilla });
+    await expect(opcionPlantilla).toBeAttached({ timeout: 20_000 });
+    const plantillaId = await opcionPlantilla.getAttribute('value');
+    expect(plantillaId).toBeTruthy();
+    await selectorPlantilla.selectOption(plantillaId!);
+    await expect(generacion.getByRole('button', { name: 'Generar lote PDF consolidado (14 alumnos)' })).toBeEnabled();
+
+    const enviosLote: Array<Record<string, unknown>> = [];
+    page.on('request', (solicitud) => {
+      if (solicitud.method() === 'POST' && solicitud.url().includes('/examenes/generados/lote')) {
+        enviosLote.push(solicitud.postDataJSON() as Record<string, unknown>);
+      }
+    });
+    await generacion.getByRole('button', { name: 'Generar lote PDF consolidado (14 alumnos)' }).click();
+    const confirmacion = page.getByRole('alertdialog');
+    await expect(confirmacion.getByRole('heading', { name: 'Generar paquete masivo' })).toBeVisible();
+    await expect(confirmacion).toContainText('Se generarán 14 exámenes');
+    const respuestaLotePromise = page.waitForResponse((respuesta) => respuesta.url().includes('/examenes/generados/lote') && respuesta.request().method() === 'POST');
+    await confirmacion.getByRole('button', { name: 'Sí, generar paquete', exact: true }).click();
+    const respuestaLote = await respuestaLotePromise;
+    expect(respuestaLote.status()).toBe(201);
+    const lote = await respuestaLote.json();
+    expect(lote.totalAlumnos).toBe(14);
+    expect(lote.totalPaginas).toBe(28);
+    expect(lote.examenesGenerados).toHaveLength(14);
+    expect(new Set(lote.examenesGenerados.map((examen: { folio: string }) => examen.folio)).size).toBe(14);
+    expect(enviosLote).toHaveLength(1);
+    expect(enviosLote[0]).toMatchObject({ plantillaId, confirmarMasivo: true, variantPolicy: 'unique' });
+    expect(enviosLote[0]).not.toHaveProperty('grupo');
+    await expect(generacion.getByRole('status')).toContainText('Generación de paquete lista. Alumnos: 14. Exámenes generados: 14.', { timeout: 60_000 });
+
+    const progresoResponse = await request.get(`${apiBase}/examenes/generados/lote/${encodeURIComponent(lote.loteId)}/progreso?plantillaId=${encodeURIComponent(plantillaId!)}&totalEsperado=14`, { headers: auth });
+    expect(progresoResponse.status()).toBe(200);
+    const progreso = await progresoResponse.json();
+    expect(progreso).toMatchObject({ loteId: lote.loteId, totalEsperado: 14, generados: 14, completado: true, loteRegistrado: true, artefactoVerificado: true, totalPaginas: 28, pdfSha256: lote.pdfSha256 });
+
+    const descargaPdfPromise = page.waitForEvent('download');
+    const respuestaPdfPromise = page.waitForResponse((respuesta) => respuesta.url().includes(`/examenes/generados/lote/${encodeURIComponent(lote.loteId)}/pdf`) && respuesta.request().method() === 'GET');
+    await generacion.getByRole('button', { name: 'Descargar PDF consolidado', exact: true }).click();
+    const [descargaPdf, respuestaPdf] = await Promise.all([descargaPdfPromise, respuestaPdfPromise]);
+    const rutaPdf = await descargaPdf.path();
+    if (!rutaPdf) throw new Error('La descarga del PDF consolidado no produjo ruta temporal');
+    const bytesPdf = fs.readFileSync(rutaPdf);
+    expect(bytesPdf.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(createHash('sha256').update(bytesPdf).digest('hex')).toBe(lote.pdfSha256);
+    expect((await respuestaPdf.allHeaders())['x-evaluapro-pdf-sha256']).toBe(lote.pdfSha256);
+    expect((await respuestaPdf.allHeaders())['x-evaluapro-pdf-pages']).toBe('28');
+
+    // SPEC-070 REQ-030. Cerrar únicamente la materia sintética de esta prueba.
+    const cierre = await request.post(`${apiBase}/periodos/${fixture.periodoId}/actualizar`, {
+      headers: auth, data: { fechaFin: '2026-01-02' }
+    });
+    expect(cierre.ok()).toBeTruthy();
+    const rutaLote = `/examenes/generados/lote/${encodeURIComponent(lote.loteId)}`;
+    const historial = page.getByRole('tabpanel', { name: /Historial de Lotes/i });
+    await page.getByRole('tab', { name: /Historial de Lotes/i }).click();
+    const esperarArchivo = () => page.waitForResponse(
+      respuesta => respuesta.request().method() === 'POST' && respuesta.url().endsWith(`${rutaLote}/archivar`)
+    );
+    const archivar = async () => {
+      await historial.getByRole('button', { name: /Archivar paquete completo/ }).click();
+      const respuesta = esperarArchivo();
+      await page.getByRole('button', { name: 'Sí, archivar lote' }).click();
+      return respuesta;
+    };
+    // El servidor confirma el cambio, pero la respuesta original no llega a la interfaz.
+    await page.route(`**${rutaLote}/archivar`, async route => {
+      const original = await route.fetch();
+      expect(original.status()).toBe(200);
+      expect(await original.json()).toMatchObject({ loteId: lote.loteId, archivado: true, repetida: false });
+      await route.fulfill({ status: 503, json: { mensaje: 'Respuesta interrumpida durante la prueba' } });
+    }, { times: 1 });
+    const interrumpida = await archivar();
+    expect(interrumpida.status()).toBe(503);
+    const reintento = await archivar();
+    expect(reintento.status()).toBe(200);
+    expect(reintento.request().postDataJSON()).toEqual(interrumpida.request().postDataJSON());
+    expect(await reintento.json()).toMatchObject({ loteId: lote.loteId, archivado: true, repetida: true });
+    const sinSesion = await request.post(`${apiBase}${rutaLote}/restaurar`, {
+      data: { clientRequestId: randomUUID() }
+    });
+    expect(sinSesion.status()).toBe(401);
+    const archivados = await request.get(`${apiBase}/examenes/generados/lotes?archivado=true`, { headers: auth });
+    expect(archivados.status()).toBe(200);
+    expect((await archivados.json()).lotes).toMatchObject([{ loteId: lote.loteId, archivado: true }]);
+    expect((await request.get(`${apiBase}${rutaLote}/pdf`, { headers: auth })).status()).toBe(410);
+
+    await historial.getByRole('button', { name: 'Restaurar paquete de 14 exámenes' }).click();
+    const restauracion = page.waitForResponse(respuesta => respuesta.url().endsWith(`${rutaLote}/restaurar`));
+    await page.getByRole('button', { name: 'Sí, restaurar paquete' }).click();
+    expect((await restauracion).status()).toBe(200);
+    const auditoria = await request.get(`${apiBase}${rutaLote}/auditoria`, { headers: auth });
+    expect(auditoria.status()).toBe(200);
+    expect((await auditoria.json()).eventos).toMatchObject([{ accion: 'restaurar' }, { accion: 'archivar' }]);
+    const descargaRestaurada = page.waitForEvent('download');
+    const pdfRestaurado = page.waitForResponse(r => r.url().endsWith(`${rutaLote}/pdf`));
+    await historial.getByRole('button', { name: /Descargar PDF consolidado/ }).click();
+    const respuestaRestaurada = await pdfRestaurado;
+    expect(respuestaRestaurada.status()).toBe(200);
+    expect(await respuestaRestaurada.headerValue('x-evaluapro-pdf-pages')).toBe('28');
+    const rutaRestaurada = await (await descargaRestaurada).path();
+    if (!rutaRestaurada) throw new Error('No se recuperó el PDF del lote restaurado');
+    expect(createHash('sha256').update(fs.readFileSync(rutaRestaurada)).digest('hex')).toBe(lote.pdfSha256);
+  });
 
   test('persiste y reabre el pase de lista entre navegador, API y resumen', async ({ page, request }) => {
     const sufijo = String(Date.now()) + '-' + String(Math.floor(Math.random() * 1000));
@@ -160,6 +339,32 @@ test.describe('Journey docente integral visual', () => {
     expect(sesion?._id).toBeTruthy();
     expect(sesion?.periodoId).toBe(periodo._id);
     expect(sesion?.grupo).toBe('Grupo A');
+
+    // SPEC-038 REQ-001 y SPEC-039 REQ-004. La matrícula identifica al alumno dentro de la materia.
+    const alta = { matricula, nombreCompleto: 'Otro alumno', correo: 'otro@prueba.test', grupo: 'Grupo A' };
+    const duplicado = await request.post(`${apiBase}/alumnos`, {
+      headers: auth, data: { ...alta, periodoId: periodo._id }
+    });
+    expect(duplicado.status()).toBe(409);
+    const otraMateria = await request.post(`${apiBase}/periodos`, {
+      headers: auth, data: { nombre: 'Otro periodo de prueba', fechaInicio: '2026-01-01', fechaFin: '2026-12-31', grupos: ['Grupo A'] }
+    });
+    expect(otraMateria.status()).toBe(201);
+    const otroPeriodoId = (await otraMateria.json()).periodo._id;
+    const otraAlta = await request.post(`${apiBase}/alumnos`, {
+      headers: auth, data: { ...alta, periodoId: otroPeriodoId }
+    });
+    expect(otraAlta.status()).toBe(201);
+    const otroId = (await otraAlta.json()).alumno._id;
+    expect(otroId).not.toBe(alumno._id);
+    const rutaRegistros = `${apiBase}/asistencias/sesiones/${sesion._id}/registros`;
+    const cruce = await request.post(rutaRegistros, {
+      headers: auth, data: { registros: [{ alumnoId: alumno._id, estado: 'F' }, { alumnoId: otroId, estado: 'F' }] }
+    });
+    expect(cruce.status()).toBe(400);
+    const trasRechazo = await request.get(rutaRegistros, { headers: auth });
+    expect(trasRechazo.status()).toBe(200);
+    expect((await trasRechazo.json()).registros).toEqual([]);
 
     const marcarFalta = page.getByRole('button', { name: 'Marcar a ' + nombreCompletoAlumno + ' como Falta', exact: true });
     await expect(marcarFalta).toBeVisible();

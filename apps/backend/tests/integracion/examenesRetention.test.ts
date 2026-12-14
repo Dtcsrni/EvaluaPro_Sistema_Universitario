@@ -364,4 +364,54 @@ describe('retención de exámenes generados', () => {
       })
     ]));
   });
+
+  it('no expurga un lote parcialmente vencido ni elimina su PDF consolidado', async () => {
+    const token = await registrarDocente();
+    const auth = { Authorization: `Bearer ${token}` };
+    const base = await crearEscenario(auth);
+    for (const [sufijo, correo] of [['410180', 'ret-atomic-a@prueba.test'], ['410181', 'ret-atomic-b@prueba.test']]) {
+      await request(app)
+        .post('/api/alumnos')
+        .set(auth)
+        .send({
+          periodoId: base.periodoId,
+          matricula: `CUH512${sufijo}`,
+          nombreCompleto: 'Alumno QA Retencion',
+          correo,
+          grupo: 'A'
+        })
+        .expect(201);
+    }
+
+    const loteId = 'LOTPURGEATOMIC';
+    const lote = await request(app)
+      .post('/api/examenes/generados/lote')
+      .set(auth)
+      .send({ plantillaId: base.plantillaId, loteId })
+      .expect(201);
+    const examenes = await prisma.examenGenerado.findMany({ where: { loteId }, orderBy: { generadoEn: 'asc' } });
+    expect(examenes).toHaveLength(2);
+    const fechaAntigua = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+    await prisma.examenGenerado.update({ where: { id: examenes[0]!.id }, data: { generadoEn: fechaAntigua } });
+
+    const manifiesto = await prisma.examenLoteArtefactoPdf.findFirstOrThrow({ where: { loteId } });
+    const rutaPdf = path.join(dataDir, manifiesto.archivoNombre);
+    await fs.access(rutaPdf);
+    const docente = await prisma.docente.findUniqueOrThrow({ where: { correo: 'retencion@prueba.test' } });
+    const purge = await ejecutarPurgeExamenesGenerados({
+      docenteId: docente.id,
+      scope: 'ttl',
+      olderThanDays: 40,
+      dryRun: false,
+      reason: 'ttl'
+    });
+
+    expect(purge.documentosActualizados).toBe(0);
+    const examenesDespues = await prisma.examenGenerado.findMany({ where: { loteId } });
+    expect(examenesDespues).toHaveLength(2);
+    expect(examenesDespues.every((examen) => examen.retentionStatus === 'active')).toBe(true);
+    await fs.access(rutaPdf);
+    expect((await descargarPdfLote(auth, loteId)).status).toBe(200);
+    expect(lote.body?.totalAlumnos).toBe(2);
+  });
 });

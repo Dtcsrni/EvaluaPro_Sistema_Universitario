@@ -21,14 +21,13 @@ export type MetodoInstantaneaLocal = 'contrasena' | 'google';
 
 type ConteosInstantanea = { baseDatosBytes: number; archivos: number; archivosBytes: number };
 
-function construirSolicitud(archivo: ArrayBuffer, metodo: MetodoInstantaneaLocal, credencial: string, dryRun: boolean) {
+function construirSolicitud(archivo: Blob, metodo: MetodoInstantaneaLocal, credencial: string, dryRun: boolean) {
   const cabecera = new TextEncoder().encode(JSON.stringify({ metodo, ...(credencial ? { credencial } : {}), dryRun }));
   if (cabecera.length > 4096) throw new Error('La credencial es demasiado larga');
-  const cuerpo = new Uint8Array(4 + cabecera.length + archivo.byteLength);
-  new DataView(cuerpo.buffer).setUint32(0, cabecera.length);
-  cuerpo.set(cabecera, 4);
-  cuerpo.set(new Uint8Array(archivo), 4 + cabecera.length);
-  return cuerpo;
+  const prefijo = new Uint8Array(4 + cabecera.length);
+  new DataView(prefijo.buffer).setUint32(0, cabecera.length);
+  prefijo.set(cabecera, 4);
+  return new Blob([prefijo, archivo], { type: 'application/vnd.evaluapro.snapshot' });
 }
 
 function formatearBytes(bytes: number) {
@@ -46,7 +45,7 @@ export function SeccionInstantaneaLocal({
   puedeUsarContrasena: boolean;
   puedeUsarGoogle: boolean;
   onExportar: (payload: { metodo: MetodoInstantaneaLocal; credencial?: string }) => Promise<{ archivo: Blob; nombreArchivo: string; checksumSha256: string; exportadoEn: string; conteos: ConteosInstantanea }>;
-  onImportar: (payload: { cuerpo: Uint8Array }) => Promise<{ mensaje?: string; checksumSha256?: string; conteos?: ConteosInstantanea; requiereReinicioSesion?: boolean }>;
+  onImportar: (payload: { cuerpo: Blob }) => Promise<{ mensaje?: string; checksumSha256?: string; conteos?: ConteosInstantanea; requiereReinicioSesion?: boolean }>;
 }) {
   const confirmar = useConfirmDialog();
   const metodoInicial: MetodoInstantaneaLocal = puedeUsarContrasena ? 'contrasena' : 'google';
@@ -132,8 +131,7 @@ export function SeccionInstantaneaLocal({
     setMensaje('');
     setMensajeEsError(false);
     try {
-      const bytes = await archivo.arrayBuffer();
-      const validar = await onImportar({ cuerpo: construirSolicitud(bytes, metodo, credencialActual, true) });
+      const validar = await onImportar({ cuerpo: construirSolicitud(archivo, metodo, credencialActual, true) });
       const conteos = validar.conteos;
       const detalle = conteos ? `SQLite: ${formatearBytes(conteos.baseDatosBytes)}; archivos: ${conteos.archivos} (${formatearBytes(conteos.archivosBytes)})` : 'Contenido local completo';
       const aceptado = await confirmar({
@@ -149,7 +147,7 @@ export function SeccionInstantaneaLocal({
         registrarAccionDocente('sync_instantanea_local_importar_cancelado', true, Date.now() - inicio);
         return;
       }
-      const resultado = await onImportar({ cuerpo: construirSolicitud(bytes, metodo, credencialActual, false) });
+      const resultado = await onImportar({ cuerpo: construirSolicitud(archivo, metodo, credencialActual, false) });
       setUltimoArchivo(archivo.name);
       setUltimoChecksum(resultado.checksumSha256 || '');
       setUltimoResumen(resultado.conteos || conteos || null);

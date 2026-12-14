@@ -30,6 +30,7 @@ if (-not $isWindowsPlatform) {
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 . (Join-Path $PSScriptRoot 'installer\Remove-NpmWorkspaceLink.ps1')
+. (Join-Path $PSScriptRoot 'installer\Assert-MsiRollbackSequence.ps1')
 $wix = Join-Path $root "packaging\wix"
 $out = Join-Path $root "dist\installer"
 $internalOut = Join-Path $out '_internal'
@@ -345,10 +346,13 @@ function Add-DocenteNativeCompiledPayload {
     New-Item -ItemType Directory -Path (Split-Path $embeddedNodeTarget -Parent) -Force | Out-Null
     Copy-Item -LiteralPath $embeddedNodeSource -Destination $embeddedNodeTarget -Force
     Write-Host "[msi] Node.js embebido docente incluido: $embeddedNodeSource"
-    foreach ($nativeScript in @('start-docente-native.mjs', 'launcher-dashboard.mjs', 'runtime-env.mjs', 'native-process-log.mjs', 'migrate-examen-lote-artefactos-pdf-sqlite.mjs', 'migrate-calificacion-origen-inferida-sqlite.mjs', 'migrate-preferencias-retencion-parcial-sqlite.mjs', 'migrate-resultados-extra-externos-sqlite.mjs', 'migrate-banco-taxonomia-temario-sqlite.mjs', 'migrate-api-local-credentials-sqlite.mjs')) {
+    $testingDir = Join-Path $StagingRoot 'scripts/testing'
+    New-Item -ItemType Directory -Force -Path $testingDir | Out-Null
+    Copy-Item -LiteralPath (Join-Path $RootPath 'scripts/testing/e2e-sandbox.mjs') -Destination (Join-Path $testingDir 'e2e-sandbox.mjs') -Force -ErrorAction Stop
+    foreach ($nativeScript in @('start-docente-native.mjs', 'release-integrity.mjs', 'release-trust.json', 'verify-update-installer-signature.ps1', 'dashboard-refresh-policy.mjs', 'runtime-profiles.mjs', 'update-manager.mjs', 'dashboard.html', 'launcher-dashboard.mjs', 'runtime-env.mjs', 'native-process-log.mjs', 'migrate-examen-lote-artefactos-pdf-sqlite.mjs', 'migrate-calificacion-origen-inferida-sqlite.mjs', 'migrate-preferencias-retencion-parcial-sqlite.mjs', 'migrate-resultados-extra-externos-sqlite.mjs', 'migrate-banco-taxonomia-temario-sqlite.mjs', 'migrate-api-local-credentials-sqlite.mjs')) {
       $nativeScriptSource = Join-Path $RootPath (Join-Path 'scripts' $nativeScript)
       if (-not (Test-Path $nativeScriptSource)) { throw "Falta script nativo requerido: $nativeScriptSource" }
-      Copy-Item -LiteralPath $nativeScriptSource -Destination (Join-Path $StagingRoot (Join-Path 'scripts' $nativeScript)) -Force
+      Copy-Item -LiteralPath $nativeScriptSource -Destination (Join-Path $StagingRoot (Join-Path 'scripts' $nativeScript)) -Force -ErrorAction Stop
     }
     $helperSource = Join-Path $RootPath 'scripts/installer-burn/InstallerBurnHelper.ps1'
     if (-not (Test-Path $helperSource)) { throw "Falta helper nativo requerido: $helperSource" }
@@ -380,10 +384,10 @@ function Add-DocenteNativeCompiledPayload {
       $dotnetExe = Resolve-DotNetExecutable
       Write-Host '[msi] Compilando Host Nativo EvaluaPro.exe (WPF + WebView2)...'
       & $dotnetExe publish $appHostProject -c Release -r win-x64 --self-contained true -o $appHostPublishDir
-      if (Test-Path -LiteralPath (Join-Path $appHostPublishDir 'EvaluaPro.exe')) {
-        Copy-Item -LiteralPath (Join-Path $appHostPublishDir 'EvaluaPro.exe') -Destination (Join-Path $StagingRoot 'EvaluaPro.exe') -Force
-        Write-Host '[msi] Host Nativo EvaluaPro.exe agregado al staging.'
-      }
+      if ($LASTEXITCODE -ne 0) { throw "Fallo dotnet publish de AppHost (exit=$LASTEXITCODE)." }
+      if (-not (Test-Path -LiteralPath (Join-Path $appHostPublishDir 'EvaluaPro.exe') -PathType Leaf)) { throw 'Falta el ejecutable publicado de AppHost.' }
+      Copy-Item -LiteralPath (Join-Path $appHostPublishDir 'EvaluaPro.exe') -Destination (Join-Path $StagingRoot 'EvaluaPro.exe') -Force
+      Write-Host '[msi] Host Nativo EvaluaPro.exe agregado al staging.'
     }
 
     New-Item -ItemType Directory -Path $frontendTarget,$backendTarget -Force | Out-Null
@@ -766,6 +770,15 @@ function New-DocentePayloadArchive {
     'scripts/start-docente-native.mjs',
     'scripts/runtime-env.mjs',
     'scripts/native-process-log.mjs',
+    'scripts/testing/e2e-sandbox.mjs',
+    'scripts/release-integrity.mjs',
+    'scripts/release-trust.json',
+    'scripts/verify-update-installer-signature.ps1',
+    'scripts/dashboard-refresh-policy.mjs',
+    'scripts/runtime-profiles.mjs',
+    'scripts/update-manager.mjs',
+    'scripts/dashboard.html',
+    'scripts/launcher-dashboard.mjs',
     'config/build-info.json',
     'scripts/migrate-calificacion-origen-inferida-sqlite.mjs',
     'scripts/migrate-preferencias-retencion-parcial-sqlite.mjs',
@@ -798,13 +811,19 @@ function New-DocentePayloadArchive {
         throw "Archivo de payload fuera del staging: $fullFilePath"
       }
       $relative = $fullFilePath.Substring($stagingPrefix.Length) -replace '\\', '/'
-      # El cliente API local ejecuta este helper PowerShell desde el payload instalado.
+      # Solo los scripts PowerShell obligatorios pertenecen al runtime.
       $isInstallerOnlyScript = $relative -match '(^|/)scripts/installer-burn/' -or $relative -match '\.(ps1|psm1|vbs)$'
-      $isRuntimeApiCredentialHelper = $relative -ieq 'scripts/api/credential-manager.ps1'
-      if ($isInstallerOnlyScript -and -not $isRuntimeApiCredentialHelper) { continue }
+      $isRequiredRuntimeScript = $required -contains $relative
+      if ($isInstallerOnlyScript -and -not $isRequiredRuntimeScript) { continue }
       $null = [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
         $archive, $file.FullName, $relative, [System.IO.Compression.CompressionLevel]::Optimal
       )
+    }
+  } finally { $archive.Dispose() }
+  $archive = [System.IO.Compression.ZipFile]::OpenRead($OutputPath)
+  try {
+    foreach ($relativePath in $required) {
+      if (-not $archive.GetEntry($relativePath)) { throw "El filtro del ZIP omitió $relativePath" }
     }
   } finally { $archive.Dispose() }
   $archiveInfo = Get-Item -LiteralPath $OutputPath
@@ -1840,6 +1859,7 @@ if ($buildBundle) {
     if (-not (Test-Path -LiteralPath $productOut)) {
       throw "Build de Product.wxs para $flavorId no genero MSI esperado: $productOut"
     }
+    Assert-MsiRollbackSequence -MsiPath $productOut
     Assert-MsiAdministrativeExtractionContainsAppPayload -MsiPath $productOut -InstallFolderName $installFolderName -ExpectedNativePayloadArchiveName $docentePayloadArchiveFileName -RequireDocenteNativePayload:($flavorId -eq 'docente-local')
     $idx += 1
 

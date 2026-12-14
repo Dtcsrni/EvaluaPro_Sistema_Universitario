@@ -31,12 +31,89 @@ import {
   resolverContextoEnvRuntime
 } from './runtime-env.mjs';
 import { createNativeProcessLog } from './native-process-log.mjs';
+import {
+  assertE2ESandboxPath,
+  assertFreshE2ESandboxFile,
+  resolveE2EPorts
+} from './testing/e2e-sandbox.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const logsDir = path.resolve(process.env.E2E_LOGS_DIR || path.join(root, 'logs'));
+const esE2E = process.env.EVALUAPRO_E2E_BUILD === '1';
+const e2eRunId = String(process.env.E2E_RUN_ID || '').trim();
+const e2eScratchRoot = String(process.env.E2E_SCRATCH_ROOT || '').trim();
+const e2ePorts = esE2E ? resolveE2EPorts(e2eRunId, {
+  docenteApi: process.env.E2E_DOCENTE_API_PORT,
+  docenteWeb: process.env.E2E_DOCENTE_WEB_PORT,
+  portalApi: process.env.E2E_PORTAL_API_PORT,
+  alumnoWeb: process.env.E2E_ALUMNO_WEB_PORT
+}) : null;
+
+function assertE2ERunDirectory(targetPath) {
+  if (!esE2E || !e2eScratchRoot) throw new Error('El E2E requiere E2E_SCRATCH_ROOT y un run marcado.');
+  return assertE2ESandboxPath({ root: e2eScratchRoot, runId: e2eRunId, targetPath });
+}
+
+function resolveFreshE2EDatabase(configuredPath, fileName) {
+  const databasePath = path.resolve(String(configuredPath || path.join(e2eScratchRoot, fileName)));
+  if (path.dirname(databasePath) !== path.resolve(e2eScratchRoot)) {
+    throw new Error(`La base E2E ${fileName} debe estar directamente dentro del sandbox de esta corrida.`);
+  }
+  return assertFreshE2ESandboxFile({
+    root: e2eScratchRoot,
+    runId: e2eRunId,
+    targetPath: databasePath,
+    fileName
+  });
+}
+
+if (esE2E) {
+  if (process.env.NODE_ENV !== 'test') throw new Error('EVALUAPRO_E2E_BUILD requiere NODE_ENV=test.');
+  assertE2ERunDirectory(path.join(e2eScratchRoot, '.identity-check'));
+  const logsTarget = path.resolve(String(process.env.E2E_LOGS_DIR || path.join(e2eScratchRoot, 'logs')));
+  assertE2ERunDirectory(logsTarget);
+  const envDir = path.resolve(String(process.env.E2E_ENV_DIR || ''));
+  if (!process.env.E2E_ENV_DIR) throw new Error('El E2E requiere E2E_ENV_DIR aislado.');
+  assertE2ERunDirectory(envDir);
+  if (fs.existsSync(envDir)) {
+    const stat = fs.lstatSync(envDir);
+    if (!stat.isDirectory() || stat.isSymbolicLink() || fs.readdirSync(envDir).length > 0) {
+      throw new Error('E2E_ENV_DIR debe ser un directorio aislado vacío.');
+    }
+  } else {
+    fs.mkdirSync(envDir, { recursive: false });
+  }
+  process.env.E2E_ENV_DIR = envDir;
+  const emptyDotenvPath = path.join(e2eScratchRoot, 'e2e-empty.env');
+  assertFreshE2ESandboxFile({ root: e2eScratchRoot, runId: e2eRunId, targetPath: emptyDotenvPath, fileName: 'e2e-empty.env' });
+  fs.writeFileSync(emptyDotenvPath, '', { flag: 'wx' });
+  process.env.DOTENV_CONFIG_PATH = emptyDotenvPath;
+}
+
+const logsDir = path.resolve(esE2E ? (process.env.E2E_LOGS_DIR || path.join(e2eScratchRoot, 'logs')) : path.join(root, 'logs'));
 fs.mkdirSync(logsDir, { recursive: true });
 
 function loadRuntimeEnv() {
+  // Los E2E usan solo variables explícitas del runner y nunca leen el `.env`
+  // del checkout, que puede contener credenciales o rutas del entorno docente.
+  if (esE2E) {
+    const e2eJwt = String(process.env.E2E_JWT_SECRETO || '').trim();
+    if (e2eJwt.length < 32) throw new Error('El E2E requiere un secreto JWT temporal independiente de producción.');
+    for (const key of Object.keys(process.env)) {
+      if (/(SECRET|SECRETO|TOKEN|API_KEY|PASSWORD|PRIVATE_KEY|CREDENTIAL|DATABASE_URL)$/i.test(key) && key !== 'E2E_JWT_SECRETO') {
+        delete process.env[key];
+      }
+    }
+    // El ID OAuth es público y no coincide con el filtro de secretos, pero en E2E
+    // no debe habilitar el proveedor que carga el script remoto de Google.
+    delete process.env.GOOGLE_OAUTH_CLIENT_ID;
+    process.env.JWT_SECRETO = e2eJwt;
+    process.env.CLASSROOM_ENABLED = '0';
+    process.env.REQUIRE_GOOGLE_OAUTH = '0';
+    delete process.env.E2E_JWT_SECRETO;
+    process.env.NODE_ENV = 'test';
+    process.env.EVALUAPRO_FLAVOR = 'docente-local-test';
+    return;
+  }
   const envPath = path.join(root, '.env');
   // El supervisor de escritorio puede vivir más que el `.env` instalado y
   // heredar valores ya obsoletos. En producción nativa local, el archivo es la
@@ -66,16 +143,19 @@ const origenesConfigurados = String(process.env.CORS_ORIGENES || 'http://localho
   .split(',')
   .map((origen) => origen.trim())
   .filter(Boolean);
-if (process.env.EVALUAPRO_E2E_BUILD === '1' && !origenesConfigurados.includes('http://127.0.0.1:4174')) {
-  origenesConfigurados.push('http://127.0.0.1:4174');
+if (esE2E) {
+  for (const port of [e2ePorts.docenteWeb, e2ePorts.alumnoWeb]) {
+    const origin = `http://127.0.0.1:${port}`;
+    if (!origenesConfigurados.includes(origin)) origenesConfigurados.push(origin);
+  }
 }
 
 const env = {
   ...process.env,
-  NODE_ENV: process.env.NODE_ENV || 'production',
-  EVALUAPRO_FLAVOR: process.env.EVALUAPRO_FLAVOR || 'docente-local',
-  PUERTO_API: process.env.PUERTO_API || process.env.PORT || '4000',
-  PUERTO_WEB: process.env.PUERTO_WEB || '4173',
+  NODE_ENV: esE2E ? 'test' : (process.env.NODE_ENV || 'production'),
+  EVALUAPRO_FLAVOR: esE2E ? 'docente-local-test' : (process.env.EVALUAPRO_FLAVOR || 'docente-local'),
+  PUERTO_API: String(e2ePorts?.docenteApi ?? process.env.PUERTO_API ?? process.env.PORT ?? '4000'),
+  PUERTO_WEB: String(e2ePorts?.docenteWeb ?? process.env.PUERTO_WEB ?? '4173'),
   CORS_ORIGENES: origenesConfigurados.join(',')
 };
 
@@ -86,20 +166,16 @@ let stopping = false;
 
 function prepareE2EDatabase() {
   if (process.env.EVALUAPRO_E2E_BUILD !== '1') return Promise.resolve();
-  const configuredPath = String(process.env.E2E_DOCENTE_SQLITE_PATH || '').trim();
-  const databasePath = path.resolve(configuredPath || path.join(root, 'test-results', 'docente-cycle', 'evaluapro.db'));
+  const databasePath = resolveFreshE2EDatabase(process.env.E2E_DOCENTE_SQLITE_PATH, 'evaluapro.db');
   const databaseUrl = `file:${databasePath.replace(/\\/g, '/')}`;
   const schemaPath = path.join(root, 'apps', 'backend', 'prisma', 'schema.prisma');
   const prismaEntry = path.join(root, 'node_modules', 'prisma', 'build', 'index.js');
-  fs.mkdirSync(path.dirname(databasePath), { recursive: true });
-  for (const suffix of ['', '-wal', '-shm']) {
-    try { fs.rmSync(`${databasePath}${suffix}`, { force: true }); } catch { /* limpieza temporal best-effort */ }
-  }
   process.env.DATABASE_URL = databaseUrl;
   process.env.BACKEND_DATABASE_URL = databaseUrl;
   env.DATABASE_URL = databaseUrl;
   env.BACKEND_DATABASE_URL = databaseUrl;
   const schemaSqlPath = `${databasePath}.schema.sql`;
+  assertFreshE2ESandboxFile({ root: e2eScratchRoot, runId: e2eRunId, targetPath: schemaSqlPath, fileName: 'evaluapro.db.schema.sql' });
   const bootstrapPath = path.join(root, 'scripts', 'prepare-docente-sqlite.mjs');
   return new Promise((resolve, reject) => {
     const diff = spawn(process.execPath, [
@@ -158,18 +234,14 @@ function prepareE2EDatabase() {
 
 function prepareE2EPortalDatabase() {
   if (process.env.EVALUAPRO_E2E_BUILD !== '1' || process.env.E2E_DISABLE_PORTAL === '1') return Promise.resolve();
-  const configuredPath = String(process.env.E2E_PORTAL_DATABASE_PATH || '').trim();
-  const databasePath = path.resolve(configuredPath || path.join(root, 'test-results', 'docente-cycle', 'portal.db'));
+  const databasePath = resolveFreshE2EDatabase(process.env.E2E_PORTAL_DATABASE_PATH, 'portal.db');
   const databaseUrl = `file:${databasePath.replace(/\\/g, '/')}`;
   const schemaPath = path.join(root, 'apps', 'portal_alumno_cloud', 'prisma', 'schema.prisma');
   const prismaEntry = path.join(root, 'node_modules', 'prisma', 'build', 'index.js');
-  fs.mkdirSync(path.dirname(databasePath), { recursive: true });
-  for (const suffix of ['', '-wal', '-shm']) {
-    try { fs.rmSync(`${databasePath}${suffix}`, { force: true }); } catch { /* limpieza temporal best-effort */ }
-  }
   process.env.PORTAL_DATABASE_URL = databaseUrl;
   env.PORTAL_DATABASE_URL = databaseUrl;
   const schemaSqlPath = `${databasePath}.schema.sql`;
+  assertFreshE2ESandboxFile({ root: e2eScratchRoot, runId: e2eRunId, targetPath: schemaSqlPath, fileName: 'portal.db.schema.sql' });
   return new Promise((resolve, reject) => {
     const diff = spawn(process.execPath, [
       prismaEntry,
@@ -230,18 +302,24 @@ function buildE2EFrontend() {
     ? [path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')]
     : [];
   const destino = 'docente';
-  const outputDir = String(process.env.E2E_DOCENTE_WEB_DIST || 'dist-e2e-docente').trim() || 'dist-e2e-docente';
+  const outputDir = path.resolve(String(process.env.E2E_DOCENTE_WEB_DIST || path.join(e2eScratchRoot, 'dist-docente')).trim());
+  assertE2ERunDirectory(outputDir);
+  const frontendEnv = { ...process.env };
+  for (const key of Object.keys(frontendEnv)) {
+    if (key.startsWith('VITE_')) delete frontendEnv[key];
+  }
+  Object.assign(frontendEnv, {
+    NODE_ENV: 'production',
+    VITE_APP_DESTINO: destino,
+    VITE_EVALUAPRO_MODE: 'test',
+    VITE_DISABLE_PWA: '1',
+    VITE_DISABLE_UPDATE_CHECK: '1',
+    VITE_API_BASE_URL: `http://127.0.0.1:${env.PUERTO_API}/api`
+  });
   return new Promise((resolve, reject) => {
     const build = spawn(npmCommand, [...npmArgsPrefix, '-C', path.join(root, 'apps', 'frontend'), 'run', 'build', '--', '--outDir', outputDir], {
       cwd: root,
-      env: {
-        ...process.env,
-        NODE_ENV: 'production',
-        VITE_APP_DESTINO: destino,
-        VITE_EVALUAPRO_MODE: 'test',
-        VITE_DISABLE_PWA: '1',
-        VITE_API_BASE_URL: `http://127.0.0.1:${env.PUERTO_API}/api`
-      },
+      env: frontendEnv,
       stdio: 'inherit',
       windowsHide: true,
       shell: false
@@ -393,7 +471,7 @@ async function main() {
   if (process.env.EVALUAPRO_E2E_BUILD === '1') {
     process.env.DOCENTE_WEB_DIST = process.env.E2E_DOCENTE_WEB_DIST || 'apps/frontend/dist-e2e-docente';
     env.DOCENTE_WEB_DIST = process.env.DOCENTE_WEB_DIST;
-    const portalApiPort = String(process.env.E2E_PORTAL_API_PORT || '8080');
+    const portalApiPort = String(e2ePorts.portalApi);
     env.PUERTO_PORTAL = portalApiPort;
     env.PORTAL_API_KEY = 'e2e-local-portal-key';
     env.PORTAL_ALUMNO_URL = `http://127.0.0.1:${portalApiPort}`;

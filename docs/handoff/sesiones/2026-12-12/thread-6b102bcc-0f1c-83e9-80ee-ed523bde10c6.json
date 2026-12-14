@@ -1,0 +1,144 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "thread-6b102bcc-0f1c-83e9-80ee-ed523bde10c6",
+  "status": "final",
+  "generatedAt": "2026-12-12T11:52:55.263Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "OpenAI",
+    "kind": "coding_agent",
+    "channel": "desktop"
+  },
+  "request": {
+    "summary": "Continuar estabilización local y resolver limpieza de transacción del Installer Hub"
+  },
+  "objective": "Dejar Xadiva Pro estable en Tezkatli con respaldo restaurable, flujos docentes verificados y promoción del mismo instalador solo tras validación local.",
+  "scope": [
+    "Revisar redundancia del cambio OMR de identidad QR contra main",
+    "Corregir y probar limpieza reintentable de transacciones Installer Hub después de committed o recovered"
+  ],
+  "constraints": [
+    "No modificar datos docentes reales ni Classroom",
+    "No instalar, empaquetar, publicar ni hacer push",
+    "Preservar archivos sin seguimiento ajenos"
+  ],
+  "actions": [
+    {
+      "type": "review",
+      "summary": "La protección OMR de QR de página ya estaba en main; pruebas locales confirmaron cierre seguro.",
+      "timestamp": "2026-12-12T11:52:54.777Z",
+      "status": "ok"
+    },
+    {
+      "type": "test",
+      "summary": "Pruebas focales del cleanup committed/recovered pasaron 2/2.",
+      "timestamp": "2026-12-12T11:52:54.777Z",
+      "status": "ok"
+    },
+    {
+      "type": "commit",
+      "summary": "Commit selectivo 67edf4e640382dfdc3bd59f9babe55134afa9fdf en main; sin push.",
+      "timestamp": "2026-12-12T11:52:54.777Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "docs/specs/SPEC-084_transaccion-payload-instalador.spec.md",
+      "scripts/installer-burn/modules/InstallerHubTransaction.psm1",
+      "scripts/tests/installer-hub-contract.test.mjs",
+      "apps/backend/tests/omr.job-finalization.policy.test.ts",
+      "apps/backend/tests/integracion/omrJobsWorkflow.test.ts"
+    ],
+    "changed": [
+      "docs/specs/SPEC-084_transaccion-payload-instalador.spec.md",
+      "scripts/installer-burn/modules/InstallerHubTransaction.psm1",
+      "scripts/tests/installer-hub-contract.test.mjs"
+    ],
+    "artifacts": [
+      "commit 67edf4e640382dfdc3bd59f9babe55134afa9fdf"
+    ]
+  },
+  "commands": [
+    {
+      "name": "omr_close_api_integration",
+      "command": "npm run test -- tests/omr.job-finalization.policy.test.ts tests/integracion/omrJobsWorkflow.test.ts -t \"finaliza un job con la página sin reactivos identificada y no la califica\"",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 12590,
+      "resultSummary": "1 prueba de integración pasó; 34 omitidas por filtro.",
+      "timestamp": "2026-12-12T11:52:55.263Z"
+    },
+    {
+      "name": "omr_close_policy",
+      "command": "npm run test -- tests/omr.job-finalization.policy.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1714,
+      "resultSummary": "16/16 pruebas pasaron; huella OMR verificada por pretest.",
+      "timestamp": "2026-12-12T11:52:55.263Z"
+    },
+    {
+      "name": "installer_cleanup_regressions",
+      "command": "node --test --test-name-pattern=\"la limpieza poscommit fallida|la limpieza posterior a recuperar el payload\" scripts/tests/installer-hub-contract.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1927,
+      "resultSummary": "2/2 pruebas PowerShell focales pasaron.",
+      "timestamp": "2026-12-12T11:52:55.263Z"
+    },
+    {
+      "name": "caveman_status",
+      "command": "npm run ai:caveman:status -- --json",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1092,
+      "resultSummary": "repoReady=true, ready=true, active=false; se mantuvo estilo conciso local.",
+      "timestamp": "2026-12-12T11:52:55.263Z"
+    },
+    {
+      "name": "diff_check",
+      "command": "git diff --check -- docs/specs/SPEC-084_transaccion-payload-instalador.spec.md scripts/installer-burn/modules/InstallerHubTransaction.psm1 scripts/tests/installer-hub-contract.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "Sin errores de whitespace.",
+      "timestamp": "2026-12-12T11:52:55.263Z"
+    },
+    {
+      "name": "selective_commit",
+      "command": "git commit -m \"fix(installer): retry cleanup after transaction commit\"",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 0,
+      "resultSummary": "67edf4e640382dfdc3bd59f9babe55134afa9fdf; tres archivos.",
+      "timestamp": "2026-12-12T11:52:55.263Z"
+    }
+  ],
+  "decisions": [
+    "No fusionar 0389f8a2: el control de identidad QR y regresiones equivalentes ya están en main.",
+    "Cleanup poscommit/recovered fallido queda como advertencia reintentable; no revierte payload confirmado.",
+    "Commit local selectivo en main, sin push/instalador."
+  ],
+  "assumptions": [
+    "El commit OMR independiente no es necesario porque main ya contiene la protección y la prueba equivalente."
+  ],
+  "risks": [
+    "Falta E2E real de instalador Windows para commit exacto y restauración funcional aislada.",
+    "Classroom permanece desconectado; su flujo real de lectura no está validado.",
+    "La instalación activa continúa en 1.2.33; el candidato 1.2.34 no se instaló ni publicó."
+  ],
+  "nextStep": "Continuar la verificación de restauración aislada y preparación de versión; no instalar hasta gates locales completos.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": ".",
+    "branch": "main",
+    "commit": "67edf4e6",
+    "workingTreeStatus": "?? apps/backend/spa.traineddata\n?? docs/handoff/sesiones/2026-12-08/local-gui-journey-2026-12-08.json\n?? docs/handoff/sesiones/2026-12-08/local-gui-journey-2026-12-08.md\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T07-15-16.356Z.json\n?? docs/handoff/sesiones/2026-12-12/sesion-2026-12-12T07-15-16.356Z.md"
+  }
+}

@@ -1,0 +1,258 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "e2e-local-egress-main-2026-12-08T0702Z",
+  "status": "final",
+  "generatedAt": "2026-12-08T07:08:20.323Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "OpenAI",
+    "kind": "assistant",
+    "channel": "Codex desktop"
+  },
+  "request": {
+    "summary": "Continuar la validación en una copia local aislada y evitar que E2E dependa de Internet."
+  },
+  "objective": "Aislar las pruebas E2E locales de servicios externos, corregir la carga innecesaria de OAuth y verificar el recorrido sintético docente sin tocar la instalación ni datos reales.",
+  "scope": [
+    "Banner de actualización y carga condicional de Google OAuth",
+    "Entorno frontend E2E y limpieza del Client ID OAuth heredado",
+    "Bloqueo y reporte de solicitudes HTTP(S) externas en Playwright",
+    "Regresión UI integral en sandbox SQLite efímero"
+  ],
+  "constraints": [
+    "Solo localhost/loopback para solicitudes no simuladas",
+    "Sin leer credenciales ni materializar configuración DPAPI",
+    "Sin modificar materias reales, Classroom real o runtime instalado",
+    "Sin crear, instalar o publicar un instalador"
+  ],
+  "actions": [
+    {
+      "type": "diagnostic",
+      "summary": "Se reprodujo una solicitud externa de GitHub y otra de Google Identity Services; el guard de red bloqueó la salida y expuso el origen.",
+      "timestamp": "2026-12-08T07:05:28.596Z",
+      "status": "ok"
+    },
+    {
+      "type": "implementation",
+      "summary": "El banner respeta VITE_DISABLE_UPDATE_CHECK; el launcher E2E elimina GOOGLE_OAUTH_CLIENT_ID; App solo monta GoogleOAuthProvider cuando hay Client ID; el fixture aborta e informa HTTP(S) no local.",
+      "timestamp": "2026-12-08T07:05:28.596Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "El journey docente integral pasó 1/1 en sandbox aislado (2.2 min reportados); el log no contiene solicitudes a GitHub/Google y cuatro puertos QA quedaron sin listeners.",
+      "timestamp": "2026-12-08T07:05:28.596Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Contratos API y CI/pipeline, más diff-check, aprobados localmente.",
+      "timestamp": "2026-12-08T07:08:20.323Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "apps/frontend/src/App.tsx",
+      "apps/frontend/src/ui/version/UpdateAvailabilityBanner.tsx",
+      "apps/frontend/tests/app.selector.test.tsx",
+      "apps/frontend/tests/updateAvailabilityBanner.test.tsx",
+      "scripts/start-docente-native.mjs",
+      "scripts/testing/e2e-sandbox.mjs",
+      "tests/gui-responsive/visual-fixtures.ts",
+      "docs/specs/SPEC-158_pruebas_locales_concurrencia.spec.md"
+    ],
+    "changed": [
+      "apps/frontend/src/App.tsx",
+      "apps/frontend/src/ui/version/UpdateAvailabilityBanner.tsx",
+      "apps/frontend/tests/app.selector.test.tsx",
+      "apps/frontend/tests/updateAvailabilityBanner.test.tsx",
+      "docs/AUTO_ENV.md",
+      "docs/specs/SPEC-158_pruebas_locales_concurrencia.spec.md",
+      "scripts/start-docente-native.mjs",
+      "scripts/tests/native-startup.contract.test.mjs",
+      "tests/gui-responsive/visual-fixtures.ts"
+    ],
+    "artifacts": []
+  },
+  "commands": [
+    {
+      "name": "red_update_banner",
+      "command": "npm -C apps/frontend run test -- tests/updateAvailabilityBanner.test.tsx -t \"no consulta releases externas cuando el build E2E desactiva la red de actualización\" --reporter=dot",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "Antes del fix, fetch intentó api.github.com aunque el flag estaba activo; duración exacta no registrada.",
+      "timestamp": "2026-12-08T07:05:28.596Z"
+    },
+    {
+      "name": "red_app_oauth",
+      "command": "npm -C apps/frontend run test -- tests/app.selector.test.tsx -t \"no monta Google OAuth cuando el backend no tiene un Client ID configurado\" --reporter=dot",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 2957,
+      "resultSummary": "Regresión roja confirmada: se montó el provider con Client ID vacío.",
+      "timestamp": "2026-12-08T07:05:28.596Z"
+    },
+    {
+      "name": "e2e_detected_google_egress",
+      "command": "npx playwright test -c tests/gui-responsive/playwright.ciclo.config.mjs --grep \"recorre diseño, generación, entrega, evaluación, calificación y publicación\"",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 0,
+      "resultSummary": "El guard bloqueó accounts.google.com/gsi/client; fallo de diagnóstico esperado, no hubo egreso real.",
+      "timestamp": "2026-12-08T07:05:28.596Z"
+    },
+    {
+      "name": "frontend_focal_tests",
+      "command": "npm -C apps/frontend run test -- tests/app.selector.test.tsx tests/updateAvailabilityBanner.test.tsx --reporter=dot",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2800,
+      "resultSummary": "2 archivos, 22/22 pruebas aprobadas.",
+      "timestamp": "2026-12-08T07:05:28.596Z"
+    },
+    {
+      "name": "frontend_typecheck",
+      "command": "npm -C apps/frontend run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1121,
+      "resultSummary": "Typecheck frontend aprobado.",
+      "timestamp": "2026-12-08T07:05:28.596Z"
+    },
+    {
+      "name": "frontend_lint",
+      "command": "npm -C apps/frontend run lint",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 9935,
+      "resultSummary": "ESLint frontend sin warnings ni errores.",
+      "timestamp": "2026-12-08T07:05:28.596Z"
+    },
+    {
+      "name": "native_startup_contract",
+      "command": "node --test scripts/tests/native-startup.contract.test.mjs",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 77,
+      "resultSummary": "La aserción esperaba el puerto fijo 8080 del contrato anterior; se actualizó al asignador de puertos E2E.",
+      "timestamp": "2026-12-08T07:05:28.596Z"
+    },
+    {
+      "name": "native_startup_contract_final",
+      "command": "node --test scripts/tests/native-startup.contract.test.mjs",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 73,
+      "resultSummary": "7/7 contratos aprobados.",
+      "timestamp": "2026-12-08T07:05:28.596Z"
+    },
+    {
+      "name": "playwright_journey_no_egress",
+      "command": "npx playwright test -c tests/gui-responsive/playwright.ciclo.config.mjs --grep \"recorre diseño, generación, entrega, evaluación, calificación y publicación\"",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 132000,
+      "resultSummary": "1/1 aprobada; Playwright reportó 2.2 min (valor redondeado). Egress GitHub/Google=0; sandbox run 843059c5-0a2a-451d-a9fa-f73a773bcf11.",
+      "timestamp": "2026-12-08T07:05:28.596Z"
+    },
+    {
+      "name": "sandbox_ports_released",
+      "command": "Verificar Get-NetTCPConnection en cuatro puertos derivados de E2E_RUN_ID",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2000,
+      "resultSummary": "docenteApi=0, docenteWeb=0, portalApi=0, alumnoWeb=0 listeners.",
+      "timestamp": "2026-12-08T07:05:28.596Z"
+    },
+    {
+      "name": "wcag",
+      "command": "npm run guard:wcag",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 10012,
+      "resultSummary": "WCAG contraste 103/103 PASS; política, semántica y diff CSS aprobados.",
+      "timestamp": "2026-12-08T07:05:28.596Z"
+    },
+    {
+      "name": "tdd_enforcement",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1795,
+      "resultSummary": "Gate TDD aprobado; subpruebas 8/8.",
+      "timestamp": "2026-12-08T07:05:28.596Z"
+    },
+    {
+      "name": "sdd_audit",
+      "command": "npm run sdd:audit",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 868,
+      "resultSummary": "Auditoría SDD exitosa; SPEC-158 aprobado.",
+      "timestamp": "2026-12-08T07:05:28.596Z"
+    },
+    {
+      "name": "docs_regeneration",
+      "command": "npm run docs:generate && npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2312,
+      "resultSummary": "AUTO_ENV/AUTO_DOCS_INDEX regenerados por generador oficial y docs:check aprobado.",
+      "timestamp": "2026-12-08T07:05:28.596Z"
+    },
+    {
+      "name": "api_contract_final",
+      "command": "npm run api:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1012,
+      "resultSummary": "OpenAPI sincronizado y consistente: 279 rutas; ciclo de vida 82/82; tests del contrato 2/2.",
+      "timestamp": "2026-12-08T07:08:20.323Z"
+    },
+    {
+      "name": "pipeline_contract_final",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 2879,
+      "resultSummary": "94/94 pruebas del contrato y pipeline-contract OK; escenarios simulados esperados de qa:full conservaron fail-closed.",
+      "timestamp": "2026-12-08T07:08:20.323Z"
+    },
+    {
+      "name": "diff_check",
+      "command": "git diff --check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 177,
+      "resultSummary": "Sin errores de whitespace.",
+      "timestamp": "2026-12-08T07:08:20.323Z"
+    }
+  ],
+  "decisions": [
+    "En E2E solo se permiten solicitudes loopback salvo mocks explícitos de la prueba; las demás se abortan y el test verde se convierte en fallo si hubo intento.",
+    "GoogleOAuthProvider solo debe montarse tras recibir un Client ID; la función reaparece al llegar configuración válida.",
+    "No se ejecutaron suites backend/coverage completas ni se usó Classroom real: no cambiaron entradas del alcance y ya hay pruebas focales para el diff."
+  ],
+  "assumptions": [],
+  "risks": [
+    "Classroom real permanece sin validar; el journey usa stubs locales.",
+    "La materialización/restauración de configuración protegida DPAPI sigue bloqueada; no se reintentó.",
+    "La autocalificación OMR global sigue cerrada hasta evidencia física gold/blind con cero discordancias.",
+    "No se instaló ni publicó; la estabilidad completa y el paquete exacto siguen pendientes."
+  ],
+  "nextStep": "Continuar el resto de la estabilización en copia local aislada: cerrar respaldo restaurable, leer Classroom solo si la sesión vigente está conectada, y completar los demás flujos sin instalar hasta pasar los gates locales.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": ".",
+    "branch": "main",
+    "commit": "741aa5f3",
+    "workingTreeStatus": "M .github/workflows/release-stable-gate.yml\n M apps/backend/src/compartido/salud/rutasSalud.ts\n M apps/backend/tests/salud.test.ts\n M apps/frontend/src/App.tsx\n M apps/frontend/src/ui/version/UpdateAvailabilityBanner.tsx\n M apps/frontend/tests/app.selector.test.tsx\n M apps/frontend/tests/updateAvailabilityBanner.test.tsx\n M apps/frontend/vite.config.ts\n M docs/AUTO_ENV.md\n M docs/specs/SPEC-158_pruebas_locales_concurrencia.spec.md\n M package.json\n M scripts/api/CRUD_CATALOG.md\n M scripts/api/generate-openapi.mjs\n M scripts/api/openapi.json\n M scripts/start-docente-native.mjs\n M scripts/testing/start-frontend-e2e-server.mjs\n M scripts/tests/native-startup.contract.test.mjs\n M tests/gui-responsive/playwright.ciclo.config.mjs\n M tests/gui-responsive/visual-fixtures.ts\n?? apps/backend/spa.traineddata\n?? scripts/testing/e2e-sandbox.mjs\n?? scripts/tests/e2e-sandbox.test.mjs\n?? tests/gui-responsive/e2e-global-setup.mjs"
+  }
+}

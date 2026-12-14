@@ -289,6 +289,13 @@ for (const mount of mounts) {
     const validators = [...definition.matchAll(/validarCuerpo\((\w+)|validarQueryRobusto\((\w+)/g)].map((itemMatch) => itemMatch[1] ?? itemMatch[2]);
     const uploadFields = [...definition.matchAll(/[A-Za-z_$][\w$]*\.(single|array)\(['"]([^'"]+)['"](?:,\s*(\d+))?/g)];
     const queryParameters = validators.flatMap((validator) => queryParametersByValidator[validator] ?? []);
+    if (fullPath === '/periodos' && method === 'get') {
+      queryParameters.push({
+        name: 'activo', in: 'query', required: false,
+        description: 'Filtra materias activas, archivadas o el catálogo completo.',
+        schema: { type: 'string', enum: ['1', '0', 'todos'], default: '1' }
+      });
+    }
     const pathParameters = [...fullPath.matchAll(/\{([^}]+)\}/g)].map((match) => ({
       name: match[1], in: 'path', required: true,
       schema: { type: 'string', ...(match[1] === 'reactivoId' && fullPath.startsWith('/banco-preguntas/reactivos/') ? { format: 'uuid' } : {}) }
@@ -781,6 +788,24 @@ for (const mount of mounts) {
 
 if (missingSources.length) throw new Error(`No se encontraron routers montados: ${[...new Set(missingSources)].join(', ')}`);
 aplicarContratosClassroomGrades(spec);
+const e2eIdentity = spec.paths['/salud/e2e-identity']?.get;
+if (!e2eIdentity) throw new Error('Falta la ruta de identidad E2E de salud en el contrato generado.');
+e2eIdentity.summary = 'Identidad del runtime E2E aislado';
+e2eIdentity.description = 'Endpoint interno del runner. Solo responde en NODE_ENV=test con EVALUAPRO_E2E_BUILD=1; en otros entornos devuelve 404. El runId permite confirmar que Playwright apunta a la API iniciada por su misma corrida.';
+e2eIdentity.responses = {
+  '200': {
+    description: 'Identidad no secreta de la API E2E aislada.',
+    headers: { 'Cache-Control': { schema: { type: 'string', const: 'no-store' } } },
+    content: { 'application/json': { schema: {
+      type: 'object', additionalProperties: false, required: ['e2e', 'runId'],
+      properties: {
+        e2e: { type: 'boolean', const: true },
+        runId: { type: 'string', pattern: '^[a-zA-Z0-9_-]{8,100}$' }
+      }
+    } } }
+  },
+  '404': responseError
+};
 const document = `${JSON.stringify(spec, null, 2)}\n`;
 const methodLabels = { get: 'GET', post: 'POST', put: 'PUT', patch: 'PATCH', delete: 'DELETE', head: 'HEAD', options: 'OPTIONS' };
 const catalogRows = [];

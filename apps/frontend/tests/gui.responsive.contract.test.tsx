@@ -353,7 +353,7 @@ describe('GUI responsive contract', () => {
       </TemaProvider>
     );
 
-    expect(await screen.findByText(/Panel de Negocio EvaluaPro/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Panel de Negocio Xadiva Pro/i)).toBeInTheDocument();
     expect(document.querySelector('[data-admin-negocio="true"]')).not.toBeNull();
     expect(screen.getByRole('navigation', { name: /Vistas del panel de negocio/i })).toBeInTheDocument();
   });

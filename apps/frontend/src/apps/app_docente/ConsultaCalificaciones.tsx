@@ -967,7 +967,7 @@ export function ConsultaCalificaciones({
                     {resultado.documentoSha256 && <p className="calificaciones-extra__sha256">SHA-256: {resultado.documentoSha256}</p>}{resultado.origen && <p>Origen: {resultado.origen}</p>}
                   </article>)}
                   {!(filaSeleccionada.resultadosExtraordinarios ?? []).some((resultado) => resultado.claseRegistro === 'externo') && <div role="group" aria-label="Registrar resultado de examen Extra externo" className="calificaciones-consulta__physical-grades">
-                    <h6>Registrar examen Extra externo</h6><p className="nota">Registra la evidencia de un examen que no pertenece a un lote generado en EvaluaPro. No inventes el lote; déjalo vacío si la hoja no lo muestra.</p>
+                    <h6>Registrar examen Extra externo</h6><p className="nota">Registra la evidencia de un examen que no pertenece a un lote generado en Xadiva Pro. No inventes el lote; déjalo vacío si la hoja no lo muestra.</p>
                     <div className="calificaciones-consulta__manual-editors">
                       <div className="calificaciones-consulta__manual-field">
                         <label className="campo" htmlFor={idsResultadoExtraExterno.folio}><span>Folio visible (obligatorio)</span><input id={idsResultadoExtraExterno.folio} required value={resultadoExtraExterno.folio} aria-invalid={erroresResultadoExtraExterno.folio ? 'true' : undefined} aria-describedby={erroresResultadoExtraExterno.folio ? `${idsResultadoExtraExterno.folio}-error` : undefined} onChange={(event) => actualizarCampoResultadoExtraExterno('folio', event.target.value)} /></label>

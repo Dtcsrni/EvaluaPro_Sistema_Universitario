@@ -63,8 +63,8 @@ test('las suites de CI ejecutan una pasada y el gate OMR canónico no se duplica
   assert.match(backendTests, /return runVitest\(args, batch\.name\)/);
   assert.match(backendCoverage, /const batchAttempts = 1/);
   const backend = read('.github/workflows/ci-backend.yml');
-  const gate = backend.match(/- name: Etapa gate OMR canónico[\s\S]*?(?=\n      - name:|$)/)?.[0] ?? '';
-  assert.match(gate, /if: github\.event_name == 'workflow_dispatch'/);
+  assert.match(backend, /npm run test:omr:affected/);
+  assert.doesNotMatch(backend, /npm run test:omr:(canonical|tv4)/);
 });
 
 test('validaciones integrales y publicaciones no se cancelan por un push ordinario', () => {

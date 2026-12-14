@@ -14,6 +14,7 @@ import {
   hashRefreshApi,
   inspeccionarSolicitudApiLocal,
   intercambiarSolicitudApiLocal,
+  leerPermisosApiGuardados,
   normalizarPermisosApi,
   PERMISOS_API_DELEGABLES,
   resolverSolicitudApiLocal
@@ -180,7 +181,7 @@ export async function refrescarTokenApiDelegadoControlador(req: Request, res: Re
   if (!docente?.activo) throw new ErrorAplicacion('DOCENTE_INACTIVO', 'Docente inactivo.', 403);
   const roles = typeof docente.roles === 'string' ? JSON.parse(docente.roles) as string[] : [];
   const disponible = permisosParaRoles(roles);
-  const permisos = normalizarPermisosApi(JSON.parse(credencial.permisos));
+  const permisos = leerPermisosApiGuardados(credencial.permisos);
   const permisosVigentes = permisos.filter((permiso) => disponible.has(permiso));
   if (!permisosVigentes.length) throw new ErrorAplicacion('CREDENCIAL_API_SIN_PERMISOS', 'La cuenta ya no conserva los permisos delegados.', 403);
   const ahora = new Date();
@@ -201,7 +202,7 @@ export async function listarCredencialesApiDocenteControlador(req: SolicitudDoce
   res.setHeader('Cache-Control', 'no-store');
   res.json({ credenciales: credenciales.map((credencial) => ({
     ...credencial,
-    permisos: JSON.parse(credencial.permisos) as string[]
+    permisos: leerPermisosApiGuardados(credencial.permisos)
   })) });
 }
 

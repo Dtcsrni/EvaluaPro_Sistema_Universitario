@@ -3337,7 +3337,7 @@ export class PdfKitRenderer {
       // En continuacion, el primer reactivo usa la izquierda del QR y su
       // panel se baja por separado; no es necesario desperdiciar toda la
       // franja superior solo por la reserva derecha.
-      const yZonaContenido = examen.layout.distribuirEnPaginasObjetivo && !esPrimera && stapleKeepOutZone
+      const yZonaContenido = (examen.layout.distribuirEnPaginasObjetivo || examen.tipoExamen === 'extraordinario') && !esPrimera && stapleKeepOutZone
         ? Math.min(yZonaContenidoBase, stapleKeepOutZone.y - mmAPuntos(2))
         : yZonaContenidoBase;
       const cursorYInicio = snapToGrid(yZonaContenido);

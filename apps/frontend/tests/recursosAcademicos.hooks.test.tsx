@@ -36,11 +36,41 @@ describe('useRecursosAcademicosDocente hook', () => {
     vi.clearAllMocks();
   });
 
+  it('carga materias activas y archivadas desde una sola consulta del catálogo', async () => {
+    vi.mocked(clienteApi.obtener).mockImplementation(async (url: string) => {
+      if (url === '/periodos?activo=todos') return { periodos: [
+        { _id: 'activo-1', nombre: 'Materia activa', activo: true },
+        { _id: 'archivado-1', nombre: 'Materia archivada', activo: false }
+      ] };
+      if (url.startsWith('/alumnos')) return { alumnos: [] };
+      if (url.startsWith('/examenes/plantillas')) return { plantillas: [] };
+      if (url.startsWith('/banco-preguntas')) return { preguntas: [] };
+      return {};
+    });
+
+    const montadoRef = { current: true };
+    const { result } = renderHook(() => useRecursosAcademicosDocente({
+      docente: docenteMock,
+      permisosUI: permisosUIMock,
+      montadoRef
+    }));
+
+    await waitFor(() => {
+      expect(result.current.periodos.map(({ _id }) => _id)).toEqual(['activo-1']);
+      expect(result.current.periodosArchivados.map(({ _id }) => _id)).toEqual(['archivado-1']);
+    });
+
+    expect(clienteApi.obtener).toHaveBeenCalledWith('/periodos?activo=todos');
+    expect(clienteApi.obtener.mock.calls.filter(([url]) => String(url).startsWith('/periodos'))).toHaveLength(1);
+  });
+
   it('carga alumnos, materias activas/archivadas, plantillas y banco cuando el docente está autenticado', async () => {
     vi.mocked(clienteApi.obtener).mockImplementation(async (url: string) => {
       if (url.startsWith('/alumnos')) return { alumnos: [{ _id: 'a1', nombreCompleto: 'Juan Pérez' }] };
-      if (url.startsWith('/periodos?activo=1')) return { periodos: [{ _id: 'p1', nombre: '2026-A', activo: true }] };
-      if (url.startsWith('/periodos?activo=0')) return { periodos: [{ _id: 'p2', nombre: '2025-B', activo: false }] };
+      if (url === '/periodos?activo=todos') return { periodos: [
+        { _id: 'p1', nombre: '2026-A', activo: true },
+        { _id: 'p2', nombre: '2025-B', activo: false }
+      ] };
       if (url.startsWith('/examenes/plantillas')) return { plantillas: [{ _id: 'pl1', nombre: 'Examen 1' }] };
       if (url.startsWith('/banco-preguntas')) return { preguntas: [{ _id: 'pr1', enunciado: '¿Qué es React?' }] };
       return {};
@@ -93,8 +123,7 @@ describe('useRecursosAcademicosDocente hook', () => {
   it('permite refrescar materias y datos manualmente', async () => {
     vi.mocked(clienteApi.obtener).mockImplementation(async (url: string) => {
       if (url.startsWith('/alumnos')) return { alumnos: [] };
-      if (url.startsWith('/periodos?activo=1')) return { periodos: [{ _id: 'p1', nombre: '2026-A', activo: true }] };
-      if (url.startsWith('/periodos?activo=0')) return { periodos: [] };
+      if (url === '/periodos?activo=todos') return { periodos: [{ _id: 'p1', nombre: '2026-A', activo: true }] };
       if (url.startsWith('/examenes/plantillas')) return { plantillas: [] };
       if (url.startsWith('/banco-preguntas')) return { preguntas: [] };
       return {};
@@ -116,7 +145,7 @@ describe('useRecursosAcademicosDocente hook', () => {
 
     // Cambiar mock
     vi.mocked(clienteApi.obtener).mockImplementation(async (url: string) => {
-      if (url.startsWith('/periodos?activo=1')) {
+      if (url === '/periodos?activo=todos') {
         return {
           periodos: [
             { _id: 'p1', nombre: '2026-A', activo: true },
@@ -124,7 +153,6 @@ describe('useRecursosAcademicosDocente hook', () => {
           ]
         };
       }
-      if (url.startsWith('/periodos?activo=0')) return { periodos: [] };
       return { alumnos: [], plantillas: [], preguntas: [] };
     });
 
@@ -136,13 +164,12 @@ describe('useRecursosAcademicosDocente hook', () => {
   });
 
   it('distingue un catálogo de materias vacío de un fallo de carga y se recupera al reintentar', async () => {
-    let fallaCargaActivas = true;
+    let fallaCargaCatalogo = true;
     vi.mocked(clienteApi.obtener).mockImplementation(async (url: string) => {
-      if (url.startsWith('/periodos?activo=1')) {
-        if (fallaCargaActivas) throw new Error('fallo de red');
+      if (url === '/periodos?activo=todos') {
+        if (fallaCargaCatalogo) throw new Error('fallo de red');
         return { periodos: [{ _id: 'p1', nombre: '2026-A', activo: true }] };
       }
-      if (url.startsWith('/periodos?activo=0')) return { periodos: [] };
       if (url.startsWith('/alumnos')) return { alumnos: [] };
       if (url.startsWith('/examenes/plantillas')) return { plantillas: [] };
       if (url.startsWith('/banco-preguntas')) return { preguntas: [] };
@@ -160,12 +187,12 @@ describe('useRecursosAcademicosDocente hook', () => {
 
     await waitFor(() => {
       expect(result.current.errorMaterias).toBe(true);
-      expect(result.current.errorMateriasArchivadas).toBe(false);
+      expect(result.current.errorMateriasArchivadas).toBe(true);
       expect(result.current.cargandoMaterias).toBe(false);
     });
     expect(result.current.periodos).toEqual([]);
 
-    fallaCargaActivas = false;
+    fallaCargaCatalogo = false;
     await act(async () => result.current.refrescarMaterias());
 
     expect(result.current.errorMaterias).toBe(false);
@@ -180,8 +207,7 @@ describe('useRecursosAcademicosDocente hook', () => {
         if (fallaCargaAlumnos) throw new Error('fallo de red');
         return { alumnos: [{ _id: 'a1', nombreCompleto: 'Ana Dummy' }] };
       }
-      if (url.startsWith('/periodos?activo=1')) return { periodos: [{ _id: 'p1', nombre: '2026-A', activo: true }] };
-      if (url.startsWith('/periodos?activo=0')) return { periodos: [] };
+      if (url === '/periodos?activo=todos') return { periodos: [{ _id: 'p1', nombre: '2026-A', activo: true }] };
       if (url.startsWith('/examenes/plantillas')) return { plantillas: [] };
       if (url.startsWith('/banco-preguntas')) return { preguntas: [] };
       return {};
@@ -215,8 +241,7 @@ describe('useRecursosAcademicosDocente hook', () => {
         if (fallaActualizacion) throw new Error('fallo de red');
         return { alumnos: [{ _id: 'a1', nombreCompleto: 'Ana Dummy' }] };
       }
-      if (url.startsWith('/periodos?activo=1')) return { periodos: [] };
-      if (url.startsWith('/periodos?activo=0')) return { periodos: [] };
+      if (url === '/periodos?activo=todos') return { periodos: [] };
       if (url.startsWith('/examenes/plantillas')) return { plantillas: [] };
       if (url.startsWith('/banco-preguntas')) return { preguntas: [] };
       return {};
@@ -242,8 +267,7 @@ describe('useRecursosAcademicosDocente hook', () => {
     let fallaCargaBanco = false;
     vi.mocked(clienteApi.obtener).mockImplementation(async (url: string) => {
       if (url.startsWith('/alumnos')) return { alumnos: [] };
-      if (url.startsWith('/periodos?activo=1')) return { periodos: [] };
-      if (url.startsWith('/periodos?activo=0')) return { periodos: [] };
+      if (url === '/periodos?activo=todos') return { periodos: [] };
       if (url.startsWith('/examenes/plantillas')) return { plantillas: [] };
       if (url.startsWith('/banco-preguntas')) {
         if (fallaCargaBanco) throw new Error('fallo de red');
@@ -278,10 +302,16 @@ describe('useRecursosAcademicosDocente hook', () => {
     expect(result.current.preguntas[0]._id).toBe('pregunta-1');
   });
 
-  it('aísla los errores entre el catálogo activo y el archivo', async () => {
+  it('conserva ambos catálogos y marca ambos errores si falla la consulta unificada', async () => {
+    let fallaCatalogo = false;
     vi.mocked(clienteApi.obtener).mockImplementation(async (url: string) => {
-      if (url.startsWith('/periodos?activo=1')) return { periodos: [] };
-      if (url.startsWith('/periodos?activo=0')) throw new Error('archivo no disponible');
+      if (url === '/periodos?activo=todos') {
+        if (fallaCatalogo) throw new Error('catálogo no disponible');
+        return { periodos: [
+          { _id: 'activo-previo', nombre: 'Materia activa', activo: true },
+          { _id: 'archivado-previo', nombre: 'Materia archivada', activo: false }
+        ] };
+      }
       return {};
     });
 
@@ -292,9 +322,13 @@ describe('useRecursosAcademicosDocente hook', () => {
       montadoRef
     }));
 
-    await waitFor(() => expect(result.current.cargandoMaterias).toBe(false));
-    expect(result.current.errorMaterias).toBe(false);
+    await waitFor(() => expect(result.current.periodosArchivados).toHaveLength(1));
+    fallaCatalogo = true;
+    await act(async () => result.current.refrescarMaterias());
+
+    expect(result.current.errorMaterias).toBe(true);
     expect(result.current.errorMateriasArchivadas).toBe(true);
-    expect(result.current.periodos).toEqual([]);
+    expect(result.current.periodos.map(({ _id }) => _id)).toEqual(['activo-previo']);
+    expect(result.current.periodosArchivados.map(({ _id }) => _id)).toEqual(['archivado-previo']);
   });
 });

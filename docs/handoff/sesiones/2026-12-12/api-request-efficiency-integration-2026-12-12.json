@@ -1,0 +1,205 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "api-request-efficiency-integration-2026-12-12",
+  "status": "final",
+  "generatedAt": "2026-12-12T16:00:12.587Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "OpenAI",
+    "kind": "agente-ia",
+    "channel": "local"
+  },
+  "request": {
+    "summary": "Reducir solicitudes API redundantes integrando los cambios preparados y corregir la cadencia mostrada al docente."
+  },
+  "objective": "Integrar en main controles que reducen lecturas redundantes, espacian el sondeo OMR y muestran el intervalo efectivo del historial, sin instalar ni empaquetar antes de la estabilidad local.",
+  "scope": [
+    "Cliente API frontend",
+    "Sondeo OMR",
+    "Catálogo de materias",
+    "OpenAPI",
+    "Pantalla de sincronización",
+    "SPEC-183"
+  ],
+  "constraints": [
+    "No aumentar la cuota del servidor.",
+    "No instalar, empaquetar ni publicar.",
+    "Conservar cambios ajenos y no agregar archivos ajenos al commit."
+  ],
+  "actions": [
+    {
+      "type": "validation",
+      "summary": "Ejecucion de red_intervalo",
+      "timestamp": "2026-12-12T16:00:12.587Z",
+      "status": "falla"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de frontend_focal",
+      "timestamp": "2026-12-12T16:00:12.587Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de backend_periodos",
+      "timestamp": "2026-12-12T16:00:12.587Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de api_contract",
+      "timestamp": "2026-12-12T16:00:12.587Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de typecheck",
+      "timestamp": "2026-12-12T16:00:12.587Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de wcag",
+      "timestamp": "2026-12-12T16:00:12.587Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de eslint_focal",
+      "timestamp": "2026-12-12T16:00:12.587Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "Ejecucion de diff_check",
+      "timestamp": "2026-12-12T16:00:12.587Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "apps/frontend/src/servicios_api/clienteComun.ts",
+      "apps/frontend/src/servicios_api/clienteApi.ts",
+      "apps/frontend/src/apps/app_docente/AppDocente.tsx",
+      "apps/frontend/src/apps/app_docente/hooks/useEstadoSincronizacion.ts",
+      "apps/frontend/src/apps/app_docente/features/plantillas/hooks/usePlantillasOmrActions.ts",
+      "apps/frontend/src/apps/app_docente/hooks/useRecursosAcademicosDocente.ts",
+      "apps/backend/src/modulos/modulo_alumnos/controladorPeriodos.ts",
+      "docs/specs/SPEC-183_eficiencia_solicitudes_api.spec.md"
+    ],
+    "changed": [
+      "apps/backend/src/modulos/modulo_alumnos/controladorPeriodos.ts",
+      "apps/backend/tests/integracion/periodosBorradoDuplicados.test.ts",
+      "apps/frontend/src/apps/app_docente/features/plantillas/hooks/usePlantillasOmrActions.ts",
+      "apps/frontend/src/apps/app_docente/hooks/useRecursosAcademicosDocente.ts",
+      "apps/frontend/tests/plantillas.hooks.test.tsx",
+      "apps/frontend/tests/recursosAcademicos.hooks.test.tsx",
+      "apps/frontend/src/apps/app_docente/SeccionSincronizacion.tsx",
+      "apps/frontend/src/apps/app_docente/hooks/useEstadoSincronizacion.ts",
+      "apps/frontend/tests/seccionSincronizacion.test.tsx",
+      "docs/specs/SPEC-183_eficiencia_solicitudes_api.spec.md",
+      "scripts/api/generate-openapi.mjs",
+      "scripts/api/openapi.json"
+    ],
+    "artifacts": []
+  },
+  "commands": [
+    {
+      "name": "red_intervalo",
+      "command": "npm --prefix apps/frontend test -- tests/seccionSincronizacion.test.tsx",
+      "status": "falla",
+      "exitCode": 1,
+      "durationMs": 3016,
+      "resultSummary": "Regresión roja esperada: el componente todavía anunciaba 45s.",
+      "timestamp": "2026-12-12T16:00:12.587Z"
+    },
+    {
+      "name": "frontend_focal",
+      "command": "npm --prefix apps/frontend test -- tests/recursosAcademicos.hooks.test.tsx tests/plantillas.hooks.test.tsx tests/seccionSincronizacion.test.tsx tests/useEstadoSincronizacion.test.tsx",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 4510,
+      "resultSummary": "4 archivos, 35/35 pruebas.",
+      "timestamp": "2026-12-12T16:00:12.587Z"
+    },
+    {
+      "name": "backend_periodos",
+      "command": "npm --prefix apps/backend test -- tests/integracion/periodosBorradoDuplicados.test.ts",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 20120,
+      "resultSummary": "1 archivo, 4/4 pruebas.",
+      "timestamp": "2026-12-12T16:00:12.587Z"
+    },
+    {
+      "name": "api_contract",
+      "command": "npm run api:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1044,
+      "resultSummary": "OpenAPI 279 rutas/317 operaciones; lifecycle 82/82.",
+      "timestamp": "2026-12-12T16:00:12.587Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 7682,
+      "resultSummary": "Backend, frontend y portal pasaron.",
+      "timestamp": "2026-12-12T16:00:12.587Z"
+    },
+    {
+      "name": "wcag",
+      "command": "npm run guard:wcag",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 11442,
+      "resultSummary": "103/103 pares de contraste; política y semántica OK.",
+      "timestamp": "2026-12-12T16:00:12.587Z"
+    },
+    {
+      "name": "eslint_focal",
+      "command": "npx eslint [archivos API frontend/backend tocados]",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 8354,
+      "resultSummary": "ESLint focal pasó.",
+      "timestamp": "2026-12-12T16:00:12.587Z"
+    },
+    {
+      "name": "diff_check",
+      "command": "git diff --check && git diff --cached --check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 240,
+      "resultSummary": "Sin errores de whitespace.",
+      "timestamp": "2026-12-12T16:00:12.587Z"
+    }
+  ],
+  "decisions": [
+    "El catálogo activo/archivado usa un solo GET conservando filtro por docente.",
+    "El sondeo de estado OMR usa backoff 5/10/15 segundos y no supera cuatro lecturas por minuto por job tras estabilizarse.",
+    "La etiqueta de sincronización deriva de la constante efectiva de 60 segundos.",
+    "No subir el límite API de 10000 sin evidencia de 429; la ventana revisada no observó 429."
+  ],
+  "assumptions": [],
+  "risks": [
+    "La UI local instalada aún presenta 45s; las correcciones de source no están instaladas.",
+    "La comparación E2E previa se cita en un handoff, pero el artefacto results-13060 y los logs fuente no están disponibles en este checkout; esos números no se tratan como gate reproducible.",
+    "La restauración de datos de backup se validó, pero el arranque completo de la copia aislada sigue sin probarse."
+  ],
+  "nextStep": "Integrar selectivamente los cambios validados en main, resolver el respaldo restaurable de runtime en aislamiento y no actualizar Tezkatli hasta que el candidato local pase los gates de estabilidad.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": ".",
+    "branch": "main",
+    "commit": "d3646d4a801475606c511a2209af5b2ad1023bcf",
+    "workingTreeStatus": "Pre-existing staged API request work plus this session changes; unrelated untracked files preserved."
+  }
+}

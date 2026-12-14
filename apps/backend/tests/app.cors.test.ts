@@ -16,6 +16,8 @@ describe('CORS del backend', () => {
 
     expect(respuesta.headers['access-control-allow-origin']).toBe(origenPermitido);
     expect(respuesta.headers['access-control-allow-credentials']).toBe('true');
+    expect(respuesta.headers['access-control-expose-headers']).toContain('X-EvaluaPro-PDF-SHA256');
+    expect(respuesta.headers['access-control-expose-headers']).toContain('X-EvaluaPro-PDF-Pages');
     expect(respuesta.headers['access-control-expose-headers']).toContain('X-EvaluaPro-ZIP-SHA256');
   });
 

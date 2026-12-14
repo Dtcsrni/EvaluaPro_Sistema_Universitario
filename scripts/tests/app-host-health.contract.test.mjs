@@ -13,9 +13,21 @@ const accountSection = fs.readFileSync(path.join(root, 'apps', 'frontend', 'src'
 
 test('AppHost no declara lista la ventana si solo responde el servidor web', () => {
   assert.match(source, /apiHealthUrl\s*=\s*"http:\/\/127\.0\.0\.1:4000\/api\/salud"/);
-  assert.match(source, /ProbePortAsync\(webHealthUrl\)\s*&&\s*await ProbePortAsync\(apiHealthUrl\)/);
+  assert.match(source, /Task\.WhenAll\(ProbePortAsync\(webHealthUrl\), ProbePortAsync\(apiHealthUrl\)\)/);
+  assert.match(source, /return results\[0\] && results\[1\];/);
+  assert.equal(source.match(/await ServicesRespondAsync\(webHealthUrl, apiHealthUrl\)/g)?.length, 2);
+  assert.match(source, /await ServicesRespondAsync\(webHealthUrl, apiHealthUrl\) &&\s*dashboardProcess != null && await VerifyDashboardIdentityAsync/);
   assert.match(source, /RequestDashboardReconcileAsync/);
   assert.match(source, /api\/lifecycle\/reconcile/);
+});
+
+test('El inicio distingue comprobación, recuperación y apertura en Xadiva Pro', () => {
+  const xaml = fs.readFileSync(path.join(root, 'packaging/app-host/MainWindow.xaml'), 'utf8');
+  assert.match(xaml, /Title="Xadiva Pro · Plataforma docente"/);
+  assert.match(xaml, /Text="Xadiva Pro"/);
+  for (const phase of ['Comprobando', 'Iniciando', 'Restableciendo', 'Abriendo']) {
+    assert.ok(source.includes('SplashStatusTextBlock.Text = "' + phase));
+  }
 });
 
 test('AppHost tolera arranque frío acotado y conserva el diagnóstico de timeout', () => {
@@ -89,4 +101,16 @@ test('el cierre limpia servicios antes de volver al Dispatcher y no reentra al c
   assert.match(closing, /stopped = await ShutdownServicesAsync\(\)/);
   assert.match(closing, /shutdownCompleted = true;\s*closeAuthorized = true;[\s\S]*Dispatcher\.BeginInvoke\(new Action\(\(\) => System\.Windows\.Application\.Current\.Shutdown\(\)\)\)/);
   assert.doesNotMatch(closing, /await ShutdownServicesAsync\(\);\s*Close\(\);/);
+});
+
+test('SPEC-187 distingue los errores de arranque y permite reintentar por teclado', () => {
+  const xaml = fs.readFileSync(path.join(root, 'packaging/app-host/MainWindow.xaml'), 'utf8');
+  for (const code of ['INICIO-01', 'INICIO-02', 'INICIO-03']) {
+    assert.ok(source.includes('ShowError("' + code + '",'));
+  }
+  assert.doesNotMatch(source, /ShowError\([^;]*ex\.Message/);
+  assert.match(source, /ErrorOverlay\.Visibility = Visibility\.Visible;\s*if \(IsActive\) RetryButton\.Focus\(\)/);
+  assert.match(xaml, /x:Name="RetryButton"[^>]+Click="RetryButton_Click"/);
+  assert.match(xaml, /Property="IsKeyboardFocused"/);
+  assert.match(source, /RetryButton_Click\([^)]*\)\s*\{\s*await StartApplicationFlowAsync\(\);/);
 });

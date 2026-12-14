@@ -375,7 +375,7 @@ export function PlantillasGenerados({
                         <div className="item-title">Paquete: {pkg.loteId}</div>
                         <div className="item-meta">
                           <span>Total: {pkg.total} folios</span>
-                          <span title="Cuenta exámenes incluidos en PDF o ZIP respondidos por EvaluaPro; no confirma que el navegador guardó el archivo.">Exámenes con descarga registrada: {pkg.descargados}/{pkg.total}</span>
+                          <span title="Cuenta exámenes incluidos en PDF o ZIP respondidos por Xadiva Pro; no confirma que el navegador guardó el archivo.">Exámenes con descarga registrada: {pkg.descargados}/{pkg.total}</span>
                           <span>Fecha: {formatearFechaHora(pkg.generadoEn)}</span>
                         </div>
                       </div>

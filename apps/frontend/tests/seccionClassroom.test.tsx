@@ -96,8 +96,8 @@ describe('SeccionClassroom: conexión y estado', () => {
     const abrir = vi.spyOn(window, 'open').mockImplementation(() => null);
     renderSeccion();
 
-    expect(await screen.findByText(/Autoriza con la misma cuenta que usas en EvaluaPro/)).toBeInTheDocument();
-    expect(screen.getByText('Cuenta de inicio en EvaluaPro')).toBeInTheDocument();
+    expect(await screen.findByText(/Autoriza con la misma cuenta que usas en Xadiva Pro/)).toBeInTheDocument();
+    expect(screen.getByText('Cuenta de inicio en Xadiva Pro')).toBeInTheDocument();
     expect(screen.getByText('docente@example.test')).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Conectar Google Classroom' }));
     const enlace = await screen.findByRole('link', { name: /Continuar con Google.*pestaña nueva/i });
@@ -321,7 +321,7 @@ describe('GuiaClassroomVisual', () => {
 
     expect(screen.getByRole('region', { name: 'Ayuda: Sincronización con Google Classroom' })).toBeInTheDocument();
     expect(screen.getByText(/cursos, temas, listas de alumnos y actividades de Classroom/i)).toBeInTheDocument();
-    expect(screen.getByText(/asigna cada estudiante a su registro de EvaluaPro; después guarda las vinculaciones del periodo/i)).toBeInTheDocument();
+    expect(screen.getByText(/asigna cada estudiante a su registro de Xadiva Pro; después guarda las vinculaciones del periodo/i)).toBeInTheDocument();
     expect(screen.getByText('Asignación manual')).toBeInTheDocument();
     expect(screen.queryByText(/AES-256|Google SSO|Token Cifrado/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/autovinculación instantánea|Auto-match 1 Clic/i)).not.toBeInTheDocument();

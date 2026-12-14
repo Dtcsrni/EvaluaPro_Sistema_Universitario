@@ -762,3 +762,48 @@ test('el build candidato y QA caben en la ventana del gate estable previo a publ
   assert.match(stableGate, /run-id:\s*\$\{\{ steps\.candidate\.outputs\.installer_run_id \}\}/);
   assert.doesNotMatch(stableGate.slice(0, stableGate.indexOf('validate-stable-promotion.mjs')), /gh release download/);
 });
+
+test('Burn omite únicamente la restauración forzada del Hub anterior en el upgrade MSI local', () => {
+  const start = bootstrapper.indexOf('protected override void OnPlanRestoreRelatedBundle(');
+  assert.ok(start >= 0);
+  const handler = bootstrapper.slice(start, bootstrapper.indexOf('\n    protected override void ', start + 1));
+  for (const condition of [
+    'args.State == RequestState.ForcePresent', 'currentOperation == "install"',
+    'ResolveRequestedFlavorId() == "docente-local"', 'installationExistedBeforeOperation',
+    '!msiInstalled', 'upgradeProducts.Count == 1', 'olderBundleCodes.Count == 1',
+    'olderBundleCodes.Contains(args.BundleCode)'
+  ]) {
+    assert.ok(handler.includes(condition) && handler.indexOf(condition) < handler.indexOf('args.State = RequestState.None;'), condition);
+  }
+  assert.doesNotMatch(handler, /args\.State = RequestState\.(Absent|ForceAbsent)/);
+});
+
+test('SPEC-184 REQ-003: el manifiesto nativo exige el verificador y rechaza otros PS1 y VBS', { skip: process.platform !== 'win32' }, () => {
+  const start = e2e.indexOf('$requiredCriticalPaths = if ($isLegacyBaseline)');
+  const end = e2e.indexOf('$buildAligned = $isLegacyBaseline', start);
+  assert.ok(start >= 0 && end > start);
+  const command = String.raw`
+    $ErrorActionPreference = 'Stop'
+    function Test-ManifestPaths($paths, $isLegacyBaseline) {
+      $critical = @($paths | ForEach-Object { [pscustomobject]@{ path = $_; exists = $true } })
+      ${e2e.slice(start, end)}
+      return ($hasRequiredCritical -and $hasNoLegacyCritical)
+    }
+    $isLegacyBaseline = $false
+    ${e2e.slice(start, e2e.indexOf('$missingCritical =', start))}
+    $native = @($requiredCriticalPaths | ForEach-Object { $_.Replace('\','/') })
+    if (!(Test-ManifestPaths $native $false)) { throw 'rechazo del manifiesto nativo' }
+    $withoutVerifier = @($native | Where-Object { $_ -ne 'scripts/verify-update-installer-signature.ps1' })
+    if (Test-ManifestPaths $withoutVerifier $false) { throw 'verificador ausente' }
+    foreach ($extra in 'scripts/launcher-tray.ps1','scripts/legacy.VBS','other/verify-update-installer-signature.ps1') {
+      if (Test-ManifestPaths ($native + $extra) $false) { throw $extra }
+    }
+    $isLegacyBaseline = $true
+    ${e2e.slice(start, e2e.indexOf('$missingCritical =', start))}
+    if (!(Test-ManifestPaths $requiredCriticalPaths $true)) { throw 'rechazo de la base anterior' }
+  `;
+  const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
+    windowsHide: true, encoding: 'utf8', timeout: 15000
+  });
+  assert.equal(result.status, 0, result.stderr || result.error?.message);
+});

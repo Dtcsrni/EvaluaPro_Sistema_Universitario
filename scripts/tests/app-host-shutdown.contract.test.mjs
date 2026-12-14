@@ -170,7 +170,7 @@ test('el App Host omite candidatos obsoletos y busca un Hub local registrado por
 });
 
 test('el host adopta servicios sanos antes del retorno temprano y solo si coinciden con la instalación', () => {
-  assert.match(hostSource, /await TryAdoptDashboardAsync\(dashboardPort\);[\s\S]*?var webResponds = await ProbePortAsync\(webHealthUrl\);[\s\S]*?var apiResponds = await ProbePortAsync\(apiHealthUrl\);[\s\S]*?if \(webResponds && apiResponds\)/);
+  assert.match(hostSource, /await TryAdoptDashboardAsync\(dashboardPort\);[\s\S]*?if \(await ServicesRespondAsync\(webHealthUrl, apiHealthUrl\)\)/);
   assert.match(hostSource, /lockRoot\.TryGetProperty\("pid"/);
   assert.match(hostSource, /lockPort != dashboardPort/);
   assert.match(hostSource, /PathsEqual\(statusRoot, appRoot\)/);

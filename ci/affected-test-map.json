@@ -15,6 +15,8 @@
     },
     "coverage_runner": {
       "paths": [
+        "scripts/testing/omr-impact.mjs",
+        "scripts/tests/omr-impact.test.mjs",
         "scripts/testing/run-backend-test-batches.mjs",
         "scripts/testing/run-backend-coverage-batches.mjs",
         "scripts/testing/source-tree-identity.mjs",
@@ -30,14 +32,10 @@
     "backend_omr": {
       "paths": [
         "apps/backend/src/modulos/modulo_escaneo_omr/**",
-        "apps/backend/tests/**/*omr*",
-        "apps/backend/tests/archivoTemporalOmr.test.ts",
-        "apps/backend/tests/integracion/qrEscaneoOmr.test.ts",
-        "apps/backend/tests/integracion/omrJobsWorkflow.test.ts",
-        "omr_samples_tv*/**"
+        "apps/backend/src/**/*Omr*.ts"
       ],
       "commands": [
-        "npm run test:omr:canonical:gate:ci"
+        "npm run test:omr:affected"
       ]
     },
     "backend_docente_flow": {
@@ -149,7 +147,19 @@
     "installer": {
       "paths": [
         "scripts/installer-burn/**",
+        "scripts/release-trust.json",
+        "scripts/release-integrity.mjs",
+        "scripts/verify-update-installer-signature.ps1",
+        "scripts/prepare-installer-release.ps1",
+        "scripts/signing/**",
+        "scripts/ci/trust-release-signing-certificate.ps1",
+        "scripts/tests/private-pki.ps1",
         "scripts/build-msi.ps1",
+        "scripts/generate-installation-manifest.ps1",
+        "scripts/testing/e2e-sandbox.mjs",
+        "scripts/dashboard-refresh-policy.mjs",
+        "scripts/dashboard.html",
+        "scripts/launcher-dashboard.mjs",
         "scripts/generate-installer-hashes.ps1",
         "scripts/generate-installer-release-manifest.ps1",
         "scripts/sign-installer-artifacts.ps1",
@@ -171,12 +181,16 @@
       ],
       "commands": [
         "npm run test:installer-hub:contract",
+        "npm run test:release:integrity",
+        "npm run test:signing:pki",
         "npm run test:wix:policy"
       ]
     },
     "updater": {
       "paths": [
         "scripts/update-manager.mjs",
+        "scripts/dashboard-refresh-policy.mjs",
+        "scripts/dashboard.html",
         "scripts/launcher-dashboard.mjs",
         "scripts/launcher-tray.ps1",
         "scripts/tests/update-manager.test.mjs",
@@ -184,7 +198,8 @@
         "scripts/tests/tray-update-action.test.mjs"
       ],
       "commands": [
-        "npm run test:update"
+        "npm run test:update",
+        "npm run test:dashboard:refresh"
       ]
     },
     "release": {
@@ -278,6 +293,7 @@
     "docs": {
       "paths": [
         "docs/**",
+        "scripts/api/RESOURCE_LIFECYCLE.md",
         "scripts/sdd-audit.mjs",
         "scripts/tests/sdd-audit.test.mjs"
       ],

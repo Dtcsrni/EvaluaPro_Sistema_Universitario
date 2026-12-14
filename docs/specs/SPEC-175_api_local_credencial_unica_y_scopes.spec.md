@@ -57,6 +57,8 @@ sigue siendo obligatoria para cualquier permiso nuevo.
   delegación. El token no obtiene scopes por sí mismo: toda ampliación sigue
   requiriendo una solicitud PKCE vigente y aprobación autenticada del docente.
 
+- **REQ-007:** Al renovar o usar credenciales históricas, limitar los permisos almacenados al catálogo delegable actual. Rechazar listas malformadas o sin permisos vigentes sin error 500 ni ampliación de privilegios. Las autorizaciones nuevas conservan la validación estricta.
+
 ## Criterios de Aceptación
 
 - **AC-001 (REQ-001):** GET del catálogo funciona sin Bearer, devuelve el scope
@@ -77,6 +79,8 @@ sigue siendo obligatoria para cualquier permiso nuevo.
 - **AC-006 (REQ-006):** La prueba comprueba que no existe autoaprobación ni scope
   de administración de cuenta en el catálogo.
 
+- **AC-007 (REQ-007):** Una credencial mixta conserva solo permisos admitidos. Si ninguno sigue vigente, la renovación devuelve 403 sin prolongar la vigencia.
+
 ## Matriz de Trazabilidad
 
 | Requisito | Pruebas locales | Validación externa |
@@ -86,6 +90,7 @@ sigue siendo obligatoria para cualquier permiso nuevo.
 | REQ-003 | `apps/backend/tests/integracion/autenticacionApiBootstrap.test.ts` | Reautorización local docente, si está disponible |
 | REQ-004 | `apps/backend/tests/integracion/autenticacionApiBootstrap.test.ts`; `apps/frontend/tests/gestionApiLocal.test.tsx` | Ninguna |
 | REQ-005 | `apps/backend/tests/integracion/autenticacionApiBootstrap.test.ts` | Ninguna |
+| REQ-007 | `apps/backend/tests/integracion/autenticacionApiBootstrap.test.ts` | Renovación con permisos retirados y datos inválidos |
 
 ## Límites
 

@@ -128,6 +128,19 @@ function Invoke-PostInstallVerification {
         (Join-Path $effectiveDir 'logs\installation.manifest.json')
       )
       if ($installedVersion -ge [version]'1.2.32') { $requiredFiles += (Join-Path $effectiveDir 'scripts\native-process-log.mjs') }
+      if ($installedVersion -ge [version]'1.2.34') {
+        $requiredFiles += @(
+          'scripts\testing\e2e-sandbox.mjs',
+          'scripts\release-integrity.mjs',
+          'scripts\release-trust.json',
+          'scripts\verify-update-installer-signature.ps1',
+          'scripts\dashboard-refresh-policy.mjs',
+          'scripts\runtime-profiles.mjs',
+          'scripts\update-manager.mjs',
+          'scripts\dashboard.html',
+          'scripts\launcher-dashboard.mjs'
+        ) | ForEach-Object { Join-Path $effectiveDir $_ }
+      }
       if ($installedVersion -ge [version]'1.2.33') { $requiredFiles += (Join-Path $effectiveDir 'config\build-info.json') }
     } else {
       $requiredFiles = @(

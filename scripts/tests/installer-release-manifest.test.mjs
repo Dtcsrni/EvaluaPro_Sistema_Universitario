@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { generateKeyPairSync } from 'node:crypto';
+import { signManifest } from '../release-integrity.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -98,14 +100,25 @@ test('el manifiesto rechaza una versión, SHA o flavor distinto al candidato', (
 test('el CLI valida el manifiesto BOM y rechaza versiones o JSON inválidos', () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluapro-installer-manifest-cli-'));
   const manifestPath = path.join(tempDir, 'EvaluaPro-release-manifest.json');
-  const scriptPath = fileURLToPath(new URL('../release/installer-release-manifest.mjs', import.meta.url));
+  const scriptPath = path.join(tempDir, 'release', 'installer-release-manifest.mjs');
+  fs.mkdirSync(path.dirname(scriptPath));
+  fs.copyFileSync(fileURLToPath(new URL('../release/installer-release-manifest.mjs', import.meta.url)), scriptPath);
+  fs.copyFileSync(fileURLToPath(new URL('../release-integrity.mjs', import.meta.url)), path.join(tempDir, 'release-integrity.mjs'));
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+  const policy = { minimum: '1.2.8', revoked: [], keys: [publicKey.export({ type: 'spki', format: 'der' }).toString('base64')] };
+  fs.writeFileSync(path.join(tempDir, 'release-trust.json'), JSON.stringify(policy));
+  const name = 'EvaluaPro-InstallerHub-docente-local-v1.2.8.exe';
+  const signed = signManifest({
+    ...MANIFEST, artifacts: [{ name, signed: true, sha256: 'b'.repeat(64) }],
+    flavors: [{ ...MANIFEST.flavors[0], assetName: name, sha256AssetName: name + '.sha256' }]
+  }, privateKey, policy);
   const env = {
     ...process.env,
     TARGET_VERSION: '1.2.8',
     SOURCE_SHA
   };
   try {
-    fs.writeFileSync(manifestPath, Buffer.from(`\uFEFF${JSON_TEXT}`, 'utf8'));
+    fs.writeFileSync(manifestPath, Buffer.from(`\uFEFF${JSON.stringify(signed)}`, 'utf8'));
     const success = spawnSync(process.execPath, [scriptPath, `--manifest=${manifestPath}`], { encoding: 'utf8', env });
     assert.equal(success.status, 0, success.stderr);
     assert.match(success.stdout, /hub=1\.2\.8, app=1\.2\.8, flavor=docente-local/);

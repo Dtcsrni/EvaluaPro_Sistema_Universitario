@@ -60,7 +60,7 @@ describe('version info helpers', () => {
 
     render(<VersionInfoPage />);
 
-    expect(await screen.findByText(/EvaluaPro · Portal Alumno/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Xadiva Pro · Portal Alumno/i)).toBeInTheDocument();
     expect(await screen.findByText('1.0.0')).toBeInTheDocument();
     expect(screen.getByText(/Versión técnica 1\.0\.0/i)).toBeInTheDocument();
     expect(await screen.findByText('Sin tecnologías registradas.')).toBeInTheDocument();

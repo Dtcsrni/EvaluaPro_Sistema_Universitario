@@ -13,6 +13,7 @@ import { generarPdfExamen } from '../../servicioGeneracionPdf.js';
 import { generarVariante, type PreguntaBase } from '../../servicioVariantes.js';
 import { resolverNumeroPaginasPlantilla } from '../../domain/resolverNumeroPaginasPlantilla.js';
 import { resolverOmrTemplateId } from '../../domain/templateCanonico.js';
+import { esPoolTematicoDeReactivos } from '../../domain/politicaCapacidadReactivos.js';
 import { guardarPreviewArchivadoValidado } from '../../domain/previewArchivado.js';
 import { obtenerPlantillaDocente } from '../../shared/controladorGeneracionPdfShared.js';
 import {
@@ -375,7 +376,8 @@ async function resolverContextoPreview(docenteId: unknown, plantillaId: string) 
   const bookletConfig = {
     ...(plantilla.bookletConfig ?? {}),
     targetPages: numeroPaginas,
-    distribuirEnPaginasObjetivo: !esExtraordinarioArchivado,
+    // La vista previa debe ocupar las mismas caras que el lote incluso con un banco corto.
+    distribuirEnPaginasObjetivo: true,
     autoFitPages: layoutValidado ? false : true,
     autoFitTypography: layoutValidado ? false : true,
     fontScale: layoutValidado?.fontScale ?? 1,
@@ -498,7 +500,6 @@ export async function previsualizarPlantillaUseCase(params: {
     omrTemplateId: contexto.omrTemplateId,
     bookletConfig: {
       ...contexto.bookletConfig,
-      distribuirEnPaginasObjetivo: !contexto.esExtraordinarioArchivado || contexto.bookletConfig.distribuirEnPaginasObjetivo === true,
       enforcePageBudget: !contexto.esExtraordinarioArchivado,
       allowCapacityProbe: !contexto.esExtraordinarioArchivado
     },
@@ -522,21 +523,6 @@ export async function previsualizarPlantillaUseCase(params: {
     guardarPreviewExtraordinarioMaximo(clavePreviewContexto(contexto), previewResultado);
   }
 
-  if (!contexto.esExtraordinarioArchivado && previewResultado.paginas.length === contexto.numeroPaginas && previewResultado.mapaOmr.paginas.some((pagina) => pagina.preguntas.length > 0)) {
-    await guardarLayoutValidadoPlantilla({
-      plantillaId: String(contexto.plantilla._id),
-      bookletConfig: contexto.plantilla.bookletConfig,
-      fontScale: previewResultado.fontScaleAplicada,
-      lineSpacing: previewResultado.lineSpacingAplicado,
-      preguntasFingerprint: construirFingerprintPreguntasPreview(contexto.preguntasDb),
-      layoutFingerprint: contexto.layoutFingerprint,
-      numeroPaginas: contexto.numeroPaginas,
-      totalPreguntas: contexto.preguntasBase.length,
-      temas: contexto.temas,
-      blueprint: await construirBlueprintPlantilla(contexto.preguntasDb, { legacyOnly: contexto.periodo?.activo === false })
-    });
-  }
-
   const { paginas, metricasPaginas, mapaOmr, preguntasRestantes } = previewResultado;
   const porId = new Map<string, (typeof contexto.preguntasCandidatas)[number]>();
   for (const pregunta of contexto.preguntasCandidatas) porId.set(pregunta.id, pregunta);
@@ -551,6 +537,23 @@ export async function previsualizarPlantillaUseCase(params: {
     : extraerPreguntasUsadasMapaOmr(mapaOmr as never);
   ordenadas = ordenadas.filter((pregunta) => preguntasUsadasIds.has(String(pregunta.id)));
   const totalUsados = preguntasUsadasIds.size;
+  const omisionesPorCapacidadPermitidas = contexto.esExtraordinarioArchivado || esPoolTematicoDeReactivos(contexto.plantilla);
+  const conjuntoCompletoEnPreview = (preguntasRestantes ?? 0) === 0 && totalUsados === totalDisponibles;
+  if (!contexto.esExtraordinarioArchivado && paginas.length === contexto.numeroPaginas && mapaOmr.paginas.some((pagina) => pagina.preguntas.length > 0)
+    && (omisionesPorCapacidadPermitidas || conjuntoCompletoEnPreview)) {
+    await guardarLayoutValidadoPlantilla({
+      plantillaId: String(contexto.plantilla._id),
+      bookletConfig: contexto.plantilla.bookletConfig,
+      fontScale: previewResultado.fontScaleAplicada,
+      lineSpacing: previewResultado.lineSpacingAplicado,
+      preguntasFingerprint: construirFingerprintPreguntasPreview(contexto.preguntasDb),
+      layoutFingerprint: contexto.layoutFingerprint,
+      numeroPaginas: contexto.numeroPaginas,
+      totalPreguntas: contexto.preguntasBase.length,
+      temas: contexto.temas,
+      blueprint: await construirBlueprintPlantilla(contexto.preguntasDb, { legacyOnly: contexto.periodo?.activo === false })
+    });
+  }
   const metricasPaginasSeguras = Array.isArray(metricasPaginas) ? metricasPaginas : [];
   const ultima = metricasPaginasSeguras[metricasPaginasSeguras.length - 1];
   const fraccionVaciaUltimaPagina = Number(ultima?.fraccionVacia ?? 0);
@@ -575,12 +578,14 @@ export async function previsualizarPlantillaUseCase(params: {
   if ((preguntasRestantes ?? 0) > 0) {
     advertencias.push(contexto.esExtraordinarioArchivado
       ? `Hay ${Math.max(0, totalDisponibles - totalUsados)} pregunta(s) que no caben en las ${contexto.numeroPaginas} páginas configuradas; la vista previa conserva las que sí caben con tipografía legible.`
-      : `La vista previa muestra ${totalUsados} de ${totalDisponibles} reactivos dentro del presupuesto fijo de ${contexto.numeroPaginas} páginas. El lote seleccionará por alumno los reactivos que quepan y guardará el mapa exacto de cada examen.`);
+      : omisionesPorCapacidadPermitidas
+        ? `La vista previa muestra ${totalUsados} de ${totalDisponibles} reactivos del pool temático dentro del presupuesto de ${contexto.numeroPaginas} páginas. El mapa exacto de cada examen identifica los reactivos incluidos.`
+        : `El conjunto fijo contiene ${totalDisponibles} reactivos, pero solo caben ${totalUsados} en ${contexto.numeroPaginas} páginas. Ajusta la selección o la plantilla; este preview no se confirma.`);
   }
 
   return {
     plantillaId: String(contexto.plantilla._id),
-    layoutConfirmado: totalUsados > 0 && paginasParaPreview.length === contexto.numeroPaginas,
+    layoutConfirmado: totalUsados > 0 && paginasParaPreview.length === contexto.numeroPaginas && (omisionesPorCapacidadPermitidas || conjuntoCompletoEnPreview),
     numeroPaginas: contexto.numeroPaginas,
     numeroPaginasConfiguradas: contexto.numeroPaginas,
     totalDisponibles,
@@ -661,7 +666,6 @@ export async function previsualizarPlantillaPdfUseCase(params: {
     omrTemplateId: contexto.omrTemplateId,
     bookletConfig: {
       ...contexto.bookletConfig,
-      distribuirEnPaginasObjetivo: !contexto.esExtraordinarioArchivado || contexto.bookletConfig.distribuirEnPaginasObjetivo === true,
       enforcePageBudget: !contexto.esExtraordinarioArchivado,
       allowCapacityProbe: !contexto.esExtraordinarioArchivado
     },
@@ -690,15 +694,22 @@ export async function previsualizarPlantillaPdfUseCase(params: {
     ? extraerPreguntasHastaPagina(previewResultado.mapaOmr, contexto.numeroPaginas)
     : extraerPreguntasUsadasMapaOmr(previewResultado.mapaOmr as never);
   const preguntasSeleccionadas = contexto.preguntasDb.filter((pregunta) => preguntasUsadasIds.has(String(pregunta.id)));
-  // Una plantilla activa puede tener más reactivos de los que caben en una
-  // variante. El generador selecciona por examen los que caben; el preview
-  // confirma el presupuesto físico y el banco completo como blueprint aunque
-  // informe reactivos omitidos por capacidad.
+  const omisionesPorCapacidadPermitidas = contexto.esExtraordinarioArchivado || esPoolTematicoDeReactivos(contexto.plantilla);
+  const conjuntoCompletoEnPreview = (previewResultado.preguntasRestantes ?? 0) === 0 && preguntasSeleccionadas.length === contexto.preguntasDb.length;
+  if (!omisionesPorCapacidadPermitidas && !conjuntoCompletoEnPreview) {
+    throw new ErrorAplicacion(
+      'CONJUNTO_FIJO_NO_CABE',
+      `El conjunto fijo contiene ${contexto.preguntasDb.length} reactivos, pero solo caben ${preguntasSeleccionadas.length} en ${contexto.numeroPaginas} páginas. Ajusta la selección o la plantilla; no se devuelve un PDF parcial.`,
+      409,
+      { reactivosDisponibles: contexto.preguntasDb.length, reactivosQueCaben: preguntasSeleccionadas.length, numeroPaginas: contexto.numeroPaginas }
+    );
+  }
   const vistaPreviaUsable = contexto.esExtraordinarioArchivado
     ? preguntasSeleccionadas.length > 0 && paginasParaPdf.length === contexto.numeroPaginas
     : preguntasSeleccionadas.length > 0 &&
       previewResultado.paginas.length === contexto.numeroPaginas &&
-      previewResultado.paginas.length <= contexto.numeroPaginas;
+      previewResultado.paginas.length <= contexto.numeroPaginas &&
+      (omisionesPorCapacidadPermitidas || conjuntoCompletoEnPreview);
   if (vistaPreviaUsable) {
     const preguntasBlueprint = contexto.esExtraordinarioArchivado ? preguntasSeleccionadas : contexto.preguntasDb;
     const blueprint = await construirBlueprintPlantilla(preguntasBlueprint, { legacyOnly: contexto.periodo?.activo === false });

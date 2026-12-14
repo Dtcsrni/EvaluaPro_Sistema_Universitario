@@ -793,7 +793,7 @@ describe('SeccionCalificaciones manual selector', () => {
 
     await user.click(screen.getByRole('button', { name: /Reportes y exportación/i }));
     expect(screen.getByText(/revisa cada examen pregunta por pregunta.*clave y variante/i)).toBeInTheDocument();
-    expect(screen.getByText(/esta exportación utiliza únicamente calificaciones persistidas en EvaluaPro/i)).toBeInTheDocument();
+    expect(screen.getByText(/esta exportación utiliza únicamente calificaciones persistidas en Xadiva Pro/i)).toBeInTheDocument();
     const entrada = screen.getByLabelText(/Plantilla XLSX del curso/i) as HTMLInputElement;
     await user.upload(entrada, new File(['plantilla'], 'lista.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     await user.click(screen.getByRole('button', { name: /Revisar lista/i }));

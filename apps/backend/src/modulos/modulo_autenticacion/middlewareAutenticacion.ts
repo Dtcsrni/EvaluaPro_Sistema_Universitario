@@ -5,6 +5,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { ErrorAplicacion } from '../../compartido/errores/errorAplicacion.js';
 import { normalizarRoles } from '../../infraestructura/seguridad/rbac.js';
 import { prisma } from '../../infraestructura/baseDatos/sqlite.js';
+import { leerPermisosApiGuardados } from './servicioApiDelegado.js';
 import { verificarTokenDocente } from './servicioTokens.js';
 
 export type SolicitudDocente = Request & { docenteId?: string; docenteRoles?: string[]; docentePermisosApi?: string[]; apiCredentialId?: string };
@@ -120,7 +121,7 @@ export async function requerirDocente(req: SolicitudDocente, _res: Response, nex
         next(new ErrorAplicacion('NO_AUTORIZADO', 'Credencial API revocada o expirada', 401));
         return;
       }
-      apiPermisos = JSON.parse(credencial.permisos) as string[];
+      apiPermisos = leerPermisosApiGuardados(credencial.permisos);
       if (!rutaPermitidaParaApiDelegada(req, new Set(apiPermisos))) {
         next(new ErrorAplicacion('NO_AUTORIZADO', 'La credencial API no permite esta ruta', 403));
         return;

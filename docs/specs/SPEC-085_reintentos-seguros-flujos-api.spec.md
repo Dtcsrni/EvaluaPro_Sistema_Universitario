@@ -1,8 +1,8 @@
 ---
 id: SPEC-085
 titulo: Reintentos seguros de operaciones API en flujos docentes
-version: 1.0.0
-fecha: 2026-10-11
+version: 1.3.0
+fecha: 2026-12-08
 autor: Codex
 modulo: cliente-api-docente
 estado: approved
@@ -22,6 +22,11 @@ El cliente debe conservar la recuperación de lecturas sin volver implícitament
 - REQ-004: Una respuesta incierta de mutación comunica que no se confirmó el resultado y conserva la clave necesaria para que el usuario o flujo consulte/recupere la operación original.
 - REQ-005: La renovación de sesión ante HTTP 401 conserva el contrato actual y no activa reintentos adicionales de mutación que no tengan clave idempotente.
 - REQ-006: El comportamiento de los flujos existentes que ya incluyen claves de solicitud permanece compatible; las operaciones sin soporte de idempotencia pasan a un solo intento automático.
+- REQ-007: El cliente común no reintenta HTTP 429 automáticamente; devuelve el estado al flujo para evitar amplificar la cuota.
+- REQ-008: Los sondeos de versión se espacian a 60 segundos, se suspenden en pestañas ocultas y se ejecutan al volver a primer plano o recuperar conexión.
+- REQ-009: Los perfiles distintos de `docente-local` conservan el default de 5,000 solicitudes por ventana de 15 minutos; todas las cuotas mantienen límites separados para credenciales y renovación.
+- REQ-010: `docente-local` usa por defecto el tope configurable de 10,000 solicitudes por ventana de 15 minutos; otros perfiles conservan 5,000 y las cuotas de credenciales/renovación no cambian.
+- REQ-011: En producción `docente-local`, el launcher carga los cuatro límites API del `.env` instalado como valores autoritativos frente a un supervisor persistente y elimina del proceso hijo los que no estén configurados, para que el backend aplique sus defaults. Otros perfiles no cambian.
 
 ## Criterios de Aceptación
 
@@ -32,6 +37,11 @@ El cliente debe conservar la recuperación de lecturas sin volver implícitament
 - La renovación tras `401` sigue reintentando la misma petición una vez con el token renovado y conserva el límite de intentos configurado.
 - Las pruebas de sesión de asistencia y al menos un flujo existente con `clientRequestId` comprueban ausencia de duplicados bajo reenvío.
 - Las solicitudes `GET` y los contratos del cliente frontend pasan lint, typecheck y pruebas focalizadas.
+- Un `GET` que recibe `429` produce un solo intento automático aunque tenga reintentos configurados; un `503` conserva el reintento GET acotado.
+- Con la app en primer plano, la verificación de versión genera como máximo una solicitud por minuto; en pestañas ocultas no sondea y al volver a primer plano verifica de inmediato.
+- Si el Client ID público ya está en el bundle, la app no consulta capacidades solo para volver a obtenerlo; si falta y la consulta inicial falla, una acción manual o reconexión puede reintentar.
+- `docente-local` anuncia 10,000 solicitudes por ventana por defecto; los demás perfiles mantienen 5,000 y los límites de credenciales y refresh no cambian.
+- Un supervisor con límites API antiguos no cambia los valores efectivos definidos en el `.env` local; si el archivo omite esos valores, el backend aplica sus defaults sin heredar valores obsoletos.
 
 ## Matriz de Trazabilidad
 
@@ -41,6 +51,11 @@ El cliente debe conservar la recuperación de lecturas sin volver implícitament
 | REQ-003, REQ-004 | Clave estable y resultado incierto de mutación | `apps/frontend/tests/clienteComun.test.ts` | Aprobado para TDD/implementación |
 | REQ-003, REQ-006 | Idempotencia del flujo de asistencia | `apps/backend/tests/integracion/asistencia.reglas.test.ts` | Aprobado para TDD/implementación |
 | REQ-006 | Reenvío de flujo existente con clientRequestId | `apps/backend/tests/integracion/plantillasCrudYPreview.test.ts` | Aprobado para TDD/implementación |
+| REQ-007 | Una respuesta 429 no dispara reintentos automáticos | `apps/frontend/tests/clienteComun.test.ts`; `apps/frontend/tests/appDocente.test.tsx` | Validado: 1 solicitud en respuesta 429; 503 conserva reintento GET |
+| REQ-008 | Sondeo de versión limitado y suspendido en segundo plano | `apps/frontend/tests/runtimeBuildGuard.test.tsx`; `apps/frontend/tests/app.selector.test.tsx` | Validado: intervalo de 60 s, pausa en oculto y sin poll OAuth tras resolución |
+| REQ-009 | Default de 5,000 para perfiles distintos del local docente | `apps/backend/tests/configuracion.entorno.test.ts`; `apps/backend/tests/rateLimit.test.ts` | Validado: 5,000 en `portal-cloud`; cuotas de credenciales/refresh separadas |
+| REQ-010 | Default de 10,000 exclusivo del perfil docente-local | `apps/backend/tests/configuracion.entorno.test.ts`; `apps/backend/tests/rateLimit.test.ts` | Validado localmente: 10,000 docente-local y 5,000 portal-cloud |
+| REQ-011 | `.env` instalado autoritativo para límites API en el launcher local | `scripts/tests/runtime-env.test.mjs` | Validado localmente: override, limpieza de heredados y otros perfiles intactos |
 
 ## Riesgos y decisiones
 

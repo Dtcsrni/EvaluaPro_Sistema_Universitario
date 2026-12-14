@@ -4,7 +4,7 @@
  * Responsabilidad: Modulo interno del sistema.
  * Limites: Mantener contrato y comportamiento observable del modulo.
  */
-import { readFileSync, unlinkSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { createDecipheriv, createHash, createHmac, scryptSync } from 'node:crypto';
@@ -92,14 +92,8 @@ function obtenerDocenteIdDesdePaquete(paqueteBase64, docenteCorreo, secreto) {
   };
 }
 
-function intentarEliminarBackup(rutaAbsoluta, motivo) {
-  try {
-    unlinkSync(rutaAbsoluta);
-    console.error(`${motivo}. Archivo eliminado: ${rutaAbsoluta}`);
-  } catch (error) {
-    const detalle = error instanceof Error ? error.message : String(error);
-    console.error(`${motivo}. No se pudo eliminar archivo (${detalle}): ${rutaAbsoluta}`);
-  }
+function informarBackupRechazado(rutaAbsoluta, motivo) {
+  console.error(`${motivo}. Archivo preservado para revision o reintento: ${rutaAbsoluta}`);
 }
 
 function validarBackupMeta({ metaRaw, rutaAbsoluta }) {
@@ -112,23 +106,23 @@ function validarBackupMeta({ metaRaw, rutaAbsoluta }) {
   const fingerprint = String(meta.businessLogicFingerprint || '').trim();
 
   if (!expiresAt) {
-    intentarEliminarBackup(rutaAbsoluta, 'Backup invalido: falta backupMeta.expiresAt');
+    informarBackupRechazado(rutaAbsoluta, 'Backup invalido: falta backupMeta.expiresAt');
     process.exit(1);
   }
 
   const expiraMs = new Date(expiresAt).getTime();
   if (!Number.isFinite(expiraMs)) {
-    intentarEliminarBackup(rutaAbsoluta, 'Backup invalido: backupMeta.expiresAt no es una fecha valida');
+    informarBackupRechazado(rutaAbsoluta, 'Backup invalido: backupMeta.expiresAt no es una fecha valida');
     process.exit(1);
   }
 
   if (Date.now() > expiraMs) {
-    intentarEliminarBackup(rutaAbsoluta, 'Backup expirado');
+    informarBackupRechazado(rutaAbsoluta, 'Backup expirado');
     process.exit(1);
   }
 
   if (fingerprint && fingerprint !== BACKUP_LOGIC_FINGERPRINT) {
-    intentarEliminarBackup(rutaAbsoluta, 'Backup invalidado por cambio de logica de negocio');
+    informarBackupRechazado(rutaAbsoluta, 'Backup invalidado por cambio de logica de negocio');
     process.exit(1);
   }
 }

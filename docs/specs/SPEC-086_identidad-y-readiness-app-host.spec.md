@@ -27,6 +27,8 @@ La corrección debe mantener recuperación de un dashboard propio ya iniciado, i
 - REQ-009: Estados `starting`, `ready`, `degraded`, `stopping` y `failed` tienen significado único para launcher, API y AppHost; solo `ready` permite mostrar la aplicación como operativa.
 - REQ-010: Una sola autoridad coordina inicio, reintento, reconciliación y cierre; AppHost solicita operaciones por contrato y no duplica reglas de lifecycle del launcher.
 
+- REQ-011: Comprobar web y API en paralelo, exigir éxito de ambas y verificar la identidad del supervisor. Mostrar Xadiva Pro y la fase real en la ventana de arranque, sin simular porcentajes.
+
 ## Criterios de Aceptación
 
 - Con PID del lock distinto del PID servido en `/api/install`, el Host no adopta ni manda shutdown.
@@ -47,6 +49,7 @@ La corrección debe mantener recuperación de un dashboard propio ya iniciado, i
 | REQ-002, REQ-009 | Readiness y estado de lifecycle requieren servicio local propio | `scripts/tests/app-host-health.contract.test.mjs` | Aprobado; implementación pendiente |
 | REQ-004, REQ-005, REQ-010 | Reintento serializado, runtime embebido y autoridad única de lifecycle | `scripts/tests/app-host-health.contract.test.mjs` | Aprobado; implementación pendiente |
 | REQ-008, compatibilidad launcher | Migración/adaptador y lifecycle Node local | `scripts/tests/native-startup.contract.test.mjs` | Aprobado; implementación pendiente |
+| REQ-011 | Sondeos concurrentes y estados de arranque | `scripts/tests/app-host-health.contract.test.mjs` | Validación funcional en Windows por candidato |
 
 ## Riesgos y decisiones
 

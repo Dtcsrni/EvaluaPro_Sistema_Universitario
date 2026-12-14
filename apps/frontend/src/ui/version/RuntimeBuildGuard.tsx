@@ -7,7 +7,14 @@ export function RuntimeBuildGuard({ buildId, children }: { buildId: string; chil
   const [estado, setEstado] = useState<Estado>('checking');
   const [habilitadoAlgunaVez, setHabilitadoAlgunaVez] = useState(false);
   const secuencia = useRef(0);
-  const verificar = useCallback(async () => {
+  const verificacionEnCurso = useRef(false);
+  const ultimaVerificacionRef = useRef(0);
+  const verificar = useCallback(async (forzar = false) => {
+    const ahora = Date.now();
+    if (document.visibilityState === 'hidden' || verificacionEnCurso.current) return;
+    if (!forzar && ahora - ultimaVerificacionRef.current < 60_000) return;
+    ultimaVerificacionRef.current = ahora;
+    verificacionEnCurso.current = true;
     const actual = ++secuencia.current;
     try {
       const base = String(import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
@@ -22,14 +29,28 @@ export function RuntimeBuildGuard({ buildId, children }: { buildId: string; chil
       setEstado('matched');
     } catch {
       if (actual === secuencia.current) setEstado('unavailable');
+    } finally {
+      verificacionEnCurso.current = false;
     }
   }, [buildId]);
 
   useEffect(() => {
     void verificar();
-    const timer = window.setInterval(() => void verificar(), 15_000);
-    window.addEventListener('online', verificar);
-    return () => { secuencia.current += 1; window.clearInterval(timer); window.removeEventListener('online', verificar); };
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void verificar();
+    }, 5 * 60_000);
+    const alVolverVisible = () => {
+      if (document.visibilityState === 'visible') void verificar();
+    };
+    const alVolverOnline = () => { void verificar(); };
+    window.addEventListener('online', alVolverOnline);
+    document.addEventListener('visibilitychange', alVolverVisible);
+    return () => {
+      secuencia.current += 1;
+      window.clearInterval(timer);
+      window.removeEventListener('online', alVolverOnline);
+      document.removeEventListener('visibilitychange', alVolverVisible);
+    };
   }, [verificar]);
 
   const abrirActualizacion = () => {
@@ -41,9 +62,9 @@ export function RuntimeBuildGuard({ buildId, children }: { buildId: string; chil
 
   return <>
     {estado !== 'matched' && <section className="panel" role={estado === 'checking' ? 'status' : 'alert'}>
-      <h2>{estado === 'mismatch' ? 'Las versiones de EvaluaPro no coinciden' : estado === 'checking' ? 'Comprobando versión' : 'No se pudo verificar la versión'}</h2>
-      <p>{estado === 'mismatch' ? 'Actualiza o reinicia EvaluaPro para volver a conectar componentes de la misma instalación.' : 'Comprueba la conexión con los servicios locales y vuelve a intentarlo.'}</p>
-      {estado !== 'checking' && <><button type="button" className="btn btn-secundario" onClick={() => void verificar()}>Reintentar</button>{' '}<button type="button" className="btn btn-secundario" onClick={abrirActualizacion}>Abrir actualización</button></>}
+      <h2>{estado === 'mismatch' ? 'Las versiones de Xadiva Pro no coinciden' : estado === 'checking' ? 'Comprobando versión' : 'No se pudo verificar la versión'}</h2>
+      <p>{estado === 'mismatch' ? 'Actualiza o reinicia Xadiva Pro para volver a conectar componentes de la misma instalación.' : 'Comprueba la conexión con los servicios locales y vuelve a intentarlo.'}</p>
+      {estado !== 'checking' && <><button type="button" className="btn btn-secundario" onClick={() => void verificar(true)}>Reintentar</button>{' '}<button type="button" className="btn btn-secundario" onClick={abrirActualizacion}>Abrir actualización</button></>}
     </section>}
     {(habilitadoAlgunaVez || estado === 'matched') && <div hidden={estado !== 'matched'}>{children}</div>}
   </>;

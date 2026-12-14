@@ -72,7 +72,7 @@ describe('AppAdminNegocio navigation', () => {
       </TemaProvider>
     );
 
-    expect(await screen.findByText(/Panel de Negocio EvaluaPro/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Panel de Negocio Xadiva Pro/i)).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: /Vistas del panel de negocio/i });
     expect(screen.getByText(/Resumen comercial/i)).toBeInTheDocument();
     expect(screen.getByText('Suscripciones activas')).toBeInTheDocument();

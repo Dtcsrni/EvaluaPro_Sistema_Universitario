@@ -284,9 +284,10 @@ test('backend focused test selection avoids broad import-graph fan-out', () => {
 
   assert.equal(args[0], 'run');
   assert.equal(args.includes('--coverage'), false);
-  assert.equal(args.filter((arg) => arg.endsWith('.test.ts')).length, 10);
+  assert.equal(args.filter((arg) => arg.endsWith('.test.ts')).length, 9);
   assert.equal(args.includes('tests/app.cors.test.ts'), true);
-  assert.equal(args.includes('tests/integracion/omrJobsWorkflow.test.ts'), true);
+  assert.equal(args.includes('tests/archivoTemporalOmr.test.ts'), true);
+  assert.equal(args.includes('tests/integracion/omrJobsWorkflow.test.ts'), false);
   assert.equal(args.includes('tests/pdfKitRenderer.security.test.ts'), true);
   assert.equal(args.includes('tests/pdf.canonico.test.ts'), true);
   assert.equal(args.includes('tests/pdf.paridad.test.ts'), true);

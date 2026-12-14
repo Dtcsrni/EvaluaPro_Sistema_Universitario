@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { isOmrSource, isOmrTest, planOmr, selectBatches, significantFiles } from './omr-impact.mjs';
 /**
  * run-backend-coverage-batches
  *
@@ -275,27 +276,7 @@ function buildChangedCoverageArgs(baseRef) {
   ];
 }
 
-const omrAutoGradePolicyTests = [
-  'tests/omr.politicaAutoCalificacion.test.ts',
-  'tests/calificacion.omr.local.test.ts',
-  'tests/omr.tv4.synthetic.metrics.test.ts',
-  'tests/omr.etapaScoring.fallback.test.ts',
-  'tests/integracion/evaluaciones.modulo.test.ts'
-];
-
 const focusedCoverageProfiles = new Map([
-  ['apps/backend/src/modulos/modulo_escaneo_omr/politicaAutoCalificacionOmr.ts', {
-    tests: omrAutoGradePolicyTests,
-    include: 'src/modulos/modulo_escaneo_omr/politicaAutoCalificacionOmr.ts'
-  }],
-  ['apps/backend/src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts', {
-    tests: omrAutoGradePolicyTests,
-    include: 'src/modulos/modulo_escaneo_omr/evaluatorCodeFingerprint.ts'
-  }],
-  ['apps/backend/src/modulos/modulo_escaneo_omr/controladorEscaneoOmr.ts', {
-    tests: ['tests/omr.prevalidacion.test.ts'],
-    include: 'src/modulos/modulo_escaneo_omr/controladorEscaneoOmr.ts'
-  }],
   ['apps/backend/src/infraestructura/baseDatos/sqlite.ts', {
     tests: ['tests/integracion/periodosPortada.test.ts'],
     include: 'src/infraestructura/baseDatos/sqlite.ts'
@@ -336,33 +317,22 @@ const focusedCoverageProfiles = new Map([
     tests: ['tests/integracion/reactivosIngesta.test.ts'],
     include: 'src/modulos/modulo_banco_preguntas/servicioReactivos.ts'
   }],
-  ['apps/backend/src/modulos/modulo_escaneo_omr/archivoTemporalOmr.ts', {
-    tests: ['tests/archivoTemporalOmr.test.ts', 'tests/integracion/omrJobsWorkflow.test.ts'],
-    include: 'src/modulos/modulo_escaneo_omr/archivoTemporalOmr.ts'
-  }],
-  ['apps/backend/src/modulos/modulo_escaneo_omr/controladorIngestaPdfOmr.ts', {
-    tests: ['tests/integracion/omrDatasetExportApi.test.ts', 'tests/integracion/omrJobsWorkflow.test.ts'],
-    include: 'src/modulos/modulo_escaneo_omr/controladorIngestaPdfOmr.ts'
-  }],
-  ['apps/backend/src/modulos/modulo_escaneo_omr/rutasEscaneoOmr.ts', {
-    tests: ['tests/integracion/omrDatasetExportApi.test.ts', 'tests/integracion/omrJobsWorkflow.test.ts'],
-    include: 'src/modulos/modulo_escaneo_omr/rutasEscaneoOmr.ts'
-  }],
-  ['apps/backend/src/modulos/modulo_escaneo_omr/exportadorDatasetOmr.ts', {
-    tests: ['tests/omrDatasetExport.test.ts'],
-    include: 'src/modulos/modulo_escaneo_omr/exportadorDatasetOmr.ts'
-  }],
   ['apps/backend/src/modulos/modulo_generacion_pdf/infra/pdfKitRenderer.ts', {
     tests: ['tests/pdfKitRenderer.security.test.ts', 'tests/pdf.canonico.test.ts', 'tests/pdf.paridad.test.ts', 'tests/pdf.layout.visual.guard.test.ts'],
     include: 'src/modulos/modulo_generacion_pdf/infra/pdfKitRenderer.ts'
   }]
 ]);
 
+function profileFor(file) {
+  if (isOmrSource(file)) return { tests: planOmr([file]).tests, include: file.slice('apps/backend/'.length) };
+  return focusedCoverageProfiles.get(file);
+}
+
 function buildFocusedCoverageArgsForFiles(files) {
   const normalizedFiles = [...new Set(files.map((file) => String(file).replaceAll(String.fromCharCode(92), '/')))];
   if (normalizedFiles.length === 0) return null;
 
-  const profiles = normalizedFiles.map((file) => focusedCoverageProfiles.get(file));
+  const profiles = normalizedFiles.map(profileFor);
   if (profiles.some((profile) => !profile)) return null;
 
   const tests = [...new Set(profiles.flatMap((profile) => profile.tests))];
@@ -381,13 +351,15 @@ function buildFocusedCoverageArgsForFiles(files) {
 
 function buildFocusedTestArgsForFiles(sourceFiles, changedTestFiles = []) {
   const normalizedSources = [...new Set(sourceFiles.map((file) => String(file).replaceAll(String.fromCharCode(92), '/')))];
-  const profiles = normalizedSources.map((file) => focusedCoverageProfiles.get(file));
+  const profiles = normalizedSources.map(profileFor);
   if (profiles.some((profile) => !profile)) return null;
 
+  const impact = planOmr(normalizedSources);
   const changedTests = changedTestFiles
     .map((file) => String(file).replaceAll(String.fromCharCode(92), '/'))
     .filter((file) => file.startsWith('apps/backend/tests/'))
-    .map((file) => file.slice('apps/backend/'.length));
+    .map((file) => file.slice('apps/backend/'.length))
+    .filter(file => !isOmrTest(file) || impact.tests.includes(file));
   const tests = [...new Set([...profiles.flatMap((profile) => profile?.tests ?? []), ...changedTests])];
   if (tests.length === 0) return null;
 
@@ -895,8 +867,12 @@ async function main() {
   process.stdout.write(`[backend-coverage] source=${sourceIdentity.headRevision.slice(0, 12)} tree=${sourceIdentity.worktreeState} paths=${sourceIdentity.changedPathCount} ${sourceIdentity.snapshotSha256.slice(0, 20)}\n`);
   await prepareRun();
   const changedFrom = process.env.BACKEND_COVERAGE_CHANGED_FROM?.trim();
-  if (changedFrom) {
-    const changes = await resolveChangedSourceFiles(changedFrom);
+  const changes = await resolveChangedSourceFiles(changedFrom || 'HEAD');
+  if (!changes.resolved) throw new Error('No se pudo verificar el alcance de cobertura. Revisa la base Git.');
+  changes.files = significantFiles(changes.files, changedFrom || 'HEAD');
+  const impact = planOmr(changes.files);
+  process.stdout.write('[backend-coverage] OMR: ' + (impact.modules.join(', ') || 'sin impacto') + '\n');
+  if (changedFrom || impact.modules.length) {
     const coveragePlan = buildDifferentialCoveragePlan(changedFrom, changes.files, { resolved: changes.resolved });
     const { args, mode, skipReason } = coveragePlan;
     process.stdout.write(`[backend-coverage] modo ${mode}; base=${changedFrom}; fuentes=${changes.files.length}\n`);
@@ -939,6 +915,7 @@ async function main() {
   }
 
   const plan = buildCoveragePlan();
+  plan.batches = selectBatches(plan.batches, impact);
   process.stdout.write(`[backend-coverage] concurrencia=${batchConcurrency}; lotes=${plan.batches.length}\n`);
   const batches = await runBatches(plan.batches, batchConcurrency);
   const diagnostics = await runCoverageFailureDiagnostics({

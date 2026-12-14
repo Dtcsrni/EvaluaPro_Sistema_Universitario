@@ -41,7 +41,7 @@ exports[`UX visual regression > admin negocio mantiene layout principal 1`] = `
            Panel estratégico
         </p>
         <h2>
-          Panel de Negocio EvaluaPro
+          Panel de Negocio Xadiva Pro
         </h2>
         <p
           class="admin-negocio-shell__lead"
@@ -619,7 +619,7 @@ exports[`UX visual regression > docente sin token mantiene layout de acceso 1`] 
           class="auth-portal__logo"
         >
           <img
-            alt="EvaluaPro"
+            alt="Xadiva Pro"
             class="auth-portal__brand-img"
             src="/favicon-docente.svg"
           />
@@ -633,7 +633,7 @@ exports[`UX visual regression > docente sin token mantiene layout de acceso 1`] 
           <span
             class="auth-portal__subtitle"
           >
-            EvaluaPro · Sistema Universitario
+            Xadiva Pro · Sistema Universitario
           </span>
         </div>
       </div>
@@ -1132,7 +1132,7 @@ exports[`UX visual regression > docente sin token mantiene layout de acceso 1`] 
                 Almacenamiento local
               </strong>
               <p>
-                La base de datos de EvaluaPro se guarda en SQLite en este equipo.
+                La base de datos de Xadiva Pro se guarda en SQLite en este equipo.
               </p>
             </div>
           </div>

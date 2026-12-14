@@ -1,0 +1,87 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "local-gui-journey-2026-12-08",
+  "status": "final",
+  "generatedAt": "2026-12-08T14:10:25.542Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "OpenAI",
+    "kind": "assistant",
+    "channel": "Codex desktop"
+  },
+  "request": {
+    "summary": "Verificar por la interfaz el recorrido docente con datos sintéticos en un entorno local aislado."
+  },
+  "objective": "Comprobar la vertical de banco, plantilla, PDF, ingesta OMR, entrega, calificación de prueba y exportación local sin escribir en la instalación docente.",
+  "scope": [
+    "E2E Playwright de la interfaz docente",
+    "SQLite, frontend, API y puertos temporales",
+    "Persistencia sintética y exportación CSV/XLSX"
+  ],
+  "constraints": [
+    "No usar ni alterar la instalación activa o registros reales.",
+    "No conectar Classroom ni publicar notas.",
+    "No crear instalador ni publicar artefactos.",
+    "No repetir la corrida ya aprobada."
+  ],
+  "actions": [
+    {
+      "type": "test",
+      "summary": "El journey UI integral pasó en el run d83c11fb-1020-4014-8b66-1b83cf8d0524: alta de materia/alumno sintéticos, banco y plantilla, preview PDF, examen individual, ingesta OMR, vinculación, calificación manual sintética, descargas CSV/XLSX y sincronización local.",
+      "timestamp": "2026-12-08T14:08:54.600Z",
+      "status": "ok"
+    },
+    {
+      "type": "validation",
+      "summary": "El harness usó una DB temporal y puertos aislados, no la instalación docente; el bundle de frontend observado fue 1.2.34. La prueba no cubre calificación automática ni generación de lote de 14 por GUI.",
+      "timestamp": "2026-12-08T14:08:54.600Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "tests/gui-responsive/playwright.ciclo.config.mjs",
+      "tests/gui-responsive/journey-docente-integral.spec.ts",
+      "apps/frontend/src/apps/app_docente/features/plantillas/components/PlantillasConsolaGeneracion.tsx",
+      "apps/frontend/src/apps/app_docente/SeccionPlantillas.tsx",
+      "docs/specs/SPEC-042_diseno_produccion_examenes_omr.spec.md"
+    ],
+    "changed": [],
+    "artifacts": [
+      "%TEMP%\\evaluapro-e2e-cycle\\run-d83c11fb-1020-4014-8b66-1b83cf8d0524 (DB/logs aislados; contenido sintético)"
+    ]
+  },
+  "commands": [
+    {
+      "name": "gui_integral_e2e",
+      "command": "npx playwright test -c tests/gui-responsive/playwright.ciclo.config.mjs tests/gui-responsive/journey-docente-integral.spec.ts --grep \"recorre diseño, generación\"",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 132000,
+      "resultSummary": "1 prueba aprobada (~2.2 min). Incluye banco, plantilla, preview PDF, examen individual, ingesta OMR, entrega, calificación manual sintética y exportaciones CSV/XLSX; instancia y SQLite temporales.",
+      "timestamp": "2026-12-08T14:08:54.607Z"
+    }
+  ],
+  "decisions": [
+    "No repetir el E2E integral porque pasó y no cambió código relacionado.",
+    "Separar esta evidencia de la prueba de lote de 14 por API y del gate OMR automático/físico."
+  ],
+  "assumptions": [],
+  "risks": [
+    "La interfaz aún requiere una prueba focal de lote masivo; el E2E registrado genera un examen individual.",
+    "No quedan demostrados autocalificación OMR, conciliación de la plantilla oficial de lista ni Classroom real de solo lectura."
+  ],
+  "nextStep": "Añadir una prueba GUI focal de generación y descarga del lote sintético de 14; conservar el gate de autocalificación global cerrado.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": ".",
+    "branch": "main",
+    "commit": "16165176",
+    "workingTreeStatus": "M apps/backend/src/index.ts\n M docs/specs/docente_release_smoke_runtime.spec.md\n?? apps/backend/spa.traineddata\n?? apps/backend/src/arranqueMantenimiento.ts\n?? apps/backend/tests/arranqueMantenimiento.test.ts"
+  }
+}

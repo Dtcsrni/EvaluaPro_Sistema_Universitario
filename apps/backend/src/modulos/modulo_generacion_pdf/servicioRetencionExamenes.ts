@@ -215,7 +215,51 @@ export async function ejecutarPurgeExamenesGenerados(params: {
     where.plantilla = { is: { tipo: 'parcial', archivadoEn: { not: null } } };
   }
 
-  const candidatos = await prisma.examenGenerado.findMany({ where });
+  const candidatosPorFiltro = await prisma.examenGenerado.findMany({ where });
+  const lotesCandidatos = new Map<string, { docenteId: string; loteId: string; examenes: typeof candidatosPorFiltro }>();
+  for (const examen of candidatosPorFiltro) {
+    const loteId = toText(examen.loteId);
+    if (!loteId) continue;
+    const clave = JSON.stringify([examen.docenteId, loteId]);
+    const lote = lotesCandidatos.get(clave) ?? { docenteId: examen.docenteId, loteId, examenes: [] };
+    lote.examenes.push(examen);
+    lotesCandidatos.set(clave, lote);
+  }
+
+  // El PDF consolidado contiene todos los exámenes del lote. Solo se purga
+  // junto con ellos cuando todos sus miembros cumplen el mismo filtro; una
+  // purga parcial dejaría al menos un examen activo sin el paquete completo.
+  const idsMiembrosPorLote = new Map<string, Set<string>>();
+  const gruposLote = [...lotesCandidatos.entries()];
+  for (let inicio = 0; inicio < gruposLote.length; inicio += 400) {
+    const loteChunk = gruposLote.slice(inicio, inicio + 400);
+    const miembros = await prisma.examenGenerado.findMany({
+      where: {
+        OR: loteChunk.map(([, lote]) => ({ docenteId: lote.docenteId, loteId: lote.loteId }))
+      },
+      select: { id: true, docenteId: true, loteId: true }
+    });
+    for (const miembro of miembros) {
+      const clave = JSON.stringify([miembro.docenteId, toText(miembro.loteId)]);
+      const ids = idsMiembrosPorLote.get(clave) ?? new Set<string>();
+      ids.add(miembro.id);
+      idsMiembrosPorLote.set(clave, ids);
+    }
+  }
+
+  const lotesElegiblesCompletos = new Set<string>();
+  for (const [clave, lote] of lotesCandidatos) {
+    const idsCandidatos = new Set(lote.examenes.map((examen) => examen.id));
+    const idsMiembros = idsMiembrosPorLote.get(clave);
+    if (idsMiembros && idsMiembros.size === idsCandidatos.size && [...idsMiembros].every((id) => idsCandidatos.has(id))) {
+      lotesElegiblesCompletos.add(clave);
+    }
+  }
+
+  const candidatos = candidatosPorFiltro.filter((examen) => {
+    const loteId = toText(examen.loteId);
+    return !loteId || lotesElegiblesCompletos.has(JSON.stringify([examen.docenteId, loteId]));
+  });
   const detalles: PurgeSummary['detalles'] = [];
   let documentosActualizados = 0;
   let archivosEliminados = 0;

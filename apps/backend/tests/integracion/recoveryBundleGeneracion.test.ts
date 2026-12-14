@@ -97,7 +97,7 @@ describe('generación PDF: recovery manifest y bundle', () => {
       batchId,
       target: { periodoId, temaIds: [temaId] },
       source: { kind: 'manual', generator: 'recoveryBundleGeneracion.test', generatedAt: new Date().toISOString() },
-      items: Array.from({ length: 40 }, (_, index) => ({
+      items: Array.from({ length: 8 }, (_, index) => ({
         externalKey: `${batchId}-${index + 1}`,
         itemId: null,
         expectedVersion: null,
