@@ -324,7 +324,8 @@ test('apply ejecuta preflight -> stop -> install -> start -> health', async () =
       calls.push('start');
       return { ok: true };
     },
-    healthCheck: async () => {
+    healthCheck: async (runningBefore) => {
+      assert.deepEqual(runningBefore, ['dev']);
       calls.push('health');
       return { ok: true };
     }
@@ -338,6 +339,32 @@ test('apply ejecuta preflight -> stop -> install -> start -> health', async () =
   assert.deepEqual(calls, ['preflight', 'stop', 'install', 'start', 'health']);
 });
 
+test('SPEC-091 REQ-006: un fallo de salud tras aplicar requiere recuperar la instalación', async (t) => {
+  const downloadRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ep-update-health-'));
+  t.after(() => fs.rmSync(downloadRoot, { recursive: true, force: true }));
+  let installed = false;
+  const manager = createUpdateManager({
+    getCurrentVersion: () => '1.0.0',
+    fetchImpl: async () => new Response(Buffer.from('X'), { status: 200 }),
+    downloadRoot,
+    preflightSync: async () => ({ ok: true, backupOk: true }),
+    runInstaller: async () => {
+      installed = true;
+      return { ok: true };
+    },
+    healthCheck: async () => {
+      assert.equal(installed, true);
+      return { ok: false, error: 'API docente no saludable.' };
+    }
+  });
+  manager.setAvailableForTest({ version: '1.1.0', assetUrl: 'data:application/octet-stream;base64,WA==' });
+  await manager.download();
+  const status = await manager.apply();
+  assert.equal(status.state, 'error');
+  assert.match(status.lastError, /API docente no saludable/);
+  assert.match(status.lastError, /requiere recuperación/i);
+});
+
 test('apply conserva el éxito del instalador cuando Windows solicita reinicio', async () => {
   const manager = createUpdateManager({
     getCurrentVersion: () => '1.0.0',
@@ -346,13 +373,14 @@ test('apply conserva el éxito del instalador cuando Windows solicita reinicio',
     preflightSync: async () => ({ ok: true }),
     stopTasks: async () => ({ ok: true, runningBefore: ['prod'] }),
     runInstaller: async () => ({ ok: true, restartRequired: true }),
-    startTasks: async () => ({ ok: true }),
-    healthCheck: async () => ({ ok: true })
+    startTasks: async () => { assert.fail('El reinicio de Windows aún está pendiente'); },
+    healthCheck: async () => { assert.fail('La salud se comprueba después del reinicio'); }
   });
   manager.setAvailableForTest({ version: '1.1.0', assetUrl: 'data:application/octet-stream;base64,WA==' });
   await manager.download();
   const status = await manager.apply();
   assert.equal(status.state, 'restart-required');
+  assert.equal(status.lastError, '');
   assert.equal(status.restartRequired, true);
   assert.equal(status.currentVersion, '1.1.0');
 });
@@ -365,13 +393,14 @@ test('apply informa cuando el instalador ya inició el reinicio de Windows', asy
     preflightSync: async () => ({ ok: true }),
     stopTasks: async () => ({ ok: true, runningBefore: ['prod'] }),
     runInstaller: async () => ({ ok: true, restartInitiated: true }),
-    startTasks: async () => ({ ok: true }),
-    healthCheck: async () => ({ ok: true })
+    startTasks: async () => { assert.fail('El reinicio de Windows aún está pendiente'); },
+    healthCheck: async () => { assert.fail('La salud se comprueba después del reinicio'); }
   });
   manager.setAvailableForTest({ version: '1.1.0', assetUrl: 'data:application/octet-stream;base64,WA==' });
   await manager.download();
   const status = await manager.apply();
   assert.equal(status.state, 'restart-required');
+  assert.equal(status.lastError, '');
   assert.equal(status.restartRequired, false);
   assert.equal(status.restartInitiated, true);
 });

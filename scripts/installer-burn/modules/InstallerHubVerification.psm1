@@ -31,6 +31,7 @@ function Assert-EvaluaProNativeRuntime {
         'scripts\launcher-dashboard.mjs'
       )
     }
+    if ([version]::Parse([string]$package.version) -ge [version]'1.2.37') { $required += 'scripts\backup-update-sqlite.mjs' }
     if ([version]::Parse([string]$package.version) -ge [version]'1.2.33') { $required += 'config\build-info.json' }
   }
   foreach ($relativePath in $required) {

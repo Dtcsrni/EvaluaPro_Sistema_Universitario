@@ -22,6 +22,7 @@ import { X509Certificate, randomUUID } from 'node:crypto';
 import { spawn, spawnSync, execSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { createUpdateManager } from './update-manager.mjs';
+import { createUpdateSqliteBackup, resolveUpdateSqlitePath } from './backup-update-sqlite.mjs';
 import { PUERTOS_RUNTIME } from './runtime-profiles.mjs';
 import { DASHBOARD_REFRESH_DEFAULTS, normalizarIntervalosRefrescoDashboard } from './dashboard-refresh-policy.mjs';
 
@@ -1625,11 +1626,16 @@ function runProcessCapture(command, args = [], timeoutMs = 20_000, spawnOptions 
       clearTimeout(timeout);
       resolve({ ok: false, code: 1, stdout, stderr: `${stderr}\n${error?.message || 'error'}` });
     });
-    result.on('exit', (code) => {
+    result.on('close', (code, signal) => {
       if (done) return;
       done = true;
       clearTimeout(timeout);
-      resolve({ ok: Number(code || 0) === 0, code: Number(code || 0), stdout, stderr });
+      if (code === null) {
+        resolve({ ok: false, code: 1, stdout, stderr: `${stderr}
+Proceso interrumpido${signal ? ` (${signal})` : ''}` });
+        return;
+      }
+      resolve({ ok: code === 0, code, stdout, stderr });
     });
   });
 }
@@ -1674,10 +1680,10 @@ async function runSyncPreflightForUpdate() {
   if (!syncCfg.enabled) {
     return {
       ok: true,
-      backupOk: true,
+      backupOk: false,
       pushOk: true,
       pullOk: true,
-      details: ['Preflight sync desactivado por configuración.']
+      details: ['Sincronización desactivada. Actualización sin respaldo local verificado por este control.']
     };
   }
 
@@ -1742,6 +1748,21 @@ async function runSyncPreflightForUpdate() {
     pullOk: true,
     details
   };
+}
+
+async function runPreflightForUpdate() {
+  const sync = await runSyncPreflightForUpdate();
+  const manifest = readInstallationManifest();
+  if (!sync.ok || manifest.installation?.installed !== true || manifest.installation?.flavor !== 'docente-local') return sync;
+  try {
+    const localAppData = process.env.LOCALAPPDATA;
+    if (!localAppData || !path.isAbsolute(localAppData)) throw new Error('LocalAppData no disponible.');
+    const databasePath = resolveUpdateSqlitePath(readEnvFile());
+    const backupPath = await createUpdateSqliteBackup(databasePath, localAppData);
+    return { ...sync, details: [...sync.details, `Copia SQLite íntegra en %LOCALAPPDATA%/${path.basename(path.dirname(backupPath))}/evaluapro.db`] };
+  } catch {
+    return { ...sync, ok: false, backupOk: false, error: 'No se pudo crear y verificar la copia local de SQLite antes de actualizar.' };
+  }
 }
 
 async function stopTasksForUpdate() {
@@ -1814,13 +1835,13 @@ async function runInstallerForUpdate(filePath, { checkedHash, checkOnly = false 
   return { ok: true, restartRequired: result.code === 3010, restartInitiated: result.code === 1641 };
 }
 
-async function healthCheckAfterUpdate() {
+async function healthCheckAfterUpdate(runningBefore = []) {
   const manifest = readInstallationManifest();
   const requirePortal = requiresLocalPortal(manifest);
   const services = await collectHealth();
-  const running = runningTasks();
-  const expectsApi = running.includes('dev') || running.includes('prod') || mode === 'dev' || mode === 'prod';
-  const expectsPortal = requirePortal && running.includes('portal');
+  const expected = new Set([...runningBefore, ...runningTasks()]);
+  const expectsApi = expected.has('dev') || expected.has('prod') || mode === 'dev' || mode === 'prod';
+  const expectsPortal = requirePortal && expected.has('portal');
   if (expectsApi && !services?.apiDocente?.ok) {
     return { ok: false, error: 'API docente no saludable tras actualización.' };
   }
@@ -1851,7 +1872,7 @@ const updateManager = createUpdateManager({
   logger: (message) => logSystem(`[update] ${message}`, 'system'),
   getCurrentVersion: readHubVersion,
   getCurrentAppVersion: () => readAppVersionMetadata().version,
-  preflightSync: runSyncPreflightForUpdate,
+  preflightSync: runPreflightForUpdate,
   stopTasks: stopTasksForUpdate,
   startTasks: startTasksAfterUpdate,
   runInstaller: runInstallerForUpdate,

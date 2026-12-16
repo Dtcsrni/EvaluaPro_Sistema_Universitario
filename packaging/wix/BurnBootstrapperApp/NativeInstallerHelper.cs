@@ -680,6 +680,7 @@ internal static class NativeInstallerHelper
             criticalPaths.Add("scripts/dashboard.html");
             criticalPaths.Add("scripts/launcher-dashboard.mjs");
         }
+        if (appVersion >= new Version(1, 2, 37)) criticalPaths.Add("scripts/backup-update-sqlite.mjs");
         var hasBuildIdentity = appVersion >= new Version(1, 2, 33);
         if (hasBuildIdentity) criticalPaths.Add("config/build-info.json");
         var criticalFiles = criticalPaths.Select(relative =>

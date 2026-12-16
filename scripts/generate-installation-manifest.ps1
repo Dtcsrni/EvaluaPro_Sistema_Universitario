@@ -409,6 +409,7 @@ if ($flavorId -eq 'docente-local') {
       'scripts\launcher-dashboard.mjs'
     )
   }
+  if ([version]::Parse($pkgVersion) -ge [version]'1.2.37') { $criticalFiles += 'scripts\backup-update-sqlite.mjs' }
   if ([version]::Parse($pkgVersion) -ge [version]'1.2.33') {
     $buildInfoPath = Join-Path $root 'config\build-info.json'
     if (-not (Test-Path -LiteralPath $buildInfoPath -PathType Leaf)) { throw 'Falta config\build-info.json para validar la identidad del payload docente.' }

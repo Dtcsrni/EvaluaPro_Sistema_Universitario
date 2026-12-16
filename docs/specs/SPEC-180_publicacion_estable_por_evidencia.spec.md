@@ -102,3 +102,7 @@ numero para poder actualizarla con el flujo existente.
 - La suite backend completa y los gates remotos deben volver a ejecutarse sobre
   el SHA corregido. Esta corrección no cambia el algoritmo de lectura OMR ni
   eleva la versión del producto.
+
+### Evidencia del equipo Tezkatli
+
+La promoción estable compara el SHA-256 del EXE descargado del build candidato con el manifiesto firmado y con `tezkatli-rollback.json`. El informe identifica el equipo, la versión y el commit. Registra la verificación de firma, la restauración del respaldo, el fallo de salud posterior al reemplazo y la recuperación del registro MSI y de los servicios anteriores con datos ficticios. La evidencia se prepara después del ensayo local. El gate mantiene las validaciones de QA, Classroom y firma vigentes.

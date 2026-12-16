@@ -11,11 +11,83 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
+import { EventEmitter } from 'node:events';
 
 const root = path.resolve(process.cwd());
 const lockPath = path.join(root, 'logs', 'dashboard.lock.json');
 const singletonPath = path.join(root, 'logs', 'dashboard.singleton.json');
 const requestedPort = 5799;
+
+test('SPEC-091 REQ-005: omitir sincronización no acredita un respaldo local', async () => {
+  const launcher = fs.readFileSync(path.join(root, 'scripts', 'launcher-dashboard.mjs'), 'utf8');
+  const inicio = launcher.indexOf('async function runSyncPreflightForUpdate()');
+  const fin = launcher.indexOf('\n}', inicio) + 2;
+  assert.ok(inicio >= 0 && fin > inicio);
+  const crearPreflight = new Function('updateConfig', launcher.slice(inicio, fin) + '\nreturn runSyncPreflightForUpdate;');
+  const resultado = await crearPreflight({ syncPreflight: { enabled: false } })();
+  assert.equal(resultado.ok, true);
+  assert.equal(resultado.backupOk, false);
+  assert.match(resultado.details.join(' '), /sin respaldo local verificado/i);
+});
+
+test('SPEC-091 REQ-008: salud posterior exige el portal que estaba activo antes del reemplazo', async () => {
+  const launcher = fs.readFileSync(path.join(root, 'scripts', 'launcher-dashboard.mjs'), 'utf8');
+  const inicio = launcher.indexOf('async function healthCheckAfterUpdate(');
+  const fin = launcher.indexOf('\nconst updateManager', inicio);
+  assert.ok(inicio >= 0 && fin > inicio);
+  const crear = new Function('readInstallationManifest', 'requiresLocalPortal', 'collectHealth', 'runningTasks', 'mode',
+    launcher.slice(inicio, fin) + '\nreturn healthCheckAfterUpdate;');
+  const comprobar = crear(() => ({}), () => true, async () => ({ apiDocente: { ok: true }, apiPortal: { ok: false } }), () => [], 'prod');
+  assert.deepEqual(await comprobar(['prod', 'portal']), { ok: false, error: 'Portal no saludable tras actualización.' });
+  assert.deepEqual(await comprobar(['prod']), { ok: true });
+});
+
+test('SPEC-091 REQ-005: una instalación docente exige copia SQLite aunque no sincronice', async () => {
+  const launcher = fs.readFileSync(path.join(root, 'scripts', 'launcher-dashboard.mjs'), 'utf8');
+  const inicio = launcher.indexOf('async function runPreflightForUpdate(');
+  const fin = launcher.indexOf('async function stopTasksForUpdate(', inicio);
+  assert.ok(inicio >= 0 && fin > inicio);
+  const crear = new Function('runSyncPreflightForUpdate', 'readInstallationManifest', 'process', 'path',
+    'resolveUpdateSqlitePath', 'readEnvFile', 'createUpdateSqliteBackup', launcher.slice(inicio, fin) + 'return runPreflightForUpdate;');
+  const raiz = path.resolve('qa-localappdata');
+  const db = path.join(raiz, 'fixture.db');
+  const sync = { ok: true, backupOk: false, details: ['Sin sincronización'] };
+  function comprobar(copiar) {
+    return crear(async () => sync, () => ({ installation: { installed: true, flavor: 'docente-local' } }),
+      { env: { LOCALAPPDATA: raiz } }, path, config => config.db, () => ({ db }), copiar)();
+  }
+  const correcto = await comprobar(async (origen, destino) => {
+    assert.equal(origen, db);
+    assert.equal(destino, raiz);
+    return path.join(raiz, 'sqlite-update-prueba', 'evaluapro.db');
+  });
+  assert.equal(correcto.ok, true);
+  assert.match(correcto.details.at(-1), /sqlite-update-prueba/);
+  assert.equal(correcto.backupOk, false, 'la copia de SQLite no certifica un respaldo completo');
+  const fallido = await comprobar(async () => { throw new Error('Sin espacio'); });
+  assert.equal(fallido.ok, false);
+  assert.match(fallido.error, /copia local de SQLite/);
+});
+
+test('SPEC-091 REQ-008: un proceso sin código de salida no confirma la instalación', async () => {
+  const launcher = fs.readFileSync(path.join(root, 'scripts', 'launcher-dashboard.mjs'), 'utf8');
+  const inicio = launcher.indexOf('function runProcessCapture(');
+  const fin = launcher.indexOf('function runCommandCapture(', inicio);
+  assert.ok(inicio >= 0 && fin > inicio);
+  const ejecutar = new Function('spawn', 'root', launcher.slice(inicio, fin) + 'return runProcessCapture;')(
+    () => {
+      const child = new EventEmitter();
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
+      queueMicrotask(() => child.emit('close', null, 'SIGTERM'));
+      return child;
+    }, root
+  );
+  const resultado = await ejecutar('installer-fixture');
+  assert.equal(resultado.ok, false);
+  assert.notEqual(resultado.code, 0);
+  assert.match(resultado.stderr, /SIGTERM/);
+});
 
 test('el update local bloquea el instalador si no valida firma del mismo editor del Hub', () => {
   const launcher = fs.readFileSync(path.join(root, 'scripts', 'launcher-dashboard.mjs'), 'utf8');

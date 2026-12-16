@@ -587,6 +587,7 @@ export function createUpdateManager(opts = {}) {
     const startTasks = typeof opts.startTasks === 'function' ? opts.startTasks : async () => ({ ok: true });
     const healthCheck = typeof opts.healthCheck === 'function' ? opts.healthCheck : async () => ({ ok: true });
 
+    let installerApplied = false;
     try {
       const checkedPath = state.download.filePath;
       const checkedHash = opts.verifyDownload ? await opts.verifyDownload(availableHubVersion, checkedPath) : null;
@@ -617,16 +618,20 @@ export function createUpdateManager(opts = {}) {
       });
       if (!install?.ok) throw new Error(String(install?.error || 'Instalador devolvió error.'));
 
-      const start = await startTasks(runningBefore);
-      const health = await healthCheck();
+      installerApplied = true;
+      const windowsRestartPending = Boolean(install.restartRequired || install.restartInitiated);
+      if (!windowsRestartPending) {
+        const start = await startTasks(runningBefore);
+        const health = await healthCheck(runningBefore);
+        const postInstallIssues = [
+          !start?.ok ? String(start?.error || 'No se pudo reiniciar el stack después de actualizar.') : '',
+          !health?.ok ? String(health?.error || 'La validación de salud post-update falló.') : ''
+        ].filter(Boolean);
+        if (postInstallIssues.length) throw new Error(postInstallIssues.join(' '));
+      }
       const nextVersion = String(state.availableHubVersion || state.availableVersion || getCurrentVersion());
-      const postInstallIssues = [
-        !start?.ok ? String(start?.error || 'No se pudo reiniciar el stack después de actualizar.') : '',
-        !health?.ok ? String(health?.error || 'La validación de salud post-update falló.') : ''
-      ].filter(Boolean);
-      if (postInstallIssues.length && !install.restartRequired) throw new Error(postInstallIssues.join(' '));
       setState({
-        state: install.restartRequired || install.restartInitiated ? 'restart-required' : 'idle',
+        state: windowsRestartPending ? 'restart-required' : 'idle',
         restartRequired: Boolean(install.restartRequired),
         restartInitiated: Boolean(install.restartInitiated),
         currentVersion: nextVersion,
@@ -637,7 +642,7 @@ export function createUpdateManager(opts = {}) {
         notes: '',
         diffSummary: null,
         preflight,
-        lastError: postInstallIssues.join(' '),
+        lastError: '',
         _assetUrl: '',
         _shaUrl: '',
         _diffSummaryUrl: '',
@@ -651,7 +656,11 @@ export function createUpdateManager(opts = {}) {
       });
       return getStatus();
     } catch (error) {
-      setState({ state: 'error', lastError: String(error?.message || error || 'No se pudo aplicar actualización.') });
+      const reason = String(error?.message || error || 'No se pudo aplicar actualización.');
+      const lastError = installerApplied
+        ? `El instalador terminó, pero la instalación requiere recuperación. ${reason} Verifica el estado del instalador y el respaldo previo antes de volver a aplicar la actualización.`
+        : reason;
+      setState({ state: 'error', lastError });
       return getStatus();
     }
   }

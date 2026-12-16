@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "baselineVersion": "1.2.32",
-  "currentVersion": "1.2.36",
+  "currentVersion": "1.2.37",
   "decisions": [
     {
       "fromVersion": "1.2.32",
@@ -34,6 +34,14 @@
       "specId": "SPEC-176",
       "reason": "Corregir el rollback MSI, la recuperación del Hub y el inicio de Xadiva Pro",
       "recordedAt": "2026-12-14T03:22:02.900Z"
+    },
+    {
+      "fromVersion": "1.2.36",
+      "toVersion": "1.2.37",
+      "impact": "patch",
+      "specId": "SPEC-176",
+      "reason": "Validar calificación manual y recuperación de actualizaciones en Tezkatli",
+      "recordedAt": "2026-12-14T15:09:04.986Z"
     }
   ]
 }

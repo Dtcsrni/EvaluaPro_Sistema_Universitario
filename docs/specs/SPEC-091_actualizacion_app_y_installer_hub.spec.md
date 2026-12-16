@@ -56,7 +56,7 @@ La actualizacion debe seguir funcionando sin Classroom, portal, dashboard visibl
 | REQ-005 | Preflight local sin dependencia de sincronizacion remota | `scripts/tests/update-manager.test.mjs` | Pendiente de ampliar |
 | REQ-006 | Fail-closed, rollback, reinicio y salud post-update | `scripts/tests/installer-upgrade-e2e-contract.test.mjs` | Pendiente de ampliar |
 | REQ-007, REQ-010..REQ-013 | Restricción loopback, versiones app/Hub, fallo cerrado, API/UI navegador, compatibilidad Edge/panel lateral, step-up y reinicio requerido | `scripts/tests/update-api.test.mjs`; `scripts/tests/update-manager.test.mjs`; `scripts/tests/installer-hub-architecture.contract.test.mjs` | Implementado; smoke Windows pendiente |
-| REQ-008 | Casos de regresion y transiciones de actualizacion | `scripts/tests/update-manager.test.mjs` | Parcial; ciclo de reemplazo y rollback real pendiente |
+| REQ-008 | Casos de regresion y transiciones de actualizacion | `scripts/tests/update-manager.test.mjs` | Parcial. Un fallo de salud después de aplicar requiere recuperación explícita y no se informa como éxito. Sigue pendiente restaurar la versión anterior y verificarla en Windows |
 
 ## Decisiones y limites
 
@@ -65,3 +65,13 @@ La actualizacion debe seguir funcionando sin Classroom, portal, dashboard visibl
 - La aplicacion informa; el Hub ejecuta el instalador. No se introduce un segundo mecanismo independiente de reemplazo de archivos.
 - El Hub debe verificar la firma del instalador descargado con una identidad de editor configurada/versionada; una suma SHA-256 por si sola detecta corrupcion, pero no autentica el origen.
 - La sustitución de PowerShell/WSH por un launcher nativo para abrir el Hub se especifica en SPEC-094; esta spec conserva el contrato de confirmación, firma, hash y delegación al Burn.
+
+### Evidencia local de F09
+
+- En Tezkatli se restauró una instantánea v2 sintética en SQLite temporal. Se verificaron la relación entre alumno y materia, el adjunto y las claves foráneas. Una copia alterada se rechazó y conservó el estado previo. La prueba fue `sincronizacion.snapshot.test.ts`.
+- Desactivar la sincronización deja `backupOk` en falso. El contrato está en `update-api.test.mjs`. Sigue pendiente producir y comprobar un respaldo restaurable como parte de la actualización de Windows.
+- La verificación posterior conserva las expectativas de los servicios activos antes del reemplazo. Si el portal local se detiene y no vuelve a estar saludable, la actualización registra un fallo aunque la API docente responda. El caso falló antes del cambio y pasó en `update-api.test.mjs`.
+- REQ-012. Los códigos 3010 y 1641 conservan el estado de reinicio pendiente o iniciado, respectivamente. El gestor difiere el arranque de servicios y la comprobación de salud mientras Windows tiene un reinicio pendiente. Ambos escenarios se verifican en `update-manager.test.mjs`.
+- En Tezkatli, `backup-update-sqlite.mjs` creó una copia coherente de una base ficticia con WAL activo y verificó su integridad. Al abrir una restauración independiente, conservó la nota confirmada de la copia aunque la base de origen se hubiera modificado después. La herramienta requiere un directorio privado existente. La copia de SQLite aún debe vincularse con el respaldo de configuración y adjuntos y con el instalador candidato.
+- El supervisor de una instalación docente crea la copia de SQLite antes de detener los servicios, incluso con sincronización desactivada. Si falla la copia o su comprobación de integridad, se detiene el preflight. La copia de SQLite se informa por separado del respaldo completo. El contrato está en `update-api.test.mjs`.
+- REQ-008. Si el proceso del instalador termina sin código de salida, el supervisor informa fallo. La prueba en `update-api.test.mjs` reproduce una terminación por señal que antes se interpretaba como código 0.

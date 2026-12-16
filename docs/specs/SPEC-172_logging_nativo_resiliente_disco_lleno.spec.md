@@ -94,3 +94,5 @@ datos sensibles. La retención rotativa acota los archivos por proceso.
 | REQ-006 | Cierre de importaciones locales del supervisor en staging, extracción, verificación y ambos productores del manifiesto instalado | `scripts/tests/installer-hub-contract.test.mjs`, `scripts/tests/installer-hub-e2e-docente.ps1` | Contrato local 217/217 verde; la E2E CI previa reprodujo la omisión en C#, ya corregida; repetir E2E Windows pendiente |
 | REQ-007 | Proveniencia de compilación coherente entre payload, manifiesto y API de versión | `scripts/tests/installer-hub-contract.test.mjs`, `apps/backend/tests/salud.test.ts`, `scripts/tests/installer-hub-e2e-docente.ps1` | Contrato local 1/1, salud 7/7 y parse PowerShell 6/6; Windows E2E real pendiente |
 | REQ-008 | Compatibilidad con baseline 1.2.3 y requisitos versionados de archivos nuevos | `scripts/tests/installer-hub-contract.test.mjs`, `scripts/tests/installer-hub-e2e-docente.ps1` | Regresión local verde; CI Windows pendiente |
+
+En 1.2.37, REQ-006 exige que la copia SQLite forme parte del inventario verificado. La prueba de manifiesto rechaza que falte el módulo nuevo en 1.2.37 y acepta 1.2.36 con su inventario original.

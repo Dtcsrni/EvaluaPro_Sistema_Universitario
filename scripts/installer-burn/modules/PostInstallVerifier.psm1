@@ -141,6 +141,7 @@ function Invoke-PostInstallVerification {
           'scripts\launcher-dashboard.mjs'
         ) | ForEach-Object { Join-Path $effectiveDir $_ }
       }
+      if ($installedVersion -ge [version]'1.2.37') { $requiredFiles += (Join-Path $effectiveDir 'scripts\backup-update-sqlite.mjs') }
       if ($installedVersion -ge [version]'1.2.33') { $requiredFiles += (Join-Path $effectiveDir 'config\build-info.json') }
     } else {
       $requiredFiles = @(

@@ -2982,6 +2982,7 @@ function Test-InstalledState {
           'config\build-info.json'
         )
       }
+      if (-not $isLegacyBaseline -and [version]::Parse([string]$installedManifest.app.version) -ge [version]'1.2.37') { $requiredCriticalPaths += 'scripts\backup-update-sqlite.mjs' }
       $missingCritical = @($critical | Where-Object { -not [bool]$_.exists } | ForEach-Object { [string]$_.path })
       $criticalPathSet = @($critical | ForEach-Object { ([string]$_.path).Replace('/', '\').ToLowerInvariant() })
       $hasRequiredCritical = @($requiredCriticalPaths | Where-Object { $criticalPathSet -notcontains $_.ToLowerInvariant() }).Count -eq 0

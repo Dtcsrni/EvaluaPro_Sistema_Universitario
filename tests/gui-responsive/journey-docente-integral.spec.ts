@@ -8,6 +8,8 @@ import { expect, test } from './visual-fixtures';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import JSZip from 'jszip';
+import { crearPlantilla } from '../../apps/backend/tests/utils/plantillaCalificacionesXlsx';
 
 const docenteApiPort = process.env.E2E_DOCENTE_API_PORT || '4000';
 const alumnoWebPort = process.env.E2E_ALUMNO_WEB_PORT || '4174';
@@ -264,6 +266,66 @@ test.describe('Journey docente integral visual', () => {
     const rutaRestaurada = await (await descargaRestaurada).path();
     if (!rutaRestaurada) throw new Error('No se recuperó el PDF del lote restaurado');
     expect(createHash('sha256').update(fs.readFileSync(rutaRestaurada)).digest('hex')).toBe(lote.pdfSha256);
+  });
+
+  test('conserva y exporta la calificación manual tras recargar', async ({ page, request }) => {
+    const api = `http://127.0.0.1:${docenteApiPort}/api`;
+    const registro = await request.post(`${api}/autenticacion/registrar`, {
+      data: { nombreCompleto: 'Docente de prueba', correo: `f06-${randomUUID()}@prueba.test`, contrasena: 'Secreto123!' }
+    });
+    expect(registro.status()).toBe(201);
+    const { token } = await registro.json();
+    const headers = { Authorization: `Bearer ${token}` };
+    const periodo = await request.post(`${api}/periodos`, {
+      headers, data: { nombre: 'Materia F06', fechaInicio: '2026-01-01', fechaFin: '2026-12-31', grupos: ['A'] }
+    });
+    expect(periodo.status()).toBe(201);
+    const periodoId = (await periodo.json()).periodo._id;
+    const matricula = 'CUH512410168';
+    const alumno = await request.post(`${api}/alumnos`, {
+      headers, data: { periodoId, matricula, nombres: 'Ana', apellidos: 'Prueba', grupo: 'A' }
+    });
+    expect(alumno.status()).toBe(201);
+    await page.addInitScript(tokenDocente => localStorage.setItem('tokenDocente', tokenDocente), token);
+    await page.goto('/');
+    const abrirDetalle = async () => {
+      await page.getByRole('button', { name: 'Calificaciones', exact: true }).click();
+      await page.getByRole('combobox', { name: 'Materia', exact: true }).selectOption(periodoId);
+      await page.getByRole('button', { name: new RegExp(`Ver detalle.*${matricula}`) }).click();
+      await page.getByRole('button', { name: 'Primer Parcial', exact: true }).click();
+    };
+    await abrirDetalle();
+    const examen = page.getByRole('spinbutton', { name: /Examen 1er Parcial/ });
+    await examen.fill('4.67');
+    const guardado = page.waitForResponse(respuesta => respuesta.request().method() === 'POST'
+      && respuesta.url().endsWith('/lista-academica/calificaciones'));
+    await page.getByRole('button', { name: 'Guardar examen', exact: true }).click();
+    expect((await guardado).status()).toBe(201);
+    await page.reload();
+    await abrirDetalle();
+    await expect(examen).toHaveValue('4.67');
+
+    const archivo = await crearPlantilla(matricula);
+    await page.getByRole('button', { name: 'Cerrar detalle' }).click();
+    await page.getByRole('button', { name: /Reportes y exportación/i }).click();
+    const reportes = page.getByRole('form', { name: 'Reportes de calificaciones' });
+    await reportes.getByRole('combobox', { name: 'Periodo de calificaciones' }).selectOption(periodoId);
+    const plantilla = page.getByRole('region', { name: 'Completar una lista existente' });
+    await plantilla.getByLabel('Plantilla XLSX del curso').setInputFiles({
+      name: 'lista.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: archivo
+    });
+    const descargar = plantilla.getByRole('button', { name: 'Descargar copia completada' });
+    await expect(descargar).toBeDisabled();
+    await plantilla.getByRole('button', { name: 'Revisar lista' }).click();
+    await expect(plantilla.getByLabel('Vista previa de exportación de lista')).toContainText('1 de 1');
+    const eventoDescarga = page.waitForEvent('download');
+    await descargar.click();
+    const rutaDescargada = await (await eventoDescarga).path();
+    if (!rutaDescargada) throw new Error('El navegador no guardó el XLSX');
+    const libro = await JSZip.loadAsync(fs.readFileSync(rutaDescargada));
+    const notas = await libro.file('xl/worksheets/sheet1.xml')?.async('string');
+    expect(notas).toContain('<x:c r="AM11" s="39"><x:v>4.67</x:v></x:c>');
+    expect(notas).toContain('<x:f>SUM(AJ11,AK11)</x:f>');
   });
 
   test('persiste y reabre el pase de lista entre navegador, API y resumen', async ({ page, request }) => {
