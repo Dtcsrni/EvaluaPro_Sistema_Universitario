@@ -3742,7 +3742,7 @@ test('SPEC-INSTALL-PAYLOAD-UPGRADE: el ZIP nativo sobrevive al cleanup de bundle
   assert.match(spec, /REQ-004/);
 });
 
-test('SPEC-099 REQ-001/002/003: el helper tolera la salida concurrente y protege contra reutilización de PID', () => {
+test('SPEC-099 REQ-001/002/003/007: el helper tolera carreras, PID reutilizado y su propio proceso descendiente', () => {
   const helper = fs.readFileSync(path.join(root, 'packaging', 'wix', 'BurnBootstrapperApp', 'NativeInstallerHelper.cs'), 'utf8');
   const stopOwnedProcesses = helper.match(/private static void StopOwnedNodeProcesses\(string root\)[\s\S]*?\n    private static bool IsProcessRunning/)?.[0] || '';
 
@@ -3751,6 +3751,8 @@ test('SPEC-099 REQ-001/002/003: el helper tolera la salida concurrente y protege
   assert.match(stopOwnedProcesses, /try \{ process = Process\.GetProcessById\(processIdentity\.ProcessId\); \}[\s\S]*?catch \(ArgumentException\)[\s\S]*?continue;/);
   assert.match(stopOwnedProcesses, /currentStartTimeUtcTicks != processIdentity\.StartTimeUtcTicks/);
   assert.match(stopOwnedProcesses, /process\.Kill\(entireProcessTree: true\);[\s\S]*?catch \(InvalidOperationException\) when \(process\.HasExited\)/);
+  assert.match(stopOwnedProcesses, /catch \(InvalidOperationException\) when \(!process\.HasExited\)[\s\S]*?process\.Kill\(\);/,
+    'si terminar el árbol incluye al helper, detiene solo el Node de identidad ya verificada');
   assert.match(helper, /private static bool IsProcessRunning\(int pid, long expectedStartTimeUtcTicks\)/);
 });
 
