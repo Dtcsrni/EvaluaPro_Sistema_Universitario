@@ -20,6 +20,7 @@ Durante la promoción del payload de `1.2.8`, `NativeInstallerHelper.StopOwnedNo
 - REQ-004: Mantener el límite de espera y el fallo explícito cuando un proceso propio sigue activo o su identidad no puede verificarse.
 - REQ-005: Registrar un diagnóstico seguro sin argumentos de proceso, secretos ni datos del usuario.
 - REQ-006: Tras la instalación, confirmar promoción del payload y validar el runtime antes de reportar éxito; la publicación estable sigue gobernada por SPEC-091.
+- REQ-007: Si Windows rechaza terminar el árbol Node porque incluye al helper llamador y el proceso Node sigue activo, detener únicamente la instancia cuya ruta e instante de inicio se revalidaron; si el fallback falla, cancelar la promoción.
 
 ## Criterios de Aceptación
 
@@ -27,6 +28,7 @@ Durante la promoción del payload de `1.2.8`, `NativeInstallerHelper.StopOwnedNo
 - Si el PID desaparece antes de reabrirlo, el helper continúa la promoción.
 - Si el PID fue reutilizado por otro proceso, permanece intacto y la promoción se cancela de forma segura.
 - Si la identidad no se puede verificar o se agota el timeout, la promoción falla explícitamente y conserva rollback.
+- Si terminar el árbol incluye al helper, este permanece activo mientras se detiene solamente el Node verificado; un fallo del cierre individual cancela la promoción.
 - El Installer Hub GUI solo declara éxito con el payload activo, manifiesto coherente y runtime saludable.
 
 ## Matriz de Trazabilidad
@@ -39,6 +41,7 @@ Durante la promoción del payload de `1.2.8`, `NativeInstallerHelper.StopOwnedNo
 | REQ-004 | Conserva fallos explícitos de identidad y timeout | `scripts/tests/installer-hub-contract.test.mjs` | Implementado |
 | REQ-005 | El diagnóstico no incluye argumentos ni secretos | `scripts/tests/installer-hub-contract.test.mjs` | Implementado |
 | REQ-006 | Verifica promoción y salud antes de declarar éxito | `scripts/tests/installer-hub-contract.test.mjs` | Implementado |
+| REQ-007 | Fallback a cierre de la instancia Node verificada si el árbol incluye al helper | `scripts/tests/installer-hub-contract.test.mjs` | Implementado; pendiente reproducción en VM QA |
 
 ## Fuera de Alcance
 

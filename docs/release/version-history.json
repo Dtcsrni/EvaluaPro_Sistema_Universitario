@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "baselineVersion": "1.2.32",
-  "currentVersion": "1.2.37",
+  "currentVersion": "1.2.38",
   "decisions": [
     {
       "fromVersion": "1.2.32",
@@ -42,6 +42,14 @@
       "specId": "SPEC-176",
       "reason": "Validar calificación manual y recuperación de actualizaciones en Tezkatli",
       "recordedAt": "2026-12-14T15:09:04.986Z"
+    },
+    {
+      "fromVersion": "1.2.37",
+      "toVersion": "1.2.38",
+      "impact": "patch",
+      "specId": "SPEC-099",
+      "reason": "Corrige el cierre del árbol Node que contiene al helper durante la actualización y permite verificar el rollback QA.",
+      "recordedAt": "2026-12-16T16:45:02.619Z"
     }
   ]
 }

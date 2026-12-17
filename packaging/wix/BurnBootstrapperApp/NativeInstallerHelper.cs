@@ -858,6 +858,11 @@ internal static class NativeInstallerHelper
                 {
                     Console.WriteLine($"El proceso Node propio PID={processIdentity.ProcessId} terminó antes de detenerse; se continúa con la actualización.");
                 }
+                catch (InvalidOperationException) when (!process.HasExited)
+                {
+                    Console.WriteLine($"No se pudo detener el árbol Node propio PID={processIdentity.ProcessId}; se detendrá solo el proceso cuya identidad ya fue verificada.");
+                    process.Kill();
+                }
             }
         }
 
