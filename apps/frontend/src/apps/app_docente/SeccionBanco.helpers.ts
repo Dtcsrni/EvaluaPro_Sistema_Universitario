@@ -44,9 +44,9 @@ export function estimarPaginasParaPreguntas(preguntasTema: Pregunta[]): number {
   const limiteInferior = margen + 12;
 
   const INSTRUCCIONES_DEFAULT =
-    'Por favor conteste las siguientes preguntas referentes al parcial. ' +
-    'Rellene el círculo de la respuesta más adecuada, evitando salirse del mismo. ' +
-    'Cada pregunta vale 10 puntos si está completa y es correcta.';
+    'Lee cada pregunta, compara opciones y elige una. ' +
+    'Rellena por completo un círculo con tinta oscura, sin salir del borde. ' +
+    'Borra la marca anterior para corregir. Revisa nombre/grupo; no marques QR.';
 
   const sizePregunta = 8.1;
   const sizeOpcion = 7.0;

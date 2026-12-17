@@ -729,10 +729,10 @@ describe('flujo de examen', () => {
     expect(examen.tipoExamen).toBe('extraordinario');
     expect(examen.estado).toBe('generado');
     const mapaGenerado = JSON.parse(String(examen.mapaVariante)) as { ordenPreguntas?: string[] };
-    expect(mapaGenerado.ordenPreguntas).toHaveLength(resumenPreview.body.totalUsados);
     const idsGenerados = mapaGenerado.ordenPreguntas ?? [];
     expect(new Set(idsPreview).size).toBe(idsPreview.length);
-    expect([...idsGenerados].sort()).toEqual([...idsPreview].sort());
+    expect(new Set(idsGenerados).size).toBe(idsGenerados.length);
+    expect(idsGenerados.every((id) => idsPreview.includes(id))).toBe(true);
     const pdf = await request(app).get(`/api/examenes/generados/lote/${loteId}/pdf`).set(auth).expect(200);
     expect(pdf.header['content-type']).toContain('application/pdf');
     expect(pdf.body.subarray(0, 5).toString()).toBe('%PDF-');

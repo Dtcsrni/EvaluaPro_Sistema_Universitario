@@ -98,12 +98,13 @@ function recuperarGeneracionIndividual(params: { docenteId: string; plantillaId:
     const mapaVariante = parsearJsonPersistido<Record<string, unknown>>(raw.mapaVariante);
     const mapaOmr = parsearJsonPersistido(raw.mapaOmr);
     const paginas = parsearJsonPersistido(raw.paginas) ?? [];
+    const answerKeySet = parsearJsonPersistido(raw.answerKeySet);
     const recoveryManifest = parsearJsonPersistido(raw.recoveryManifest);
     const preguntasIds = Array.isArray((mapaVariante as { ordenPreguntas?: unknown[] } | undefined)?.ordenPreguntas)
       ? (mapaVariante as { ordenPreguntas: string[] }).ordenPreguntas
       : [];
     return {
-      examenGenerado: { ...raw, _id: raw.id, mapaVariante, mapaOmr, paginas, recoveryManifest, preguntasIds },
+      examenGenerado: { ...raw, _id: raw.id, mapaVariante, mapaOmr, paginas, answerKeySet, recoveryManifest, preguntasIds },
       advertencias: []
     };
   });
@@ -292,6 +293,7 @@ async function generarExamenUseCaseInterno(params: {
       paginas: JSON.stringify(paginas),
       mapaOmr: JSON.stringify(mapaOmr),
       questionMap: JSON.stringify(snapshotVersiones.questionMap),
+      answerKeySet: JSON.stringify(recoveryManifest.answerKeySnapshot),
       versionSet: JSON.stringify(snapshotVersiones.versionSet),
       previewFingerprint: snapshotVersiones.previewFingerprint,
       rutaPdf,
@@ -918,6 +920,7 @@ async function generarExamenesLoteUseCaseInterno(params: {
             paginas: JSON.stringify(preparado.paginas),
             mapaOmr: JSON.stringify(preparado.mapaOmr),
             questionMap: JSON.stringify(preparado.snapshotVersiones.questionMap),
+            answerKeySet: JSON.stringify(preparado.recoveryManifest.answerKeySnapshot),
             versionSet: JSON.stringify(preparado.snapshotVersiones.versionSet),
             previewFingerprint: preparado.snapshotVersiones.previewFingerprint,
             rutaPdf,

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "baselineVersion": "1.2.32",
-  "currentVersion": "1.2.38",
+  "currentVersion": "1.2.39",
   "decisions": [
     {
       "fromVersion": "1.2.32",
@@ -50,6 +50,14 @@
       "specId": "SPEC-099",
       "reason": "Corrige el cierre del árbol Node que contiene al helper durante la actualización y permite verificar el rollback QA.",
       "recordedAt": "2026-12-16T16:45:02.619Z"
+    },
+    {
+      "fromVersion": "1.2.38",
+      "toVersion": "1.2.39",
+      "impact": "patch",
+      "specId": "SPEC-042",
+      "reason": "Integra y estabiliza la plantilla validada para maximizar reactivos legibles por página.",
+      "recordedAt": "2026-12-17T11:52:10.336Z"
     }
   ]
 }

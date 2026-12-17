@@ -295,23 +295,117 @@ describe('pdf OMR canónico', () => {
         institucion: 'Centro Universitario Hidalguense',
         lema: 'Sapientia est nostra fortis',
         materia: 'Diseño y Desarrollo de Aplicaciones Web',
-        docente: 'Erick Renato Vega Cerón'
+        docente: 'Erick Renato Vega Cerón',
+        alumno: {
+          nombre: 'Camila Renata Navarro García',
+          primerNombre: 'Camila',
+          inicialSegundoNombre: 'R',
+          primerApellido: 'Navarro',
+          inicialSegundoApellido: 'G',
+          iniciales: 'CRNG',
+          grupo: 'QA-SINTÉTICO'
+        }
       }
     });
 
     const texto = await new PDFParse({ data: new Uint8Array(resultado.pdfBytes) }).getText();
     // El PDF puede extraer por separado las líneas envueltas y los trazos de negrita.
+    const textoPlano = texto.text.replace(/\s+/g, ' ');
     expect(texto.text).toMatch(/Centro Universitario[\s\S]*Hidalguense/);
     expect(texto.text).toContain('Sapientia est nostra fortis');
     expect(texto.text).toContain('Materia: Diseño y Desarrollo de Aplicaciones Web');
     expect(texto.text).toContain('Docente: Erick Renato Vega Cerón');
+    expect(texto.text).toContain('Camila_R_Navarro_G');
     expect(texto.text).toContain('Reactivos:');
     // La cabecera puede usar la zona compacta bajo el QR, donde el total se
     // muestra como "/ 4" junto a la etiqueta Reactivos; el respaldo lateral
     // conserva la forma histórica "/ 4 reactivos".
     expect(texto.text).toMatch(/\/ 4(?:\s+reactivos)?/);
     expect(texto.text).toContain('Calificación (0-5):');
-    expect(texto.text).toContain('Lea y razone cada reactivo');
+    expect(textoPlano).toContain('Lee cada pregunta, compara opciones y elige una.');
+    expect(textoPlano).toContain('Rellena por completo un círculo con tinta oscura, sin salir del borde.');
+    expect(textoPlano).toContain('Borra la marca anterior para corregir.');
+    expect(textoPlano).toContain('Revisa nombre/grupo; no marques QR.');
+    const bloquesIndicaciones = resultado.mapaOmr.paginas[0]?.layoutDebug?.headerTextBlocks
+      .filter((bloque) => bloque.id.startsWith('indicaciones-')) ?? [];
+    expect(bloquesIndicaciones.length).toBeLessThanOrEqual(6);
+    const lineasIndicaciones = bloquesIndicaciones
+      .filter((bloque) => /^indicaciones-\d+$/.test(bloque.id))
+      .sort((a, b) => b.y - a.y);
+    for (let i = 1; i < lineasIndicaciones.length; i += 1) {
+      const anterior = lineasIndicaciones[i - 1]!;
+      const actual = lineasIndicaciones[i]!;
+      expect(anterior.y - (actual.y + actual.height), `${anterior.id}/${actual.id} deben dejar 1.5 pt`)
+        .toBeGreaterThanOrEqual(1.5);
+    }
+    const fondosIndicaciones = (resultado.mapaOmr.paginas[0]?.layoutDebug?.headerTextBackgroundBoxes ?? [])
+      .filter((bloque) => bloque.id === 'indicaciones-etiqueta' || /^indicaciones-\d+$/.test(bloque.id));
+    const fondosTextoIndicaciones = fondosIndicaciones
+      .filter((bloque) => /^indicaciones-\d+$/.test(bloque.id))
+      .sort((a, b) => b.y - a.y);
+    for (let i = 1; i < fondosTextoIndicaciones.length; i += 1) {
+      const anterior = fondosTextoIndicaciones[i - 1]!;
+      const actual = fondosTextoIndicaciones[i]!;
+      expect(anterior.y - (actual.y + actual.height), `${anterior.id}/${actual.id} no deben tocarse`)
+        .toBeGreaterThanOrEqual(1.5);
+    }
+    const fondoEtiquetaIndicaciones = fondosIndicaciones.find((bloque) => bloque.id === 'indicaciones-etiqueta');
+    const primerFondoIndicaciones = fondosTextoIndicaciones[0];
+    expect(fondoEtiquetaIndicaciones).toBeDefined();
+    expect(primerFondoIndicaciones).toBeDefined();
+    expect(Number(primerFondoIndicaciones?.x) - (Number(fondoEtiquetaIndicaciones?.x) + Number(fondoEtiquetaIndicaciones?.width)))
+      .toBeGreaterThanOrEqual(1.5);
+    const fondosCalificacion = (resultado.mapaOmr.paginas[0]?.layoutDebug?.headerTextBackgroundBoxes ?? [])
+      .filter((bloque) => ['reactivos-etiqueta', 'conteo-reactivos', 'calificacion-etiqueta'].includes(bloque.id));
+    expect(fondosCalificacion).toHaveLength(3);
+    const separarCajas = (a: typeof fondosCalificacion[number], b: typeof fondosCalificacion[number]) => {
+      const gapX = Math.max(0, a.x - (b.x + b.width), b.x - (a.x + a.width));
+      const gapY = Math.max(0, a.y - (b.y + b.height), b.y - (a.y + a.height));
+      return Math.hypot(gapX, gapY);
+    };
+    for (let i = 0; i < fondosCalificacion.length; i += 1) {
+      for (let j = i + 1; j < fondosCalificacion.length; j += 1) {
+        expect(separarCajas(fondosCalificacion[i]!, fondosCalificacion[j]!))
+          .toBeGreaterThanOrEqual(1.5);
+      }
+    }
+    const fondoReactivosEtiqueta = fondosCalificacion.find((bloque) => bloque.id === 'reactivos-etiqueta');
+    const fondoCalificacionEtiqueta = fondosCalificacion.find((bloque) => bloque.id === 'calificacion-etiqueta');
+    expect(fondoReactivosEtiqueta).toBeDefined();
+    expect(fondoCalificacionEtiqueta).toBeDefined();
+    const solapeHorizontal = Math.min(
+      fondoReactivosEtiqueta!.x + fondoReactivosEtiqueta!.width,
+      fondoCalificacionEtiqueta!.x + fondoCalificacionEtiqueta!.width
+    ) - Math.max(fondoReactivosEtiqueta!.x, fondoCalificacionEtiqueta!.x);
+    if (solapeHorizontal > 0) {
+      const gapVertical = Math.max(
+        fondoReactivosEtiqueta!.y - (fondoCalificacionEtiqueta!.y + fondoCalificacionEtiqueta!.height),
+        fondoCalificacionEtiqueta!.y - (fondoReactivosEtiqueta!.y + fondoReactivosEtiqueta!.height)
+      );
+      expect(gapVertical).toBeGreaterThanOrEqual(7.5);
+    }
+    const lineasCalificacion = resultado.mapaOmr.paginas[0]?.layoutDebug?.headerFieldBoxes ?? [];
+    const lineasDeEtiquetas = lineasCalificacion.filter((linea) => ['reactivos-linea', 'calificacion-linea'].includes(linea.id));
+    for (const fondo of fondosCalificacion) {
+      for (const linea of lineasDeEtiquetas) {
+        expect(separarCajas(fondo, linea)).toBeGreaterThanOrEqual(1.5);
+      }
+    }
+    const lineasMeta = (resultado.mapaOmr.paginas[0]?.layoutDebug?.headerTextBlocks ?? [])
+      .filter((bloque) => bloque.id === 'meta-1' || bloque.id === 'meta-docente')
+      .sort((a, b) => b.y - a.y);
+    expect(lineasMeta.length).toBe(2);
+    expect(lineasMeta[0]!.y - (lineasMeta[1]!.y + lineasMeta[1]!.height))
+      .toBeGreaterThanOrEqual(4);
+    const bloquesHeader = resultado.mapaOmr.paginas[0]?.layoutDebug?.headerTextBlocks ?? [];
+    const ejemploMarca = bloquesHeader.find((bloque) => bloque.id === 'ejemplos-marca');
+    const etiquetaCalificacion = bloquesHeader.find((bloque) => bloque.id === 'calificacion-etiqueta');
+    expect(ejemploMarca).toBeDefined();
+    expect(etiquetaCalificacion).toBeDefined();
+    expect(Number(etiquetaCalificacion?.x) - (Number(ejemploMarca?.x) + Number(ejemploMarca?.width)))
+      .toBeGreaterThanOrEqual(1.5);
+    expect(resultado.mapaOmr.paginas[0]?.layoutDebug?.headerFieldBoxes)
+      .toEqual(expect.arrayContaining([expect.objectContaining({ id: 'calificacion-linea' })]));
     expect(texto.text).toContain('Correcta');
     expect(texto.text).toContain('Incorrecta');
     expect(texto.text).not.toContain('Examen =');

@@ -18,7 +18,15 @@ export interface EncabezadoExamen {
   materia?: string;
   docente?: string;
   instrucciones?: string;
-  alumno?: { nombre?: string; primerNombre?: string; grupo?: string; iniciales?: string };
+  alumno?: {
+    nombre?: string;
+    primerNombre?: string;
+    inicialSegundoNombre?: string;
+    primerApellido?: string;
+    inicialSegundoApellido?: string;
+    grupo?: string;
+    iniciales?: string;
+  };
   mostrarInstrucciones?: boolean;
   /** La identidad se muestra por defecto cuando existe `encabezado`; puede omitirse explícitamente. */
   mostrarMarcaInstitucional?: boolean;
@@ -301,11 +309,28 @@ export interface PaginaOmr {
     }>;
     /** Etiqueta GRAPA posicionada dentro de la reserva de grapado. */
     bindingLabel?: { x: number; y: number; width: number; height: number; rotation?: 90 | 270 };
+    /** Cajas QA de grecas perimetrales, con interrupción alrededor del grapado. */
+    pageEdgeGrecaBoxes?: Array<{
+      side: 'top' | 'bottom' | 'left' | 'right';
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }>;
     continuationBand?: { x: number; y: number; width: number; height: number };
     continuationTextBlocks?: Array<{ x: number; y: number; width: number; height: number; id: string }>;
     qr?: { x: number; y: number; width: number; height: number };
     instructions?: { x: number; y: number; width: number; height: number };
-    headerTextBlocks?: Array<{ x: number; y: number; width: number; height: number; id: string }>;
+    headerTextBlocks?: Array<{
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      id: string;
+      fontSize?: number;
+      opacity?: number;
+    }>;
+    headerTextBackgroundBoxes?: Array<{ x: number; y: number; width: number; height: number; id: string }>;
     headerFieldBoxes?: Array<{ id: string; x: number; y: number; width: number; height: number }>;
     plannedQuestionHeights?: Array<{
       questionId: string;
@@ -324,6 +349,25 @@ export interface PaginaOmr {
     questionBlockBoxes?: Array<{ id: string; x: number; y: number; width: number; height: number }>;
     questionBackgroundBoxes?: Array<{ id: string; x: number; y: number; width: number; height: number }>;
     questionPromptBoxes?: Array<{ id: string; x: number; y: number; width: number; height: number }>;
+    questionPromptNumberBoxes?: Array<{ id: string; numeroPregunta: number; x: number; y: number; width: number; height: number }>;
+    questionOptionFragmentBoxes?: Array<{ id: string; x: number; y: number; width: number; height: number }>;
+    questionPromptFragments?: Array<{
+      idPregunta: string;
+      numeroPregunta: number;
+      lineasIniciales: number;
+      lineasFinales: number;
+      paginaDestino: number;
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }>;
+    questionOptionFragments?: Array<{
+      idPregunta: string;
+      numeroPregunta: number;
+      letras: string[];
+      paginaDestino: number;
+    }>;
     omrPanelBoxes?: Array<{ id: string; x: number; y: number; width: number; height: number }>;
     omrQuestionNumberBoxes?: Array<{ id: string; numeroPregunta: number; x: number; y: number; width: number; height: number }>;
     collisionBoxes?: Array<{ pagina: number; a: string; b: string }>;

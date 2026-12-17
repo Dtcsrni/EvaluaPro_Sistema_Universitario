@@ -5,23 +5,23 @@
  * preview, individual y lote compartan la misma identidad gráfica.
  */
 export const PDF_VISUAL_BASELINE = {
-  primaryHex: '#141f33',
-  textSoftHex: '#474f5c',
-  lineHex: '#2e3d54',
-  accentHex: '#0d75b3',
-  accentSoftHex: '#edf7ff',
-  sectionHex: '#eaf5fb',
+  primaryHex: '#26364a',
+  textSoftHex: '#526174',
+  lineHex: '#8fa7ad',
+  accentHex: '#286f78',
+  accentSoftHex: '#edf4f2',
+  sectionHex: '#f0f5f3',
   whiteHex: '#ffffff',
   blackHex: '#000000'
 } as const;
 
 export const PDF_VISUAL_BASELINE_RGB = {
-  primary: [0.08, 0.12, 0.2],
-  textSoft: [0.28, 0.31, 0.36],
-  line: [0.18, 0.24, 0.33],
-  accent: [0.05, 0.46, 0.7],
-  accentSoft: [0.93, 0.97, 1],
-  section: [0.92, 0.96, 0.985]
+  primary: [0.15, 0.21, 0.29],
+  textSoft: [0.32, 0.38, 0.45],
+  line: [0.56, 0.65, 0.68],
+  accent: [0.16, 0.43, 0.47],
+  accentSoft: [0.93, 0.96, 0.95],
+  section: [0.95, 0.97, 0.96]
 } as const;
 
 export function construirFirmaVisualPdf(): string {

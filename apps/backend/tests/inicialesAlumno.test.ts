@@ -22,6 +22,7 @@ describe('construirInicialesAlumno', () => {
       alumno: { nombreCompleto: 'S V Mario A' }
     });
     expect(encabezado.alumno).toMatchObject({ primerNombre: 'Mario', iniciales: 'MASV' });
+    expect(encabezado.alumno?.primerApellido).toBeUndefined();
   });
 
   it('comparte la regla de identidad para nombres compuestos, acentos y entradas límite', () => {
@@ -52,7 +53,28 @@ describe('construirInicialesAlumno', () => {
       alumno: identidad
     });
     expect(construirInicialesIdentidadAlumno(identidad)).toBe('MFGH');
-    expect(encabezado.alumno?.iniciales).toBe('MFGH');
+    expect(encabezado.alumno).toMatchObject({ primerNombre: 'María', primerApellido: 'González', iniciales: 'MFGH' });
+
+    const alumnoPrueba = construirEncabezadoPdf({
+      periodo: { nombre: 'Periodo QA' },
+      docenteDb: { nombreCompleto: 'Docente QA' },
+      instrucciones: '',
+      alumno: { nombres: 'Camila Renata', apellidos: 'Navarro García' }
+    });
+    expect(alumnoPrueba.alumno).toMatchObject({
+      primerNombre: 'Camila',
+      inicialSegundoNombre: 'R',
+      primerApellido: 'Navarro',
+      inicialSegundoApellido: 'G'
+    });
+
+    const apellidoConParticulas = construirEncabezadoPdf({
+      periodo: { nombre: 'Periodo QA' },
+      docenteDb: { nombreCompleto: 'Docente QA' },
+      instrucciones: '',
+      alumno: { nombres: 'Ángel', apellidos: 'De la Cruz Pérez' }
+    });
+    expect(apellidoConParticulas.alumno?.primerApellido).toBe('De la Cruz');
   });
 
   it('ordena las iniciales del nombre antes de los apellidos si el padrón trae apellidos primero', () => {
@@ -64,6 +86,7 @@ describe('construirInicialesAlumno', () => {
     });
 
     expect(encabezado.alumno).toMatchObject({ primerNombre: 'Mario', iniciales: 'MASV' });
+    expect(encabezado.alumno?.primerApellido).toBeUndefined();
     expect(`${encabezado.alumno?.primerNombre}_${encabezado.alumno?.iniciales.slice(1)}`).toBe('Mario_ASV');
   });
 });

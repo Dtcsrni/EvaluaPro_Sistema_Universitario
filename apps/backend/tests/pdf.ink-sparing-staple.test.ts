@@ -225,15 +225,22 @@ describe('plantilla OMR de tinta reducida y engrapado', () => {
     });
     const zona = pagina.layoutDebug?.bindingZone;
     const etiquetaZona = pagina.layoutDebug?.bindingLabel;
+    const grecasBorde = pagina.layoutDebug?.pageEdgeGrecaBoxes ?? [];
     const slots = pagina.layoutDebug?.headerSlots ?? [];
     const logo = slots.find((slot) => slot.id === 'logo-izquierdo');
     expect(resultado.mapaOmr.perfilLayout.usarRellenosDecorativos).toBe(false);
     expect(zona).toBeDefined();
     expect(etiquetaZona).toBeDefined();
+    expect(grecasBorde.some((caja) => caja.side === 'top')).toBe(true);
+    expect(grecasBorde.some((caja) => caja.side === 'bottom')).toBe(true);
+    expect(grecasBorde.some((caja) => caja.side === 'left')).toBe(true);
+    expect(grecasBorde.some((caja) => caja.side === 'right')).toBe(true);
     expect(etiquetaZona!.x).toBeGreaterThanOrEqual(zona!.x);
     expect(etiquetaZona!.y).toBeGreaterThanOrEqual(zona!.y);
     expect(etiquetaZona!.x + etiquetaZona!.width).toBeLessThanOrEqual(zona!.x + zona!.width);
     expect(etiquetaZona!.y + etiquetaZona!.height).toBeLessThanOrEqual(zona!.y + zona!.height);
+    expect(etiquetaZona!.x + etiquetaZona!.width / 2)
+      .toBeCloseTo(zona!.x + zona!.width / 2, 1);
     expect(etiquetaZona!.height).toBeGreaterThan(etiquetaZona!.width);
     expect(etiquetaZona!.rotation).toBe(270);
     expect(zona!.x).toBeGreaterThanOrEqual((4.5 * 72) / 25.4);
@@ -243,6 +250,7 @@ describe('plantilla OMR de tinta reducida y engrapado', () => {
     expect(zona!.height).toBeGreaterThanOrEqual((20 * 72) / 25.4);
     const zonaFisicaFrente = pagina.layoutDebug?.bindingKeepOutZone;
     expect(zonaFisicaFrente).toEqual(zona);
+    expect(grecasBorde.filter((caja) => caja.side === 'left').every((caja) => !interseca(zonaFisicaFrente!, caja))).toBe(true);
     expect(pagina.layoutDebug?.qr).toBeDefined();
     const fiducial = pagina.marcasPagina?.tl;
     expect(fiducial).toBeDefined();
@@ -280,6 +288,8 @@ describe('plantilla OMR de tinta reducida y engrapado', () => {
       ...(pagina.layoutDebug?.questionPromptBoxes ?? []),
       ...(pagina.layoutDebug?.omrPanelBoxes ?? [])
     ];
+    const grecasLaterales = grecasBorde.filter((caja) => caja.side === 'left' || caja.side === 'right');
+    expect(grecasLaterales.every((greca) => cajasNoGrapables.every((caja) => !interseca(greca, caja)))).toBe(true);
     expect(cajasNoGrapables.every((caja) => !interseca(zona!, caja))).toBe(true);
     expect(pagina.preguntas[0]?.textRuns?.length).toBeGreaterThan(0);
     expect(pagina.preguntas[0]?.textRuns?.every((run) => run.fuente === 'Ecofont Vera Sans')).toBe(true);
@@ -301,6 +311,7 @@ describe('plantilla OMR de tinta reducida y engrapado', () => {
           process.env.OMR_QA_OUTPUT_DIR ?? path.resolve(process.cwd(), '../../output/qa/qa_omr_plantilla_20260925')
         );
         await mkdir(directorio, { recursive: true });
+        await writeFile(path.join(directorio, 'control_omr_grapa_punteada.pdf'), resultado.pdfBytes);
         await writeFile(path.join(directorio, 'control_omr_grapa_punteada.png'), captura.data);
         await writeFile(path.join(directorio, 'control_omr_grapa_reverso.png'), capturas.pages[1]!.data);
       }
@@ -339,7 +350,7 @@ describe('plantilla OMR de tinta reducida y engrapado', () => {
         .toBuffer();
       expect([...pixelExterior]).toEqual([255, 255, 255]);
 
-      const contarPixelesNeon = async (zona: { left: number; top: number; width: number; height: number }) => {
+      const contarPixelesAcento = async (zona: { left: number; top: number; width: number; height: number }) => {
         const { data, info } = await sharp(captura.data)
           .extract(zona)
           .removeAlpha()
@@ -351,14 +362,16 @@ describe('plantilla OMR de tinta reducida y engrapado', () => {
           const rojo = data[indice] ?? 0;
           const verde = data[indice + 1] ?? 0;
           const azul = data[indice + 2] ?? 0;
-          if (rojo < 120 && verde > 75 && azul > 95) cian += 1;
-          if (rojo > 120 && verde < 105 && azul > 65) magenta += 1;
+          // Los acentos actuales son tonos apagados de impresión, no neón.
+          // Se valida cromaticidad visible sin exigir saturación alta.
+          if (verde - rojo > 10 && azul - rojo > 8 && Math.max(rojo, verde, azul) < 252) cian += 1;
+          if (rojo - verde > 10 && azul - verde > 8 && Math.max(rojo, verde, azul) < 252) magenta += 1;
         }
         return { cian, magenta };
       };
-      expect(await contarPixelesNeon({ left: 140, top: 58, width: 100, height: 16 }).then(({ cian }) => cian))
+      expect(await contarPixelesAcento({ left: 140, top: 58, width: 100, height: 16 }).then(({ cian }) => cian))
         .toBeGreaterThan(4);
-      expect(await contarPixelesNeon({ left: 1290, top: 58, width: 100, height: 16 }).then(({ magenta }) => magenta))
+      expect(await contarPixelesAcento({ left: 1290, top: 58, width: 100, height: 16 }).then(({ magenta }) => magenta))
         .toBeGreaterThan(4);
     } finally {
       await parser.destroy();

@@ -120,10 +120,9 @@ export function SeccionPlantillas({
    * Se reestablece al salir de modo edición para mantener consistencia UX.
    */
   const INSTRUCCIONES_DEFAULT =
-    'Por favor conteste las siguientes preguntas referentes al parcial. ' +
-    'Rellene un solo círculo por pregunta y evite marcas fuera del área. ' +
-    'Ejemplo correcto: círculo completamente lleno (●). ' +
-    'Ejemplos incorrectos: círculo a medias (◐), tachado (✗) o dos círculos marcados en la misma pregunta.';
+    'Lee cada pregunta, compara opciones y elige una. ' +
+    'Rellena por completo un círculo con tinta oscura, sin salir del borde. ' +
+    'Borra la marca anterior para corregir. Revisa nombre/grupo; no marques QR.';
   const TECNICO_VERSIONES_DEFAULT = 1;
   const TECNICO_FAMILIA_OMR_DEFAULT = 'S50_5A_ID5_VR6';
   const TECNICO_PREFILL_DEFAULT = 'none' as const;

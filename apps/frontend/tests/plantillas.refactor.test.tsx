@@ -674,6 +674,8 @@ describe('plantillas refactor y navegación por pestañas (SPEC-034)', () => {
     const [, ruta, payload] = enviarConPermiso.mock.calls[0];
     expect(ruta).toBe('/examenes/plantillas');
     expect(payload.clientRequestId).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(payload.instrucciones).toContain('Lee cada pregunta, compara opciones y elige una.');
+    expect(payload.instrucciones).toContain('Rellena por completo un círculo con tinta oscura');
     await waitFor(() => expect(onRefrescar).toHaveBeenCalledOnce());
     expect(screen.getByText('Plantilla creada')).toHaveAttribute('role', 'status');
     expect(toastSpy).not.toHaveBeenCalledWith(expect.objectContaining({ message: 'Plantilla creada' }));

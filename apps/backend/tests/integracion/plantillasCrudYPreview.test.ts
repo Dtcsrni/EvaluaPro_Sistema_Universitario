@@ -380,6 +380,10 @@ describe('plantillas CRUD + previsualizacion', () => {
     expect(primeraGeneracion.body.examenGenerado._id).toBe(clientRequestId);
     expect(reintentoConcurrente.body.examenGenerado._id).toBe(clientRequestId);
     expect(await ExamenGenerado.countDocuments({ id: clientRequestId })).toBe(1);
+    const examenPersistido = await ExamenGenerado.findOne({ id: clientRequestId }).lean() as any;
+    expect(examenPersistido.answerKeySet).toEqual(examenPersistido.recoveryManifest.answerKeySnapshot);
+    expect(examenPersistido.answerKeySet.schema).toBe('omr-answer-key-v1');
+    expect(reintentoConcurrente.body.examenGenerado.answerKeySet).toEqual(examenPersistido.answerKeySet);
 
     await request(app)
       .post(`/api/examenes/plantillas/${plantillaId}/eliminar`)
