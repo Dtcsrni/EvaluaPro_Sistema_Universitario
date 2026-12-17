@@ -150,6 +150,7 @@
         "scripts/release-trust.json",
         "scripts/release-integrity.mjs",
         "scripts/verify-update-installer-signature.ps1",
+        "scripts/rollback-update-installation.ps1",
         "scripts/prepare-installer-release.ps1",
         "scripts/signing/**",
         "scripts/ci/trust-release-signing-certificate.ps1",
@@ -189,6 +190,7 @@
     "updater": {
       "paths": [
         "scripts/update-manager.mjs",
+        "scripts/rollback-update-installation.ps1",
         "scripts/dashboard-refresh-policy.mjs",
         "scripts/dashboard.html",
         "scripts/launcher-dashboard.mjs",

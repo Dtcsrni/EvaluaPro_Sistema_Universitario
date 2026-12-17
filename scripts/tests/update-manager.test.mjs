@@ -339,22 +339,41 @@ test('apply ejecuta preflight -> stop -> install -> start -> health', async () =
   assert.deepEqual(calls, ['preflight', 'stop', 'install', 'start', 'health']);
 });
 
-test('SPEC-091 REQ-006: un fallo de salud tras aplicar requiere recuperar la instalación', async (t) => {
+test('SPEC-091 REQ-006: un fallo de salud revierte la instalación y valida la versión previa', async (t) => {
   const downloadRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ep-update-health-'));
   t.after(() => fs.rmSync(downloadRoot, { recursive: true, force: true }));
   let installed = false;
+  let healthChecks = 0;
+  const calls = [];
   const manager = createUpdateManager({
     getCurrentVersion: () => '1.0.0',
     fetchImpl: async () => new Response(Buffer.from('X'), { status: 200 }),
     downloadRoot,
     preflightSync: async () => ({ ok: true, backupOk: true }),
+    stopTasks: async () => ({ ok: true, runningBefore: ['prod'] }),
     runInstaller: async () => {
       installed = true;
+      calls.push('install');
       return { ok: true };
     },
+    startTasks: async () => { calls.push('start'); return { ok: true }; },
     healthCheck: async () => {
-      assert.equal(installed, true);
-      return { ok: false, error: 'API docente no saludable.' };
+      healthChecks += 1;
+      calls.push(`health-${healthChecks}`);
+      if (healthChecks === 1) {
+        assert.equal(installed, true);
+        return { ok: false, error: 'API docente no saludable.' };
+      }
+      installed = false;
+      return { ok: true };
+    },
+    rollbackInstallation: async (context) => {
+      calls.push('rollback');
+      assert.equal(context.previousVersion, '1.0.0');
+      assert.equal(context.failedVersion, '1.1.0');
+      assert.deepEqual(context.runningBefore, ['prod']);
+      installed = false;
+      return { ok: true, version: '1.0.0' };
     }
   });
   manager.setAvailableForTest({ version: '1.1.0', assetUrl: 'data:application/octet-stream;base64,WA==' });
@@ -362,7 +381,30 @@ test('SPEC-091 REQ-006: un fallo de salud tras aplicar requiere recuperar la ins
   const status = await manager.apply();
   assert.equal(status.state, 'error');
   assert.match(status.lastError, /API docente no saludable/);
-  assert.match(status.lastError, /requiere recuperación/i);
+  assert.equal(status.currentVersion, '1.0.0');
+  assert.equal(status.recovery.phase, 'rolled-back');
+  assert.equal(status.releaseAssessment, 'rolled-back');
+  assert.deepEqual(calls, ['install', 'start', 'health-1', 'rollback', 'start', 'health-2']);
+});
+
+test('SPEC-091 REQ-006: informa explícitamente si falla la reversión automática', async (t) => {
+  const downloadRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ep-update-rollback-fail-'));
+  t.after(() => fs.rmSync(downloadRoot, { recursive: true, force: true }));
+  const manager = createUpdateManager({
+    getCurrentVersion: () => '1.0.0',
+    fetchImpl: async () => new Response(Buffer.from('X'), { status: 200 }),
+    downloadRoot,
+    preflightSync: async () => ({ ok: true, backupOk: true }),
+    runInstaller: async () => ({ ok: true }),
+    healthCheck: async () => ({ ok: false, error: 'API docente no saludable.' }),
+    rollbackInstallation: async () => ({ ok: false, error: 'Bundle anterior no disponible.' })
+  });
+  manager.setAvailableForTest({ version: '1.1.0', assetUrl: 'data:application/octet-stream;base64,WA==' });
+  await manager.download();
+  const status = await manager.apply();
+  assert.equal(status.state, 'error');
+  assert.equal(status.recovery.phase, 'rollback-failed');
+  assert.match(status.lastError, /Bundle anterior no disponible/);
 });
 
 test('apply conserva el éxito del instalador cuando Windows solicita reinicio', async () => {

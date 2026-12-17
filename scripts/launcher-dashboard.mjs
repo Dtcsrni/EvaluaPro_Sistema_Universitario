@@ -84,6 +84,8 @@ const continuityConfigPath = path.join(logDir, 'continuity.config.json');
 const installationManifestPath = path.join(logDir, 'installation.manifest.json');
 const updateStatePath = path.join(logDir, 'update-state.json');
 const updateConfigPath = path.join(root, 'config', 'update-config.json');
+let updateSqliteBackupPath = '';
+let pendingUpdateRollback = null;
 const portableLicensePath = path.join(process.env.ProgramData || 'C:\\ProgramData', 'EvaluaPro', 'security', 'portable-license.epl');
 const stepUpConfigPath = path.join(process.env.ProgramData || 'C:\\ProgramData', 'EvaluaPro', 'security', 'stepup.config.json');
 const stepUpSessionPath = path.join(process.env.ProgramData || 'C:\\ProgramData', 'EvaluaPro', 'security', 'stepup.session.json');
@@ -1759,6 +1761,7 @@ async function runPreflightForUpdate() {
     if (!localAppData || !path.isAbsolute(localAppData)) throw new Error('LocalAppData no disponible.');
     const databasePath = resolveUpdateSqlitePath(readEnvFile());
     const backupPath = await createUpdateSqliteBackup(databasePath, localAppData);
+    updateSqliteBackupPath = backupPath;
     return { ...sync, details: [...sync.details, `Copia SQLite íntegra en %LOCALAPPDATA%/${path.basename(path.dirname(backupPath))}/evaluapro.db`] };
   } catch {
     return { ...sync, ok: false, backupOk: false, error: 'No se pudo crear y verificar la copia local de SQLite antes de actualizar.' };
@@ -1826,13 +1829,163 @@ async function runInstallerForUpdate(filePath, { checkedHash, checkOnly = false 
     EVALUAPRO_BURN_INSTALLDIR: root,
     EVALUAPRO_FLAVOR_ID: String(updateConfig.flavorId || 'docente-local').trim().toLowerCase()
   };
+  try {
+    pendingUpdateRollback = await prepareUpdateRollback(installerPath, checkedHash);
+  } catch (error) {
+    return { ok: false, error: `No se pudo preparar el rollback antes de actualizar: ${error?.message || 'error de respaldo'}` };
+  }
   const result = await runProcessCapture(installerPath, ['/quiet', '/norestart'], 10 * 60_000, {
     env: installerEnv
   });
   if (![0, 3010, 1641].includes(result.code)) {
     return { ok: false, error: `Instalador falló (code=${result.code})` };
   }
+  if (result.code === 3010 || result.code === 1641) {
+    return { ok: true, restartRequired: result.code === 3010, restartInitiated: result.code === 1641 };
+  }
   return { ok: true, restartRequired: result.code === 3010, restartInitiated: result.code === 1641 };
+}
+
+async function readRegisteredHubBundle() {
+  const command = [
+    "$entry = Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' -ErrorAction SilentlyContinue |",
+    "  Where-Object { $_.DisplayName -eq 'EvaluaPro Installer Hub' -and $_.UninstallString } |",
+    '  Sort-Object { [version]$_.DisplayVersion } -Descending | Select-Object -First 1',
+    "$msi = Get-ChildItem 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall' -ErrorAction SilentlyContinue | ForEach-Object { $item = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue; if ($item.DisplayName -eq 'EvaluaPro') { [pscustomobject]@{ productCode = $_.PSChildName; displayVersion = [string]$item.DisplayVersion } } } | Sort-Object { [version]$_.displayVersion } -Descending | Select-Object -First 1",
+    'if ($entry -and $msi) { [pscustomobject]@{ version = [string]$entry.DisplayVersion; uninstallString = [string]$entry.UninstallString; msiProductCode = [string]$msi.productCode; msiVersion = [string]$msi.displayVersion } | ConvertTo-Json -Compress }'
+  ].join('\n');
+  const result = await runProcessCapture(getPowerShellPath(), ['-NoProfile', '-NonInteractive', '-Command', command], 15_000, { windowsHide: true });
+  if (!result.ok) throw new Error('No se pudo leer el registro del Installer Hub anterior.');
+  const raw = result.stdout.trim().split(/\r?\n/).filter(Boolean).at(-1) || '';
+  let registration;
+  try { registration = JSON.parse(raw); } catch { throw new Error('El registro del Installer Hub anterior no es legible.'); }
+  const match = String(registration.uninstallString || '').match(/^\s*"([^"]+\.exe)"/i);
+  const installerPath = match?.[1] || '';
+  if (!installerPath || !fs.existsSync(installerPath)) throw new Error('No existe el bundle anterior del caché de Windows.');
+  const version = String(registration.version || '').match(/\d+\.\d+\.\d+/)?.[0] || '';
+  if (!version || version !== readHubVersion()) throw new Error('El bundle registrado no coincide con la versión Hub instalada.');
+  const msiVersion = String(registration.msiVersion || '').match(/\d+\.\d+\.\d+/)?.[0] || '';
+  const msiProductCode = String(registration.msiProductCode || '').trim();
+  if (!msiVersion || !/^\{[0-9A-F-]{36}\}$/i.test(msiProductCode)) throw new Error('La versión y el ProductCode MSI anterior no se pueden verificar.');
+  return { version, msiVersion, installerPath, msiProductCode };
+}
+
+function writeUpdateRecoveryJournal(filePath, journal) {
+  ensureDir(path.dirname(filePath));
+  const temporary = `${filePath}.${randomUUID()}.tmp`;
+  fs.writeFileSync(temporary, `${JSON.stringify(journal, null, 2)}\n`, { mode: 0o600 });
+  fs.renameSync(temporary, filePath);
+}
+
+async function prepareUpdateRollback(candidateInstaller, candidateSha256) {
+  if (String(updateConfig.flavorId || '').trim().toLowerCase() !== 'docente-local') {
+    throw new Error('El rollback automático se admite únicamente para docente-local.');
+  }
+  if (!process.env.LOCALAPPDATA || !path.isAbsolute(process.env.LOCALAPPDATA)) throw new Error('LocalAppData no disponible.');
+  if (!updateSqliteBackupPath || !fs.existsSync(updateSqliteBackupPath)) throw new Error('No se conservó la copia SQLite del preflight.');
+  const previous = await readRegisteredHubBundle();
+  const previousSha256 = await hashInstaller(previous.installerPath);
+  const previousSignature = await runProcessCapture(getPowerShellPath(), [
+    '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
+    path.join(root, 'scripts', 'verify-update-installer-signature.ps1'),
+    '-InstallerPath', previous.installerPath
+  ], 30_000, { cwd: root, windowsHide: true });
+  if (!previousSignature.ok) throw new Error('La firma del bundle anterior no pertenece al editor confiable.');
+
+  const transactionId = `${Date.now()}-${randomUUID()}`;
+  const transactionRoot = path.join(process.env.LOCALAPPDATA, 'EvaluaProInstaller', 'installer-hub', 'rollback-transactions', transactionId);
+  fs.mkdirSync(transactionRoot, { recursive: true });
+  const failedInstallerBackup = path.join(transactionRoot, path.basename(candidateInstaller));
+  const previousInstallerBackup = path.join(transactionRoot, path.basename(previous.installerPath));
+  const environmentBackup = path.join(transactionRoot, 'environment.env');
+  const manifestBackup = path.join(transactionRoot, 'installation.manifest.json');
+  const environmentPath = path.join(root, '.env');
+  if (!fs.existsSync(environmentPath) || !fs.existsSync(installationManifestPath)) throw new Error('Falta configuración o manifiesto para restaurar el estado anterior.');
+  fs.copyFileSync(candidateInstaller, failedInstallerBackup);
+  fs.copyFileSync(previous.installerPath, previousInstallerBackup);
+  fs.copyFileSync(environmentPath, environmentBackup);
+  fs.copyFileSync(installationManifestPath, manifestBackup);
+  if (await hashInstaller(failedInstallerBackup) !== candidateSha256) throw new Error('La copia del candidato no coincide.');
+  if (await hashInstaller(previousInstallerBackup) !== previousSha256) throw new Error('La copia del bundle anterior no coincide.');
+
+  const context = {
+    transactionId,
+    transactionRoot,
+    candidateInstaller: failedInstallerBackup,
+    candidateSha256,
+    previousVersion: previous.version,
+    previousMsiVersion: previous.msiVersion,
+    previousProductCode: previous.msiProductCode,
+    previousInstaller: previousInstallerBackup,
+    previousSha256,
+    databasePath: resolveUpdateSqlitePath(readEnvFile()),
+    databaseBackupPath: updateSqliteBackupPath,
+    environmentBackup,
+    manifestBackup,
+    journalPath: path.join(process.env.LOCALAPPDATA, 'EvaluaProInstaller', 'installer-hub', 'update-recovery.json')
+  };
+  writeUpdateRecoveryJournal(context.journalPath, {
+    schemaVersion: 1,
+    transactionId,
+    phase: 'prepared',
+    previousVersion: context.previousVersion,
+    previousMsiVersion: context.previousMsiVersion,
+    candidateVersion: path.basename(candidateInstaller).match(/v(\d+\.\d+\.\d+)/)?.[1] || '',
+    candidateSha256,
+    previousSha256,
+    databaseBackupPath: updateSqliteBackupPath,
+    preparedAtUtc: new Date().toISOString()
+  });
+  return context;
+}
+
+async function rollbackInstallationAfterUpdate({ reason }) {
+  const context = pendingUpdateRollback;
+  if (!context) return { ok: false, error: 'No hay journal y bundle anterior verificados para revertir.' };
+  const stopped = await stopTasksForUpdate();
+  if (!stopped?.ok) return { ok: false, error: 'No se pudieron detener los servicios antes de revertir.' };
+  const helper = path.join(root, 'scripts', 'rollback-update-installation.ps1');
+  const args = [
+    '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', helper,
+    '-CandidateInstaller', context.candidateInstaller,
+    '-PreviousInstaller', context.previousInstaller,
+    '-InstallRoot', root,
+    '-DatabasePath', context.databasePath,
+    '-DatabaseBackupPath', context.databaseBackupPath,
+    '-EnvironmentBackupPath', context.environmentBackup,
+    '-ManifestBackupPath', context.manifestBackup,
+    '-JournalPath', context.journalPath,
+    '-PreviousVersion', context.previousVersion,
+    '-PreviousMsiVersion', context.previousMsiVersion,
+    '-PreviousProductCode', context.previousProductCode,
+    '-CandidateSha256', context.candidateSha256,
+    '-PreviousSha256', context.previousSha256
+  ];
+  const result = await runProcessCapture(getPowerShellPath(), args, 20 * 60_000, { cwd: root, windowsHide: true });
+  if (!result.ok) {
+    logSystem(`[update] Rollback automático incompleto: ${result.stderr.slice(-600)}`, 'error');
+    return { ok: false, error: 'El rollback del bundle o MSI no terminó correctamente; se conservó el journal para recuperación.' };
+  }
+  pendingUpdateRollback = null;
+  return { ok: true, version: context.previousVersion, reason };
+}
+
+async function finalizeUpdateInstallation({ version }) {
+  if (!pendingUpdateRollback) return;
+  const context = pendingUpdateRollback;
+  writeUpdateRecoveryJournal(context.journalPath, {
+    schemaVersion: 1,
+    transactionId: context.transactionId,
+    phase: 'committed',
+    previousVersion: context.previousVersion,
+    previousMsiVersion: context.previousMsiVersion,
+    candidateVersion: version,
+    candidateSha256: context.candidateSha256,
+    previousSha256: context.previousSha256,
+    databaseBackupPath: context.databaseBackupPath,
+    committedAtUtc: new Date().toISOString()
+  });
+  pendingUpdateRollback = null;
 }
 
 async function healthCheckAfterUpdate(runningBefore = []) {
@@ -1876,7 +2029,9 @@ const updateManager = createUpdateManager({
   stopTasks: stopTasksForUpdate,
   startTasks: startTasksAfterUpdate,
   runInstaller: runInstallerForUpdate,
-  healthCheck: healthCheckAfterUpdate
+  healthCheck: healthCheckAfterUpdate,
+  rollbackInstallation: rollbackInstallationAfterUpdate,
+  finalizeInstallation: finalizeUpdateInstallation
 });
 
 function configureUpdateAutoCheck() {
