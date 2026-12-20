@@ -213,7 +213,7 @@ describe('estado de respuesta OMR', () => {
       score: 0.5105,
       fillRatioCore: 0.7692,
       fillRatioRing: 0.0833,
-      shapeCompactness: 0.3442,
+      shapeCompactness: 0.62,
       markConfidence: 1,
       centroidOffsetRatio: 0.186
     });
@@ -233,6 +233,27 @@ describe('estado de respuesta OMR', () => {
       flags: [],
       estadoRespuesta: 'respondida',
       confianza: 0.95
+    });
+
+    const rellenoTenueConFormaDebil = crearScore('E', 'parcial', {
+      ...rellenoTenueConcentrado,
+      shapeCompactness: 0.43
+    });
+    const tenueAmbigua = aplicarReglaMarcaClaraOmr({
+      ...base,
+      respuestasDetectadas: [{
+        numeroPregunta: 21,
+        opcion: 'E',
+        confianza: 0.7,
+        scoresPorOpcion: respuestas('E', rellenoTenueConFormaDebil),
+        flags: ['parcial_detectada'],
+        estadoRespuesta: 'ambigua'
+      }]
+    });
+    expect(tenueAmbigua.respuestasDetectadas[0]).toMatchObject({
+      opcion: null,
+      flags: ['parcial_detectada'],
+      estadoRespuesta: 'ambigua'
     });
 
     const fueraDeBurbuja = aplicarReglaMarcaClaraOmr({
@@ -311,6 +332,68 @@ describe('estado de respuesta OMR', () => {
     expect(
       clasificarEstadoRespuestaOmr({ opcion: null, flags: ['parcial_detectada'] })
     ).toBe('ambigua');
+    expect(
+      clasificarEstadoRespuestaOmr({ opcion: 'E', flags: ['parcial_detectada'] })
+    ).toBe('ambigua');
+  });
+
+  it('anula una opción seleccionada cuando conserva señales de tinta débil sin resolver', () => {
+    const score = (opcion: ScoreOpcionOmr['opcion'], estadoMarca: ScoreOpcionOmr['estadoMarca'], overrides: Partial<ScoreOpcionOmr> = {}) => ({
+      opcion,
+      score: 0,
+      fillRatioCore: 0,
+      fillRatioRing: 0,
+      fillDelta: 0,
+      contraste: 0,
+      radialMassRatio: 0,
+      centroidOffsetRatio: 0.3,
+      centerDarknessDelta: 0,
+      centerMean: 255,
+      softCoreContrast: 0,
+      softCentroidOffsetRatio: 1,
+      ringMean: 230,
+      outerMean: 245,
+      nucleusFillRatio: 0,
+      nucleusDarknessDelta: 0,
+      strokeLeakPenalty: 0,
+      shapeCompactness: 0,
+      markConfidence: 0,
+      estadoMarca,
+      ...overrides
+    } satisfies ScoreOpcionOmr);
+    const base = {
+      calidadPagina: 0.85,
+      geomQuality: 0.9,
+      pageOrientationDetermined: true,
+      respuestasDetectadas: [{
+        numeroPregunta: 15,
+        opcion: 'D' as const,
+        confianza: 0.66,
+        scoresPorOpcion: (['A', 'B', 'C', 'D', 'E'] as const).map((opcion) => opcion === 'D'
+          ? score('D', 'marcada', {
+            score: 0.683,
+            fillRatioCore: 1,
+            fillRatioRing: 0.35,
+            contraste: 0.6,
+            centerDarknessDelta: 0.4,
+            centroidOffsetRatio: 0.297,
+            nucleusFillRatio: 0.75,
+            shapeCompactness: 0.514,
+            markConfidence: 0.66
+          })
+          : score(opcion, 'no_marcada')),
+        flags: ['parcial_detectada', 'bajo_contraste'] as const,
+        estadoRespuesta: 'respondida' as const
+      }]
+    };
+
+    const resultado = aplicarReglaMarcaClaraOmr(base);
+
+    expect(resultado.respuestasDetectadas[0]).toMatchObject({
+      opcion: null,
+      estadoRespuesta: 'ambigua',
+      flags: ['parcial_detectada', 'bajo_contraste']
+    });
   });
 
   it('prioriza doble marca y tachado como estados invalidantes', () => {
@@ -387,8 +470,8 @@ describe('estado de respuesta OMR', () => {
       0.5
     );
     expect(resumen.examenVacio).toBe(false);
-    expect(resumen.examenVacioProbable).toBe(true);
-    expect(resumen.estadoExamen).toBe('vacio_probable');
+    expect(resumen.examenVacioProbable).toBe(false);
+    expect(resumen.estadoExamen).toBe('requiere_revision');
   });
 
   it('marca como vacío probable un raster con solo blancos y residuos ambiguos impresos', () => {

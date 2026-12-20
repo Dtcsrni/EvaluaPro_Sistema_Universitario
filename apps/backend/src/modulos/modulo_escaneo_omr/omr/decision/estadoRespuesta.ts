@@ -31,8 +31,6 @@ export function clasificarEstadoRespuestaOmr(
 ): EstadoRespuestaOmr {
   if (respuesta.flags.includes('tachada_detectada')) return 'tachada';
   if (respuesta.flags.includes('doble_marca')) return 'doble_marca';
-  if (respuesta.opcion != null) return 'respondida';
-  if (opciones.forzarRevision) return 'ambigua';
   if (
     respuesta.flags.includes('bajo_contraste') ||
     respuesta.flags.includes('fuera_roi') ||
@@ -40,6 +38,8 @@ export function clasificarEstadoRespuestaOmr(
   ) {
     return 'ambigua';
   }
+  if (respuesta.opcion != null) return 'respondida';
+  if (opciones.forzarRevision) return 'ambigua';
   return 'sin_marca';
 }
 

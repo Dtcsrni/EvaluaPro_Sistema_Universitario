@@ -288,12 +288,6 @@ export async function leerReferenciaPieOmr(
               posicionesCoincidentes: 2
             });
           }
-        } else if (izquierda.length === 1 && derecha.length === 0) {
-          const lectura = izquierda[0]!;
-          resultados.push({ ...lectura.referencia, confianza: Math.min(...lectura.confianzas), posicionesCoincidentes: 1 });
-        } else if (derecha.length === 1 && izquierda.length === 0) {
-          const lectura = derecha[0]!;
-          resultados.push({ ...lectura.referencia, confianza: Math.min(...lectura.confianzas), posicionesCoincidentes: 1 });
         }
       }
     }

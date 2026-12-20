@@ -44,4 +44,53 @@ describe('rasterizarBloqueIngestaOmr', () => {
     expect([...resultado.paginas.keys()]).toEqual([7]);
     expect([...resultado.fallidas]).toEqual([8]);
   });
+
+  it('vuelve a rasterizar por página cuando un bloque devuelve la misma imagen degradada', async () => {
+    const rasterizar = vi.fn(async (_buffer, opciones) => {
+      if (opciones.cantidadPaginas > 1) {
+        return {
+          paginas: Array.from({ length: opciones.cantidadPaginas }, (_, index) => ({
+            numero: opciones.desdePagina + index,
+            dataUrl: 'data:image/png;base64,blank-fallback'
+          })),
+          paginasTotales: 4,
+          paginasOmitidas: 0
+        };
+      }
+      return { paginas: [page(opciones.desdePagina)], paginasTotales: 4, paginasOmitidas: 0 };
+    });
+
+    const resultado = await rasterizarBloqueIngestaOmr(Buffer.from('pdf'), 1, 4, rasterizar);
+
+    expect(rasterizar.mock.calls.map(([, opciones]) => [opciones.dpi, opciones.desdePagina, opciones.cantidadPaginas])).toEqual([
+      [144, 1, 4], [200, 1, 1], [200, 2, 1], [200, 3, 1], [200, 4, 1]
+    ]);
+    expect([...resultado.paginas.keys()]).toEqual([1, 2, 3, 4]);
+    expect([...resultado.paginas.values()].map(({ dataUrl }) => dataUrl)).toEqual([
+      'data:image/png;base64,1',
+      'data:image/png;base64,2',
+      'data:image/png;base64,3',
+      'data:image/png;base64,4'
+    ]);
+    expect(resultado.fallidas.size).toBe(0);
+  });
+
+  it('marca fallidas las páginas cuyo contenido sigue idéntico después del reintento individual', async () => {
+    const rasterizar = vi.fn(async (_buffer, opciones) => ({
+      paginas: Array.from({ length: opciones.cantidadPaginas }, (_, index) => ({
+        numero: opciones.desdePagina + index,
+        dataUrl: 'data:image/png;base64,blank-fallback'
+      })),
+      paginasTotales: 2,
+      paginasOmitidas: 0
+    }));
+
+    const resultado = await rasterizarBloqueIngestaOmr(Buffer.from('pdf'), 1, 2, rasterizar);
+
+    expect(rasterizar.mock.calls.map(([, opciones]) => [opciones.dpi, opciones.desdePagina, opciones.cantidadPaginas])).toEqual([
+      [144, 1, 2], [200, 1, 1], [200, 2, 1]
+    ]);
+    expect([...resultado.paginas.keys()]).toEqual([]);
+    expect([...resultado.fallidas]).toEqual([1, 2]);
+  });
 });
