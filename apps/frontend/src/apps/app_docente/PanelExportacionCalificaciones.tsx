@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { errorRemotoDesdeRespuesta } from '../../servicios_api/clienteComun';
 import { obtenerTokenDocente } from '../../servicios_api/clienteApi';
 import { Icono, Spinner } from '../../ui/iconos';
 import { Boton } from '../../ui/ux/componentes/Boton';
@@ -235,8 +236,7 @@ export function PanelExportacionCalificaciones({
         method: 'POST', credentials: 'include', headers: { Authorization: `Bearer ${token}` }, body: formulario
       });
       if (!respuesta.ok) {
-        const body = await respuesta.json().catch(() => ({})) as { error?: { mensaje?: string } };
-        throw new Error(body.error?.mensaje || `No se pudo revisar la plantilla (HTTP ${respuesta.status}).`);
+        throw await errorRemotoDesdeRespuesta(respuesta);
       }
       const resultado = await respuesta.json() as PreviewPlantilla;
       setPreviewPlantilla(resultado);
@@ -267,8 +267,7 @@ export function PanelExportacionCalificaciones({
         method: 'POST', credentials: 'include', headers: { Authorization: `Bearer ${token}` }, body: formulario
       });
       if (!respuesta.ok) {
-        const body = await respuesta.json().catch(() => ({})) as { error?: { mensaje?: string } };
-        throw new Error(body.error?.mensaje || `No se pudo completar la lista (HTTP ${respuesta.status}).`);
+        throw await errorRemotoDesdeRespuesta(respuesta);
       }
       const archivo = await respuesta.blob();
       const url = URL.createObjectURL(archivo);

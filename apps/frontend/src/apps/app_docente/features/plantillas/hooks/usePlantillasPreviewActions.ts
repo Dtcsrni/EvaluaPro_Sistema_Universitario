@@ -5,7 +5,7 @@
  * Limites: No renderiza UI; solo coordina permisos, IO y estado externo.
  */
 import { useCallback } from 'react';
-import { accionToastSesionParaError } from '../../../../../servicios_api/clienteComun';
+import { accionToastSesionParaError, errorRemotoDesdeRespuesta } from '../../../../../servicios_api/clienteComun';
 import { obtenerTokenDocente } from '../../../../../servicios_api/clienteApi';
 import { emitToast } from '../../../../../ui/toast/toastBus';
 import { clienteApi } from '../../../clienteApiDocente';
@@ -146,7 +146,7 @@ export function usePlantillasPreviewActions({
           const nuevo = await clienteApi.intentarRefrescarToken();
           if (nuevo) resp = await intentar(nuevo);
         }
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        if (!resp.ok) throw await errorRemotoDesdeRespuesta(resp);
 
         const payload = (await resp.json()) as {
           pdfBase64?: string;
