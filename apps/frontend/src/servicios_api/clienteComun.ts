@@ -375,14 +375,13 @@ export function mensajeUsuarioDeError(error: unknown, fallback: string): string 
     const status = detalle?.status;
     const codigo = typeof detalle?.codigo === 'string' ? detalle.codigo.toUpperCase() : undefined;
     let mensaje: string | undefined;
-    if (detalle?.mensaje) {
-      mensaje = limpiarMensajeTecnico(detalle.mensaje);
-    }
-    if (!mensaje && codigo?.includes('NO_AUTORIZ')) {
-      if (status === 401) mensaje = 'Tu sesion expiro. Inicia sesion de nuevo.';
-      if (status === 403) mensaje = 'No tienes permiso para realizar esta accion.';
+    if (codigo?.includes('NO_AUTORIZ') && status === 401) {
+      mensaje = 'Tu sesion expiro. Inicia sesion de nuevo.';
     }
     mensaje ||= mensajeAmigablePorCodigo(detalle?.codigo);
+    if (detalle?.mensaje) {
+      mensaje ||= limpiarMensajeTecnico(detalle.mensaje);
+    }
     mensaje ||= mensajeAmigablePorStatus(status);
     mensaje ||= detalle?.codigo ? 'Error: ' + detalle.codigo : fallback;
 
