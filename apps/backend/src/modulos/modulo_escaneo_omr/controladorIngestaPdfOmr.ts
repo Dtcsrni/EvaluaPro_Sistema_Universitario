@@ -26,7 +26,7 @@ import {
 import { analizarImagen } from './controladorEscaneoOmr.js';
 import { analizarOmr, leerQrDesdeImagen } from './servicioOmr.js';
 import { proyectarRespuestaParaRevisionOmr, type RespuestaRevisionOmr } from './omr/decision/respuestaRevision.js';
-import { crearLectorPieOmr, leerReferenciaPieOmr, limitarTiempoOcrPie, sugerirFolioCercanoOmr, type LectorPieOmr } from './infra/ocrPieOmr.js';
+import { crearLectorPieOmr, leerReferenciaPieOmr, limitarTiempoOcrPie, type LectorPieOmr } from './infra/ocrPieOmr.js';
 import { localizarQrsEsperadosEnRaster, prepararQrsEsperados, type GeometriaQrPdf, type QrReferenciaEsperado } from './infra/qrReferenciaPdf.js';
 import { MAX_JOB_BYTES, MAX_JOB_PAGES, MAX_PDF_BYTES, MAX_PDF_PAGES } from './limitesIngestaPdfOmr.js';
 import { esPaginaDatasetOmrConfirmada, generarZipDatasetOmr } from './exportadorDatasetOmr.js';
@@ -38,7 +38,6 @@ import { evaluarAutoCalificableOmr, OMR_TV4_REAL_PILOT_GATE_PASSED, proyectarEvi
 import { diagnosticoGatePilotoRealOmr, MENSAJE_PLANTILLA_OMR_NO_COMPATIBLE } from './diagnosticosOmr.js';
 const PAGE_BLOCK_SIZE = 4;
 const RASTER_DPI = 144;
-const UMBRAL_CONFIANZA_RECUPERACION_FOLIO_OCR = 30;
 
 type CalificadorExamenOmr = (req: SolicitudDocente, res: Response) => Promise<void>;
 let calificadorExamenOmr: CalificadorExamenOmr | undefined;
@@ -1378,10 +1377,7 @@ async function procesarIngesta(jobId: string, docenteId: string, examenes: Exame
             const examenExacto = referenciaOcr
               ? examenesPorFolio.get(referenciaOcr.folio.toUpperCase())
               : undefined;
-            const folioCercano = referenciaOcr && !examenExacto && referenciaOcr.confianza >= UMBRAL_CONFIANZA_RECUPERACION_FOLIO_OCR
-              ? sugerirFolioCercanoOmr(referenciaOcr.folio, [...examenesPorFolio.keys()])
-              : null;
-            const examenSugerido = examenExacto ?? (folioCercano ? examenesPorFolio.get(folioCercano) : undefined);
+            const examenSugerido = examenExacto;
             const mapaSugerido = examenSugerido ? json<any>(examenSugerido.mapaOmr, null) : null;
             const paginaMapaSugerida = mapaSugerido?.paginas?.find((pagina: any) =>
               Number(pagina.numeroPagina) === referenciaOcr?.numeroPagina && pagina.tipoPagina !== 'reverso-vacio'
@@ -1391,10 +1387,9 @@ async function procesarIngesta(jobId: string, docenteId: string, examenes: Exame
             );
             if (
               referenciaOcr
+              && referenciaOcr.posicionesCoincidentes === 2
               && examenSugerido
-              && (examenExacto
-                ? examenSugerido.folio.toUpperCase() === referenciaOcr.folio.toUpperCase()
-                : examenSugerido.folio.toUpperCase() === folioCercano)
+              && examenSugerido.folio.toUpperCase() === referenciaOcr.folio.toUpperCase()
               && paginaMapaSugerida
               && paginaExamenSugerida
             ) {
@@ -1403,23 +1398,14 @@ async function procesarIngesta(jobId: string, docenteId: string, examenes: Exame
                 folio: examenSugerido.folio,
                 examPage: referenciaOcr.numeroPagina,
                 confidence: referenciaOcr.confianza,
-                source: examenExacto
-                  ? referenciaOcr.posicionesCoincidentes === 1 ? 'ocr_single_position_consensus' : 'ocr_two_position_consensus'
-                  : referenciaOcr.folio.length === folioCercano?.length
-                    ? 'ocr_single_character_recovery'
-                    : 'ocr_partial_folio_recovery',
-                matchingPositions: referenciaOcr.posicionesCoincidentes ?? 2,
-                ...(!examenExacto ? { ocrFolioLeido: referenciaOcr.folio } : {})
+                source: 'ocr_two_position_consensus',
+                matchingPositions: 2
               } as const;
               paginaPendiente.ocrSuggestion = propuesta;
               paginaPendiente.exceptions.push({
                 code: 'OMR_OCR_IDENTIDAD_SUGERIDA',
                 severity: 'warning',
-                message: examenExacto
-                  ? `El OCR coincide en el folio ${examenSugerido.folio}, página ${referenciaOcr.numeroPagina}, usando ${referenciaOcr.posicionesCoincidentes ?? 2} posiciones; no valida la identidad ni sustituye el QR firmado.`
-                  : referenciaOcr.folio.length === folioCercano?.length
-                    ? `El OCR leyó ${referenciaOcr.folio}; el único folio del lote a una sustitución de distancia es ${examenSugerido.folio}, página ${referenciaOcr.numeroPagina}. Es una sugerencia para revisión y no sustituye el QR firmado.`
-                    : `El OCR leyó el fragmento ${referenciaOcr.folio}; es el único fragmento de al menos cinco caracteres contenido en un folio del lote (${examenSugerido.folio}), página ${referenciaOcr.numeroPagina}. Requiere revisión y no sustituye el QR firmado.`
+                message: `El OCR coincide exactamente en el folio ${examenSugerido.folio}, página ${referenciaOcr.numeroPagina}, usando dos posiciones; no valida la identidad ni sustituye el QR firmado.`
               });
             }
           } catch (error) {

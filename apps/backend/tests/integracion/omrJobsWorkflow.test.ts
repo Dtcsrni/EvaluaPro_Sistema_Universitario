@@ -2273,7 +2273,7 @@ describe('workflow OMR por jobs', () => {
     expect(await prisma.calificacion.count({ where: { examenGeneradoId: escenario.examenId } })).toBe(calificacionesAntes);
   }, 180_000);
 
-  it('sugiere el folio único del lote ante sustitución o fragmento OCR, sin asignar identidad', async () => {
+  it('no sugiere identidad OCR ante sustitución o fragmento aproximado del folio', async () => {
     const token = await registrar('omr-jobs-ocr-fuzzy@prueba.test');
     const auth = { Authorization: `Bearer ${token}` };
     const escenario = await prepararExamen(auth);
@@ -2283,8 +2283,8 @@ describe('workflow OMR por jobs', () => {
     escenario.folio = folioPrueba;
     const calificacionesAntes = await prisma.calificacion.count({ where: { examenGeneradoId: escenario.examenId } });
     const casos = [
-      { folio: folioLeido, source: 'ocr_single_character_recovery', clientRequestId: 'ee315f73-ae80-4224-b888-5bc7d37506bc' },
-      { folio: folioPrueba.slice(-10), source: 'ocr_partial_folio_recovery', clientRequestId: 'ea94a1f5-415b-4b88-b1d5-3a1d1c6c203d' }
+      { folio: folioLeido, clientRequestId: 'ee315f73-ae80-4224-b888-5bc7d37506bc' },
+      { folio: folioPrueba.slice(-10), clientRequestId: 'ea94a1f5-415b-4b88-b1d5-3a1d1c6c203d' }
     ] as const;
     for (let index = 0; index < casos.length; index += 1) {
       const caso = casos[index]!;
@@ -2310,15 +2310,7 @@ describe('workflow OMR por jobs', () => {
       expect(job.pages[0]).not.toHaveProperty('ocrSuggestion');
       const estado = await prisma.omrScanJob.findUniqueOrThrow({ where: { id: jobId } });
       const metadata = JSON.parse(String(estado.metadata)) as { pages: Array<{ ocrSuggestion?: Record<string, unknown> }> };
-      expect(metadata.pages[0]?.ocrSuggestion).toMatchObject({
-        generatedAssessmentId: escenario.examenId,
-        folio: folioPrueba,
-        ocrFolioLeido: caso.folio,
-        examPage: 1,
-        source: caso.source,
-        matchingPositions: 2,
-        confidence: expect.any(Number)
-      });
+      expect(metadata.pages[0]?.ocrSuggestion).toBeUndefined();
       expect(job.pages[0]?.examId).toBeUndefined();
       expect(job.pages[0]?.examPage).toBeUndefined();
     }

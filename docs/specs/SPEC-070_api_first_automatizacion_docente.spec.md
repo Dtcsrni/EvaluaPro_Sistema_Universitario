@@ -1,8 +1,8 @@
 ---
 id: SPEC-070
 titulo: Operación docente automatizable por API con correspondencia en GUI
-version: 1.23.21
-fecha: 2026-12-12
+version: 1.23.22
+fecha: 2026-12-18
 autor: Codex / EvaluaPro Team
 modulo: api_docente_automatizacion
 estado: approved
@@ -334,6 +334,12 @@ extCursor` explícito. El SDK puede recorrer todas las páginas sin
   JSON opcionales cuyo valor original sea `null` deben seguir siendo SQL `NULL`;
   no deben convertirse en el texto JSON `"null"`. Las columnas JSON requeridas
   conservan sus valores y defaults vigentes.
+- **REQ-046:** Los errores HTTP mostrados en los flujos docentes de exámenes
+  conservan el mensaje y código estructurados del API, el estado HTTP y el
+  `requestId`/`traceId` disponible. Si el servidor no entrega un mensaje, la GUI
+  muestra un fallback seguro y la referencia de solicitud para correlacionar el
+  log. Esta conducta no altera permisos ni reintenta errores 401/403 como
+  autorización.
 
 ## Criterios de Aceptación
 
@@ -391,6 +397,10 @@ extCursor` explícito. El SDK puede recorrer todas las páginas sin
 - **AC-044:** Restaurar un examen cuyo mapa, artefactos y resúmenes JSON opcionales
   sean `null` deja esas columnas en `NULL`; los campos obligatorios con defaults
   mantienen sus valores esperados. La regresión cubre el payload de plantilla.
+- **AC-045:** Una respuesta 403 o 409 con envelope de error llega al estado/toast
+  docente con su mensaje, código, status y `requestId`/`traceId`; si falta el
+  mensaje, se conserva el status y se usa un fallback seguro. No cambia la
+  cantidad de solicitudes de refresh/reintento de autorización.
 - **AC-038:** Una versión solo pasa a revisión/publicación si existe constancia
   append-only que corresponde al hash y la clave exacta; un legacy sin evidencia
   queda bloqueado para nuevos blueprints. La plantilla vuelve a validar evidencia
@@ -638,6 +648,7 @@ implica que ya satisfagan todos los criterios nuevos.
 | REQ-043 / AC-042 | Generar UUID v4 Classroom nuevo por invocación sin red | `scripts/tests/evaluapro-client.test.mjs` | Regresión y cliente API: 54/54 pruebas aprobadas |
 | REQ-044 / AC-043 | Impedir borrado físico de plantillas con historial o artefactos de lote | `apps/backend/tests/integracion/plantillasCrudYPreview.test.ts` | Rojo antes del cambio (200 inesperado); luego 2/2 casos focales pasan para examen individual, lote íntegro y artefacto con historial de exámenes incompleto |
 | REQ-045 / AC-044 | Conservar `null` en columnas JSON opcionales al restaurar exámenes desde papelera | `apps/backend/tests/papelera.controlador.test.ts` | Regresión roja: 11 columnas se restauraban como texto `"null"`; verde tras serializador null-safe |
+| REQ-046 / AC-045 | Errores HTTP en flujos docentes conservan mensaje, código, status e ID de solicitud | `apps/frontend/tests/clienteComun.test.ts`; `apps/frontend/tests/plantillas.hooks.test.tsx` | 45/45 pruebas focales aprobadas; build docente, ESLint, WCAG y SDD auditados |
 
 ## Análisis de cobertura del flujo de listas
 

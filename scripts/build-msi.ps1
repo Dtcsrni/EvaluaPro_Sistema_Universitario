@@ -349,7 +349,7 @@ function Add-DocenteNativeCompiledPayload {
     $testingDir = Join-Path $StagingRoot 'scripts/testing'
     New-Item -ItemType Directory -Force -Path $testingDir | Out-Null
     Copy-Item -LiteralPath (Join-Path $RootPath 'scripts/testing/e2e-sandbox.mjs') -Destination (Join-Path $testingDir 'e2e-sandbox.mjs') -Force -ErrorAction Stop
-    foreach ($nativeScript in @('start-docente-native.mjs', 'release-integrity.mjs', 'release-trust.json', 'verify-update-installer-signature.ps1', 'dashboard-refresh-policy.mjs', 'runtime-profiles.mjs', 'update-manager.mjs', 'backup-update-sqlite.mjs', 'dashboard.html', 'launcher-dashboard.mjs', 'runtime-env.mjs', 'native-process-log.mjs', 'migrate-examen-lote-artefactos-pdf-sqlite.mjs', 'migrate-calificacion-origen-inferida-sqlite.mjs', 'migrate-preferencias-retencion-parcial-sqlite.mjs', 'migrate-resultados-extra-externos-sqlite.mjs', 'migrate-banco-taxonomia-temario-sqlite.mjs', 'migrate-api-local-credentials-sqlite.mjs')) {
+    foreach ($nativeScript in @('start-docente-native.mjs', 'release-integrity.mjs', 'release-trust.json', 'verify-update-installer-signature.ps1', 'rollback-update-installation.ps1', 'dashboard-refresh-policy.mjs', 'runtime-profiles.mjs', 'update-manager.mjs', 'backup-update-sqlite.mjs', 'dashboard.html', 'launcher-dashboard.mjs', 'runtime-env.mjs', 'native-process-log.mjs', 'migrate-examen-lote-artefactos-pdf-sqlite.mjs', 'migrate-calificacion-origen-inferida-sqlite.mjs', 'migrate-preferencias-retencion-parcial-sqlite.mjs', 'migrate-resultados-extra-externos-sqlite.mjs', 'migrate-banco-taxonomia-temario-sqlite.mjs', 'migrate-api-local-credentials-sqlite.mjs')) {
       $nativeScriptSource = Join-Path $RootPath (Join-Path 'scripts' $nativeScript)
       if (-not (Test-Path $nativeScriptSource)) { throw "Falta script nativo requerido: $nativeScriptSource" }
       Copy-Item -LiteralPath $nativeScriptSource -Destination (Join-Path $StagingRoot (Join-Path 'scripts' $nativeScript)) -Force -ErrorAction Stop
@@ -774,6 +774,7 @@ function New-DocentePayloadArchive {
     'scripts/release-integrity.mjs',
     'scripts/release-trust.json',
     'scripts/verify-update-installer-signature.ps1',
+    'scripts/rollback-update-installation.ps1',
     'scripts/dashboard-refresh-policy.mjs',
     'scripts/runtime-profiles.mjs',
     'scripts/update-manager.mjs',

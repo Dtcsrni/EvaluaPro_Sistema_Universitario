@@ -7,6 +7,7 @@
  */
 import type { Response } from 'express';
 import { Buffer } from 'node:buffer';
+import { randomUUID } from 'node:crypto';
 import { ErrorAplicacion } from '../../compartido/errores/errorAplicacion.js';
 import { configuracion } from '../../configuracion.js';
 import { obtenerDocenteId, type SolicitudDocente } from '../modulo_autenticacion/index.js';
@@ -18,6 +19,7 @@ import { guardarPdfExamen } from '../../infraestructura/archivos/almacenLocal.js
 import { normalizarParaNombreArchivo } from '../../compartido/utilidades/texto.js';
 import { resolverNumeroPaginasPlantilla } from './domain/resolverNumeroPaginasPlantilla.js';
 import { extraerPreguntasUsadasMapaOmr, TEMPLATE_VERSION_CANONICA } from './domain/templateCanonico.js';
+import { construirRecoveryBundle, construirRecoveryManifest, verificarRecoveryManifest } from './domain/recoveryManifest.js';
 import { esquemaListarExamenesGenerados, esquemaListarLotesExamenes } from './validacionesExamenes.js';
 import {
   asegurarExamenDescargable,
@@ -646,21 +648,124 @@ export async function regenerarPdfExamen(req: SolicitudDocente, res: Response) {
     temas,
     plantillaTitulo: String(plantillaRaw.titulo ?? '')
   });
-  const rutaPdf = await guardarPdfExamen(nombreArchivo, pdfBytes);
-
-  const rawUpdated = await prisma.examenGenerado.update({
-    where: { id: examenId },
-    data: {
-      paginas: JSON.stringify(paginas),
-      mapaOmr: JSON.stringify(mapaOmr),
-      rutaPdf,
-      retentionStatus: 'active',
-      artifactsPurgedAt: null,
-      artifactsPurgeReason: null
-    }
+  const recoveryManifest = construirRecoveryManifest({
+    examId: String(examen.id),
+    docenteId,
+    periodoId: examen.periodoId ? String(examen.periodoId) : undefined,
+    plantillaId,
+    loteId: examen.loteId ? String(examen.loteId) : undefined,
+    folio,
+    templateVersion,
+    preguntas: preguntasBase as never,
+    mapaVariante: mapaVariante as never,
+    mapaOmr,
+    paginas,
+    pdfBytes,
+    layoutVersion: 4
   });
+  const manifiestoPrevio = parseJsonSafe<any>(rawExamen.recoveryManifest);
+  const clavePrevia = parseJsonSafe<any>(rawExamen.answerKeySet);
+  const mapaClaveSemantica = (snapshot: any) => Array.isArray(snapshot?.entries)
+    ? snapshot.entries
+        .map((entry: any) => ({
+          questionId: String(entry?.questionId ?? ''),
+          correctLetterVisible: String(entry?.correctLetterVisible ?? ''),
+          correctOriginalIndex: entry?.correctOriginalIndex ?? null
+        }))
+        .sort((a: any, b: any) => a.questionId.localeCompare(b.questionId))
+    : null;
+  const mismaClaveSemantica = JSON.stringify(mapaClaveSemantica(recoveryManifest.answerKeySnapshot)) ===
+    JSON.stringify(mapaClaveSemantica(clavePrevia ?? manifiestoPrevio?.answerKeySnapshot));
+  if (manifiestoPrevio && (
+    !verificarRecoveryManifest(manifiestoPrevio) ||
+    manifiestoPrevio.examId !== String(examen.id) ||
+    manifiestoPrevio.folio !== folio ||
+    !mismaClaveSemantica ||
+    recoveryManifest.variantHash !== manifiestoPrevio.variantHash
+  )) {
+    throw new ErrorAplicacion('EXAMEN_SNAPSHOT_INCONSISTENTE', 'La regeneración no coincide con la clave o variante firmada originalmente; no se reemplazó el PDF.', 409, {
+      examenId,
+      folio,
+      manifiestoValido: verificarRecoveryManifest(manifiestoPrevio),
+      mismaIdentidad: manifiestoPrevio.examId === String(examen.id) && manifiestoPrevio.folio === folio,
+      mismaClave: mismaClaveSemantica,
+      mismaVariante: recoveryManifest.variantHash === manifiestoPrevio.variantHash
+    });
+  }
 
-  res.json({ examenGenerado: formatearExamenGeneradoPrisma(rawUpdated) });
+  const rutaPdfAnterior = String(examen.rutaPdf ?? '');
+  const archivoRegenerado = nombreArchivo.replace(/\.pdf$/i, `.regen-${randomUUID()}.pdf`);
+  const rutaPdf = await guardarPdfExamen(archivoRegenerado, pdfBytes);
+  try {
+    const rawUpdated = await prisma.$transaction(async (tx) => {
+      const actualizado = await tx.examenGenerado.update({
+        where: { id: examenId },
+        data: {
+          paginas: JSON.stringify(paginas),
+          mapaOmr: JSON.stringify(mapaOmr),
+          answerKeySet: JSON.stringify(recoveryManifest.answerKeySnapshot),
+          recoveryKeyId: recoveryManifest.keyId,
+          recoveryManifestHash: recoveryManifest.manifestHash,
+          recoveryManifest: JSON.stringify(recoveryManifest),
+          rutaPdf,
+          retentionStatus: 'active',
+          artifactsPurgedAt: null,
+          artifactsPurgeReason: null
+        }
+      });
+      await tx.examenRecoveryManifest.create({
+        data: {
+          docenteId,
+          manifestHash: recoveryManifest.manifestHash,
+          nombre: `manifest-${folio}-regen`,
+          metadata: JSON.stringify(recoveryManifest)
+        }
+      });
+
+      if (examen.loteId) {
+        const miembros = await tx.examenGenerado.findMany({
+          where: { docenteId, loteId: String(examen.loteId) },
+          select: { id: true, recoveryManifest: true }
+        });
+        const manifests = miembros.map((miembro) => {
+          const manifest = String(miembro.id) === examenId
+            ? recoveryManifest
+            : parseJsonSafe<any>(miembro.recoveryManifest);
+          if (!manifest || !verificarRecoveryManifest(manifest)) {
+            throw new ErrorAplicacion('LOTE_MANIFIESTO_INVALIDO', 'No se puede actualizar el bundle: otro folio tiene un manifiesto inválido.', 409, { loteId: examen.loteId, examenId: miembro.id });
+          }
+          return manifest;
+        });
+        const bundle = construirRecoveryBundle({
+          loteId: String(examen.loteId),
+          docenteId,
+          periodoId: examen.periodoId ? String(examen.periodoId) : undefined,
+          plantillaId,
+          templateVersion,
+          manifests
+        });
+        const bundleExistente = await tx.examenRecoveryBundle.findUnique({ where: { bundleHash: bundle.bundleHash } });
+        const bundlePersistido = bundleExistente ?? await tx.examenRecoveryBundle.create({
+          data: {
+            docenteId,
+            bundleHash: bundle.bundleHash,
+            nombre: `recovery-${String(examen.loteId)}`,
+            metadata: JSON.stringify(bundle)
+          }
+        });
+        await tx.examenGenerado.updateMany({
+          where: { docenteId, loteId: String(examen.loteId) },
+          data: { recoveryBundleId: bundlePersistido.id, recoveryBundleHash: bundle.bundleHash }
+        });
+      }
+      return actualizado;
+    });
+    if (rutaPdfAnterior && rutaPdfAnterior !== rutaPdf) await fs.unlink(rutaPdfAnterior).catch(() => undefined);
+    res.json({ examenGenerado: formatearExamenGeneradoPrisma(rawUpdated) });
+  } catch (error) {
+    await fs.unlink(rutaPdf).catch(() => undefined);
+    throw error;
+  }
 }
 
 /**

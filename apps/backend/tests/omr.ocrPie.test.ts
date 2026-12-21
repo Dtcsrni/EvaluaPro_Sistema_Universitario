@@ -75,7 +75,7 @@ describe('OCR de identidad impresa en el pie OMR', () => {
       async recognize() {
         if (modo === PSM.SINGLE_BLOCK) return { data: { text: '', confidence: 0 } };
         const llamada = llamadas++;
-        return { data: llamada < 12 ? { text: '', confidence: 0 } : lecturas[llamada - 12] };
+        return { data: llamada < 12 ? { text: '', confidence: 0 } : lecturas[llamada - 12] ?? { text: '', confidence: 0 } };
       }
     } as any;
 
@@ -85,7 +85,7 @@ describe('OCR de identidad impresa en el pie OMR', () => {
     expect(llamadas).toBe(20);
   });
 
-  it('acepta una mitad del pie cuando la otra solo produce fragmentos sin candidato rival', async () => {
+  it('no propone identidad si una sola mitad del pie aporta el folio completo', async () => {
     const imagen = await sharp({ create: { width: 612, height: 792, channels: 3, background: '#ffffff' } }).png().toBuffer();
     const lecturas = [
       { text: '19F33762 - P 2', confidence: 67 },
@@ -104,14 +104,14 @@ describe('OCR de identidad impresa en el pie OMR', () => {
       async recognize() {
         if (modo === PSM.SINGLE_BLOCK) return { data: { text: '', confidence: 0 } };
         const llamada = llamadas++;
-        return { data: llamada < 12 ? { text: '', confidence: 0 } : lecturas[llamada - 12] };
+        return { data: llamada < 12 ? { text: '', confidence: 0 } : lecturas[llamada - 12] ?? { text: '', confidence: 0 } };
       }
     } as any;
 
     const referencia = await leerReferenciaPieOmr(`data:image/png;base64,${imagen.toString('base64')}`, worker);
 
-    expect(referencia).toEqual({ folio: '19F33762', numeroPagina: 2, confianza: 59, posicionesCoincidentes: 1 });
-    expect(llamadas).toBe(20);
+    expect(referencia).toBeNull();
+    expect(llamadas).toBeGreaterThan(20);
   });
 
   it('concilia las referencias repetidas de una banda completa contra el folio único del lote', async () => {

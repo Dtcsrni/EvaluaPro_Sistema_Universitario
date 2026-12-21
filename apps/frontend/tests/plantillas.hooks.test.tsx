@@ -14,6 +14,42 @@ import { clienteApi } from '../src/apps/app_docente/clienteApiDocente';
 import * as toastBus from '../src/ui/toast/toastBus';
 
 describe('hooks de plantillas', () => {
+  it('expone en el estado docente el mensaje HTTP y requestId de un fallo de lote', async () => {
+    localStorage.setItem('tokenDocente', 'token-test');
+    vi.spyOn(global, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      error: { codigo: 'LOTE_EN_PREPARACION', mensaje: 'El lote sigue en preparación.' }
+    }), {
+      status: 409,
+      headers: { 'Content-Type': 'application/json', 'X-Request-Id': 'req-lote-409' }
+    }));
+    const setMensajeGeneracion = vi.fn();
+    const notificarEstadoDescarga = vi.fn();
+    const { result } = renderHook(() => usePlantillasGeneradosActions({
+      notificarEstadoDescarga,
+      avisarSinPermiso: vi.fn(),
+      puedeDescargarExamenes: true,
+      puedeRegenerarExamenes: false,
+      puedeArchivarExamenes: false,
+      descargandoExamenId: null,
+      regenerandoExamenId: null,
+      archivandoExamenId: null,
+      setDescargandoExamenId: vi.fn(),
+      setRegenerandoExamenId: vi.fn(),
+      setArchivandoExamenId: vi.fn(),
+      setMensajeGeneracion,
+      cargarExamenesGenerados: async () => {},
+      enviarConPermiso: async () => ({}),
+      lotePdfUrl: null
+    }));
+
+    await act(async () => result.current.descargarPdfLotePorId('LOT-409'));
+
+    expect(setMensajeGeneracion).toHaveBeenCalledWith(expect.stringContaining('El lote sigue en preparación.'));
+    expect(setMensajeGeneracion).toHaveBeenCalledWith(expect.stringContaining('HTTP 409'));
+    expect(setMensajeGeneracion).toHaveBeenCalledWith(expect.stringContaining('req-lote-409'));
+    expect(notificarEstadoDescarga).toHaveBeenLastCalledWith(expect.objectContaining({ estado: 'error', loteId: 'LOT-409' }));
+  });
+
   it.each(['directa', 'renovada', 'sin renovación', 'segundo 401'])('verifica hash y liberación del PDF de lote con sesión %s', async (sesion) => {
     localStorage.setItem('tokenDocente', 'token-test');
     const bytes = new Blob(['%PDF-1.4 paquete QA']);
@@ -332,7 +368,7 @@ describe('hooks de plantillas', () => {
 
     await act(async () => result.current.descargarPdfLote());
 
-    expect(setMensajeGeneracion).toHaveBeenCalledWith('HTTP 500. Puedes reintentar la descarga del lote LOT-1.');
+    expect(setMensajeGeneracion).toHaveBeenCalledWith(expect.stringContaining('HTTP 500'));
     expect(toastSpy).not.toHaveBeenCalledWith(expect.objectContaining({ level: 'error' }));
   });
 

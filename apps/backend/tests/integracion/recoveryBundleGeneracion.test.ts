@@ -271,11 +271,40 @@ describe('generación PDF: recovery manifest y bundle', () => {
     expect(verificarRecoveryBundle((bundleDoc as { bundle?: unknown }).bundle as never)).toBe(true);
     const examenes = await ExamenGenerado.find({ loteId: 'LOTREC01' }).lean();
     expect(examenes).toHaveLength(2);
-    for (const examen of examenes as Array<{ recoveryBundleId?: unknown; recoveryBundleHash?: string; recoveryManifest?: unknown }>) {
+    for (const examen of examenes as Array<{
+      recoveryBundleId?: unknown;
+      recoveryBundleHash?: string;
+      recoveryManifest?: unknown;
+      answerKeySet?: unknown;
+      mapaVariante?: unknown;
+    }>) {
       expect(examen.recoveryBundleId).toBeTruthy();
       expect(examen.recoveryBundleHash).toBe((bundleDoc as { bundleHash?: string }).bundleHash);
       expect(verificarRecoveryManifest(examen.recoveryManifest as never)).toBe(true);
+      const manifest = examen.recoveryManifest as { answerKeySnapshot?: unknown; variantHash?: string };
+      expect(examen.answerKeySet).toEqual(manifest.answerKeySnapshot);
+      expect(examen.mapaVariante).toBeTruthy();
+      expect(manifest.variantHash).toMatch(/^[A-F0-9]{12}$/);
     }
+
+    const examenRegenerado = examenes[0] as { id: string };
+    await request(app)
+      .post(`/api/examenes/generados/${examenRegenerado.id}/regenerar`)
+      .set(base.auth)
+      .send({ forzar: true })
+      .expect(200);
+    const primerExamenActualizado = await prisma.examenGenerado.findUniqueOrThrow({ where: { id: examenRegenerado.id } });
+    const bundleTrasRegenerar = await ExamenRecoveryBundle.findOne({ bundleHash: primerExamenActualizado.recoveryBundleHash ?? '' }).lean();
+    expect(bundleTrasRegenerar).toBeTruthy();
+    expect(verificarRecoveryBundle((bundleTrasRegenerar as { bundle?: unknown }).bundle as never)).toBe(true);
+    const examenesTrasRegenerar = await ExamenGenerado.find({ loteId: 'LOTREC01' }).lean();
+    expect(examenesTrasRegenerar).toHaveLength(2);
+    expect(examenesTrasRegenerar.every((examen) =>
+      String(examen.recoveryBundleId) === String(bundleTrasRegenerar?.id) &&
+      examen.recoveryBundleHash === (bundleTrasRegenerar as { bundleHash?: string }).bundleHash &&
+      verificarRecoveryManifest(examen.recoveryManifest as never) &&
+      JSON.stringify(examen.answerKeySet) === JSON.stringify((examen.recoveryManifest as { answerKeySnapshot?: unknown }).answerKeySnapshot)
+    )).toBe(true);
 
     const descargaUpper = await descargarPdfLote(base.auth, 'LOTREC01');
     const descargaLower = await descargarPdfLote(base.auth, 'lotrec01');

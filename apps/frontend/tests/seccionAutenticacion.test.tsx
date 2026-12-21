@@ -793,7 +793,7 @@ describe('SeccionAutenticacion', () => {
     fireEvent.change(screen.getByLabelText(/^Correo/), { target: { value: 'docente@example.invalid' } });
     fireEvent.change(screen.getByLabelText(/^Contraseña/), { target: { value: 'dummy-password' } });
     await user.click(screen.getAllByRole('button', { name: /^Ingresar$/i }).at(-1)!);
-    expect(await screen.findByText('Correo o contrasena incorrectos.')).toBeVisible();
+    expect(await screen.findByText(/Correo o contrasena incorrectos\./)).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Acceder con Google' }));
     expect(await screen.findByText(
@@ -801,7 +801,7 @@ describe('SeccionAutenticacion', () => {
       {},
       { timeout: 3000 }
     )).toBeVisible();
-    expect(screen.queryByText('Correo o contrasena incorrectos.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Correo o contrasena incorrectos\./)).not.toBeInTheDocument();
     expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 

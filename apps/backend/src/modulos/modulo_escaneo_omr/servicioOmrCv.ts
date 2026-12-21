@@ -178,6 +178,8 @@ export type ResultadoOmr = {
   pageOrientationConflict?: boolean;
   /** Indica que al menos una pregunta valido fiduciales locales. */
   geometryLocalEnabled?: boolean;
+  /** False cuando los contornos impresos no pudieron alinearse con el mapa OMR. */
+  alignmentConfirmed?: boolean;
   /** Orientacion aplicada antes de proyectar el mapa OMR. */
   orientationMode?: 'none' | 'exif' | 'landscape_without_exif';
 };
@@ -201,7 +203,7 @@ export function aplicarReglaMarcaClaraOmr(resultado: ResultadoOmr): ResultadoOmr
       score.score >= 0.48 &&
       score.fillRatioCore >= 0.7 &&
       score.fillRatioRing <= 0.18 &&
-      score.shapeCompactness >= 0.3 &&
+      score.shapeCompactness >= 0.55 &&
       score.markConfidence >= 0.9 &&
       score.centroidOffsetRatio <= 0.25
     );
@@ -260,9 +262,13 @@ export function aplicarReglaMarcaClaraOmr(resultado: ResultadoOmr): ResultadoOmr
       resultado.geomQuality >= 0.65 &&
       resultado.pageOrientationDetermined === true
     );
+    const advertenciasDebilesSinResolver = respuesta.flags.some((flag) =>
+      flag === 'bajo_contraste' || flag === 'fuera_roi' || flag === 'parcial_detectada'
+    ) && !marcaTenueClara && !respuestaUnicaClara;
     const blancoConfirmable =
       todasLasOpcionesSinMarca &&
       !marcaTenueClara &&
+      scoreElegido?.estadoMarca !== 'parcial' &&
       medicionDeBlancoVerificable &&
       !invalida &&
       resultado.calidadPagina >= 0.55 &&
@@ -280,6 +286,7 @@ export function aplicarReglaMarcaClaraOmr(resultado: ResultadoOmr): ResultadoOmr
       !(respuesta.opcion == null && blancoConfirmable) &&
       !respuestaUnicaClara &&
       !marcaTenueClara &&
+      !advertenciasDebilesSinResolver &&
       !blancoConGeometriaInsuficiente
     ) return respuesta;
 
@@ -298,14 +305,17 @@ export function aplicarReglaMarcaClaraOmr(resultado: ResultadoOmr): ResultadoOmr
     const flagsFinales = !marcaTenueClara && !blancoConfirmable && !respuestaUnicaClara && !blancoConGeometriaInsuficiente && flags.length === 0
       ? ['parcial_detectada' as const]
       : flags;
+    const evidenciaDebilNoResuelta = !marcaTenueClara && !blancoConfirmable && flagsFinales.some((flag) =>
+      flag === 'bajo_contraste' || flag === 'fuera_roi' || flag === 'parcial_detectada'
+    );
     const opcionFinal = marcaTenueClara?.opcion ??
-      (blancoConfirmable || opcionNoClara ? null : respuesta.opcion);
+      (blancoConfirmable || opcionNoClara || evidenciaDebilNoResuelta ? null : respuesta.opcion);
     return {
       ...respuesta,
       opcion: opcionFinal,
       confianza: marcaTenueClara
         ? Math.max(respuesta.confianza, Math.min(0.95, marcaTenueClara.markConfidence))
-        : blancoConfirmable || opcionNoClara
+        : blancoConfirmable || opcionNoClara || evidenciaDebilNoResuelta
         ? Math.min(0.5, respuesta.confianza)
         : respuesta.confianza,
       flags: flagsFinales,
@@ -951,6 +961,7 @@ export function aplicarAbstencionPorDobleMarcaOmr(resultado: ResultadoOmr): Resu
   const motivo = 'Doble marca confirmada por evidencia de núcleo después de combinar pasadas OMR';
   return {
     ...resultado,
+    autoCalificableOmr: false,
     respuestasDetectadas,
     confianzaPromedioPagina,
     ratioAmbiguas: ambiguas / Math.max(1, respuestasDetectadas.length),
@@ -970,21 +981,31 @@ export function aplicarAbstencionPorDobleMarcaOmr(resultado: ResultadoOmr): Resu
  * si el contorno impreso no se localizó, el pipeline completo debe abstenerse.
  */
 export function aplicarAbstencionPorDesalineacionOmr(resultado: ResultadoOmr): ResultadoOmr {
+  const alineacionNoConfirmada = resultado.alignmentConfirmed === false;
   const respuestasFueraDeRoi = resultado.respuestasDetectadas.filter((respuesta) =>
     respuesta.opcion === null && respuesta.flags.includes('fuera_roi')
   );
-  if (respuestasFueraDeRoi.length === 0) return resultado;
+  if (!alineacionNoConfirmada && respuestasFueraDeRoi.length === 0) return resultado;
 
   const motivo = 'No se confirmó la alineación de los contornos OMR; se requiere revisión manual';
-  const ambiguas = resultado.respuestasDetectadas.filter(esRespuestaAmbiguaOmr).length;
+  const respuestasDetectadas = alineacionNoConfirmada
+    ? resultado.respuestasDetectadas.map((respuesta) => ({
+        ...respuesta,
+        opcion: null,
+        confianza: Math.min(0.5, respuesta.confianza),
+        estadoRespuesta: 'ambigua' as const
+      }))
+    : resultado.respuestasDetectadas;
+  const ambiguas = respuestasDetectadas.filter(esRespuestaAmbiguaOmr).length;
   return {
     ...resultado,
+    respuestasDetectadas,
     autoCalificableOmr: false,
     estadoAnalisis: resultado.estadoAnalisis === 'rechazado_calidad' ? resultado.estadoAnalisis : 'requiere_revision',
     ratioAmbiguas: ambiguas / Math.max(1, resultado.respuestasDetectadas.length),
     motivosRevision: Array.from(new Set([...resultado.motivosRevision, motivo])).slice(0, 24),
     resumenRespuestas: resumirRespuestasOmr(
-      resultado.respuestasDetectadas,
+      respuestasDetectadas,
       resultado.calidadPagina,
       resultado.geomQuality,
       { forzarRevision: true }
@@ -4023,6 +4044,7 @@ export function aplicarAbstencionPorOrientacionOmr(resultado: ResultadoOmr): Res
     ratioAmbiguas: respuestasDetectadas.length > 0
       ? respuestasDetectadas.filter((respuesta) => respuesta.opcion === null).length / respuestasDetectadas.length
       : 0,
+    autoCalificableOmr: false,
     estadoAnalisis: resultado.estadoAnalisis === 'rechazado_calidad' ? 'rechazado_calidad' : 'requiere_revision',
     motivosRevision: Array.from(new Set([...resultado.motivosRevision, motivo])).slice(0, 24),
     advertencias: Array.from(new Set([...resultado.advertencias, advertencia])),
@@ -7283,7 +7305,18 @@ export async function analizarOmr(
     pageOrientationSource: transformacionBase.referenciaPagina.fuenteOrientacion ?? 'indeterminada',
     pageOrientationConflict: transformacionBase.referenciaPagina.conflictoOrientacion ?? false,
     geometryLocalEnabled: geometryLocalValidated,
+    alignmentConfirmed: alineacionPanelesConfiable,
     orientationMode
+  };
+  const aplicarAlineacionConservadora = (
+    resultado: ResultadoOmr,
+    pasadas: readonly ResultadoOmr[] = [resultadoBase]
+  ) => {
+    const alineacionFallida = [resultado, ...pasadas].some((pasada) => pasada.alignmentConfirmed === false);
+    return aplicarAbstencionPorDesalineacionOmr({
+      ...resultado,
+      alignmentConfirmed: alineacionFallida ? false : resultado.alignmentConfirmed
+    });
   };
 
   const perfilHorizontalCompacto = mapaPagina.preguntas.some(
@@ -7578,11 +7611,11 @@ export async function analizarOmr(
       }
     );
     const resultadoConOmisionesVerificadas = await recuperarOmisionesEstrictasSinRecursion(resultadoFinal);
-    return aplicarAbstencionPorDiscrepanciasEntrePasadasOmr(
+    return aplicarAlineacionConservadora(aplicarAbstencionPorDiscrepanciasEntrePasadasOmr(
       resultadoConOmisionesVerificadas,
       pasadasConsensoOmr,
       perfilHorizontalCompacto
-    );
+    ), pasadasConsensoOmr);
   } else if (!opcionesInternas?.noRetry && resultadoBase.estadoAnalisis !== 'ok') {
     resultadoBase.advertencias.push('Segundo pase OMR omitido: geometria o señal no apta para rescate');
   }
@@ -7606,7 +7639,7 @@ export async function analizarOmr(
           permitirMicrocomponenteRelativo: !opcionesInternas?.noRetry
         }
       );
-      return recuperarOmisionesEstrictasSinRecursion(resultadoFinal);
+      return aplicarAlineacionConservadora(await recuperarOmisionesEstrictasSinRecursion(resultadoFinal));
     }
   }
   const resultadoFinal = agregarIntentosNoResueltosAlResultadoOmr(
@@ -7615,7 +7648,7 @@ export async function analizarOmr(
       permitirMicrocomponenteRelativo: !opcionesInternas?.noRetry
     }
   );
-  return recuperarOmisionesEstrictasSinRecursion(resultadoFinal);
+  return aplicarAlineacionConservadora(await recuperarOmisionesEstrictasSinRecursion(resultadoFinal));
 
   async function recuperarOmisionesEstrictasSinRecursion(resultado: ResultadoOmr): Promise<ResultadoOmr> {
     if (opcionesInternas?.noRetry || !resultado.respuestasDetectadas.some((respuesta) =>

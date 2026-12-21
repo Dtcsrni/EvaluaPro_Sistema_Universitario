@@ -14,14 +14,51 @@ export async function rasterizarBloqueIngestaOmr(
   }
   const paginas = new Map<number, PaginaPdfPreviewVisual>();
   const fallidas = new Set<number>();
-  async function rasterizarConSubdivision(inicio: number, cantidad: number): Promise<void> {
+  async function rasterizarConSubdivision(inicio: number, cantidad: number, dpi = 144): Promise<void> {
     if (Array.from({ length: cantidad }, (_, index) => inicio + index).every((numero) => paginas.has(numero))) return;
     let numerosRecuperados: number[];
     try {
-      const bloque = await rasterizar(buffer, { dpi: 144, desdePagina: inicio, cantidadPaginas: cantidad });
-      for (const pagina of bloque.paginas) paginas.set(pagina.numero, pagina);
+      const bloque = await rasterizar(buffer, { dpi, desdePagina: inicio, cantidadPaginas: cantidad });
+      const numerosPorContenido = new Map<string, Set<number>>();
+      for (const pagina of bloque.paginas) {
+        if (typeof pagina.dataUrl !== 'string' || !pagina.dataUrl) continue;
+        const numeros = numerosPorContenido.get(pagina.dataUrl) ?? new Set<number>();
+        numeros.add(pagina.numero);
+        numerosPorContenido.set(pagina.dataUrl, numeros);
+      }
+      const paginasDuplicadas = new Set(
+        [...numerosPorContenido.values()]
+          .filter((numeros) => numeros.size > 1)
+          .flatMap((numeros) => [...numeros])
+      );
+
+      if (paginasDuplicadas.size > 0) {
+        for (const numero of paginasDuplicadas) await rasterizarConSubdivision(numero, 1, 200);
+        const contenidoIndividualPorNumero = new Map<number, string>();
+        for (const numero of paginasDuplicadas) {
+          const pagina = paginas.get(numero);
+          if (pagina) contenidoIndividualPorNumero.set(numero, pagina.dataUrl);
+        }
+        const numerosIndividualesPorContenido = new Map<string, Set<number>>();
+        for (const [numero, dataUrl] of contenidoIndividualPorNumero) {
+          const numeros = numerosIndividualesPorContenido.get(dataUrl) ?? new Set<number>();
+          numeros.add(numero);
+          numerosIndividualesPorContenido.set(dataUrl, numeros);
+        }
+        for (const numeros of numerosIndividualesPorContenido.values()) {
+          if (numeros.size < 2) continue;
+          for (const numero of numeros) {
+            paginas.delete(numero);
+            fallidas.add(numero);
+          }
+        }
+      }
+
+      for (const pagina of bloque.paginas) {
+        if (!paginasDuplicadas.has(pagina.numero)) paginas.set(pagina.numero, pagina);
+      }
       numerosRecuperados = Array.from({ length: cantidad }, (_, index) => inicio + index)
-        .filter((numero) => !paginas.has(numero));
+        .filter((numero) => !paginas.has(numero) && !fallidas.has(numero));
     } catch {
       numerosRecuperados = Array.from({ length: cantidad }, (_, index) => inicio + index);
     }

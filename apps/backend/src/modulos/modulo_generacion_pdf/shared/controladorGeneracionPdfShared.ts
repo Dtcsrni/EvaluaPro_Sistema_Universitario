@@ -13,7 +13,7 @@ import { barajar } from '../../../compartido/utilidades/aleatoriedad.js';
 import { ErrorAplicacion } from '../../../compartido/errores/errorAplicacion.js';
 import { configuracion } from '../../../configuracion.js';
 import { normalizarParaNombreArchivo } from '../../../compartido/utilidades/texto.js';
-import { construirInicialesIdentidadAlumno } from '../../../compartido/inicialesAlumno.js';
+import { construirInicialesAlumno, construirInicialesIdentidadAlumno } from '../../../compartido/inicialesAlumno.js';
 export { construirInicialesAlumno } from '../../../compartido/inicialesAlumno.js';
 import { construirFirmaVisualPdf } from '../infra/pdfVisualBaseline.js';
 import {
@@ -407,7 +407,13 @@ function construirIdentidadCortaAlumno(params: {
   nombreCompleto?: unknown;
   nombres?: unknown;
   apellidos?: unknown;
-}): { primerNombre: string; iniciales: string } {
+}): {
+  primerNombre: string;
+  inicialSegundoNombre: string;
+  primerApellido: string;
+  inicialSegundoApellido: string;
+  iniciales: string;
+} {
   const tokensCompletos = String(params.nombreCompleto ?? '').trim().split(/\s+/).filter(Boolean);
   const nombres = String(params.nombres ?? '').trim().split(/\s+/).filter(Boolean);
   const apellidos = String(params.apellidos ?? '').trim().split(/\s+/).filter(Boolean);
@@ -423,7 +429,41 @@ function construirIdentidadCortaAlumno(params: {
   const primerNombre = primerNombreOriginal
     ? `${primerNombreOriginal.charAt(0).toLocaleUpperCase('es-MX')}${primerNombreOriginal.slice(1).toLocaleLowerCase('es-MX')}`
     : '';
-  return { primerNombre, iniciales: construirInicialesIdentidadAlumno(params) };
+  const particulasApellido = new Set(['a', 'da', 'de', 'del', 'do', 'dos', 'la', 'las', 'los', 'y']);
+  const longitudPrimerApellido = (tokens: string[]) => {
+    if (tokens.length === 0) return 0;
+    let ultimoIndice = 0;
+    while (
+      ultimoIndice < tokens.length - 1
+      && particulasApellido.has(tokens[ultimoIndice]!.toLocaleLowerCase('es-MX'))
+    ) {
+      ultimoIndice += 1;
+    }
+    return ultimoIndice + 1;
+  };
+  const tokensApellido = tieneNombresEstructurados
+    ? apellidos
+    : tokensCompletos.length === 2
+      ? tokensCompletos.slice(1, 2)
+      : [];
+  const limitePrimerApellido = tieneNombresEstructurados ? longitudPrimerApellido(tokensApellido) : 0;
+  const primerApellidoOriginal = tokensApellido.slice(0, tieneNombresEstructurados ? limitePrimerApellido : tokensApellido.length).join(' ');
+  const primerApellido = primerApellidoOriginal
+    ? `${primerApellidoOriginal.charAt(0).toLocaleUpperCase('es-MX')}${primerApellidoOriginal.slice(1)}`
+    : '';
+  const inicialSegundoNombre = tieneNombresEstructurados && nombres[1]
+    ? construirInicialesAlumno(nombres[1]).slice(0, 1)
+    : '';
+  const inicialSegundoApellido = tieneNombresEstructurados && tokensApellido.length > limitePrimerApellido
+    ? construirInicialesAlumno(tokensApellido.slice(limitePrimerApellido).join(' ')).slice(0, 1)
+    : '';
+  return {
+    primerNombre,
+    inicialSegundoNombre,
+    primerApellido,
+    inicialSegundoApellido,
+    iniciales: construirInicialesIdentidadAlumno(params)
+  };
 }
 
 export function construirEncabezadoPdf(params: {
@@ -469,6 +509,9 @@ export function construirEncabezadoPdf(params: {
       ? {
           nombre: String(params.alumno.nombreCompleto ?? '').trim() || undefined,
           primerNombre: identidadAlumno?.primerNombre || undefined,
+          inicialSegundoNombre: identidadAlumno?.inicialSegundoNombre || undefined,
+          primerApellido: identidadAlumno?.primerApellido || undefined,
+          inicialSegundoApellido: identidadAlumno?.inicialSegundoApellido || undefined,
           grupo: String(params.alumno.grupo ?? '').trim() || undefined,
           iniciales: identidadAlumno?.iniciales ?? ''
         }

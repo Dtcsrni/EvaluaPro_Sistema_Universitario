@@ -1,2 +1,2 @@
 /** Generado por scripts/omr-evaluator-code-hash.mjs; no editar a mano. */
-export const EVALUAPRO_OMR_EVALUATOR_CODE_SHA256 = 'ee05196beaca62d38403277e6bc654997c7ca06b8c6d8ccdd892768dc3f396d6';
+export const EVALUAPRO_OMR_EVALUATOR_CODE_SHA256 = '845d01f84300b41d1a3f39ef80a81e82b41fc65aaf0b577146f64430a012ec77';

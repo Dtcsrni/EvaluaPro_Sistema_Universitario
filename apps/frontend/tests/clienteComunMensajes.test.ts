@@ -11,7 +11,7 @@ describe('mensajeUsuarioDeErrorConSugerencia', () => {
   it('evita repetir una sugerencia equivalente al mensaje base', () => {
     const error = new ErrorRemoto('API no disponible', { status: 500 });
     const mensaje = mensajeUsuarioDeErrorConSugerencia(error, 'Fallo');
-    expect(mensaje).toBe('El servicio tuvo un problema. Intenta mas tarde.');
+    expect(mensaje).toBe('El servicio tuvo un problema. Intenta mas tarde. [HTTP 500]');
   });
 
   it('muestra mensaje especifico para servidor de sincronizacion no configurado', () => {

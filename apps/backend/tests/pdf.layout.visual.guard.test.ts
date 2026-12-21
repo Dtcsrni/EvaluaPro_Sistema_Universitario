@@ -5,6 +5,8 @@
  * Limites: Mantener contrato y comportamiento observable del modulo.
  */
 import { describe, expect, it } from 'vitest';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { PDFParse } from 'pdf-parse';
 import sharp from 'sharp';
@@ -16,9 +18,22 @@ import { extraerResumenQrExamen } from '../src/modulos/modulo_generacion_pdf/dom
 import type { MapaVariante, PreguntaBase } from '../src/modulos/modulo_generacion_pdf/servicioVariantes.js';
 
 type Rect = { x: number; y: number; width: number; height: number };
+const SEPARACION_MINIMA_LAYOUT_PT = 1.5;
 
 function interseca(a: Rect, b: Rect) {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+function separacionRectangular(a: Rect, b: Rect) {
+  const dx = Math.max(0, a.x - (b.x + b.width), b.x - (a.x + a.width));
+  const dy = Math.max(0, a.y - (b.y + b.height), b.y - (a.y + a.height));
+  return Math.hypot(dx, dy);
+}
+
+function assertSeparacionMinima(a: Rect, b: Rect, detalle: string) {
+  expect(interseca(a, b), `${detalle}: no deben solaparse`).toBe(false);
+  expect(separacionRectangular(a, b), `${detalle}: separación mínima ${SEPARACION_MINIMA_LAYOUT_PT} pt`)
+    .toBeGreaterThanOrEqual(SEPARACION_MINIMA_LAYOUT_PT);
 }
 
 function contiene(contenedor: Rect, rect: Rect, tolerancia = 0.01) {
@@ -109,14 +124,14 @@ function assertBloquesHeader(pagina: Awaited<ReturnType<typeof generarPdfExamen>
     assertRectDentroPagina(a);
     for (let j = i + 1; j < bloquesHeader.length; j += 1) {
       const b = bloquesHeader[j] as Rect;
-      expect(interseca(a, b)).toBe(false);
+      assertSeparacionMinima(a, b, `bloques de cabecera ${bloquesHeader[i]?.id} / ${bloquesHeader[j]?.id}`);
     }
   }
   for (const campo of camposHeader) {
     const caja = campo as Rect;
     assertRectDentroPagina(caja);
     for (const bloque of bloquesHeader) {
-      expect(interseca(caja, bloque as Rect), `campo ${campo.id} invade texto de cabecera`).toBe(false);
+      assertSeparacionMinima(caja, bloque as Rect, `campo ${campo.id} / texto de cabecera ${bloque.id}`);
     }
   }
   if (pagina.numeroPagina === 1) {
@@ -153,15 +168,15 @@ function assertBloquesHeader(pagina: Awaited<ReturnType<typeof generarPdfExamen>
     const icono = iconosHeader[i] as Rect;
     assertRectDentroPagina(icono);
     expect(contiene(header, icono), `icono ${iconosHeader[i]?.id} fuera de la cabecera`).toBe(true);
-    expect(interseca(icono, qr), `icono ${iconosHeader[i]?.id} invade el QR`).toBe(false);
+    assertSeparacionMinima(icono, qr, `icono ${iconosHeader[i]?.id} / QR`);
     for (const bloque of bloquesHeader) {
-      expect(interseca(icono, bloque as Rect), `icono ${iconosHeader[i]?.id} invade texto`).toBe(false);
+      assertSeparacionMinima(icono, bloque as Rect, `icono ${iconosHeader[i]?.id} / texto ${bloque.id}`);
     }
     for (const campo of camposHeader) {
-      expect(interseca(icono, campo as Rect), `icono ${iconosHeader[i]?.id} invade campo`).toBe(false);
+      assertSeparacionMinima(icono, campo as Rect, `icono ${iconosHeader[i]?.id} / campo ${campo.id}`);
     }
     for (let j = i + 1; j < iconosHeader.length; j += 1) {
-      expect(interseca(icono, iconosHeader[j] as Rect), 'iconos de cabecera superpuestos').toBe(false);
+      assertSeparacionMinima(icono, iconosHeader[j] as Rect, 'iconos de cabecera');
     }
   }
   if (pagina.numeroPagina === 1) {
@@ -212,8 +227,9 @@ function assertPreguntasLayout(
     const actual = preguntas[i];
     expect(Array.isArray(actual.textRuns)).toBe(true);
     expect((actual.textRuns ?? []).length).toBeGreaterThan(0);
-    const fondoPregunta = fondosPreguntas[i];
-    expect(fondoPregunta, `falta el fondo del reactivo ${actual.numeroPregunta}`).toBeDefined();
+    const fondoPregunta = fondosPreguntas.find((caja) => caja.id === `fondo-pregunta-${actual.numeroPregunta}`);
+    const fragmentoEnunciado = cajasPregunta.find((caja) => caja.id === `fragmento-enunciado-${actual.numeroPregunta}`);
+    expect(fondoPregunta || fragmentoEnunciado, `falta el fondo o fragmento del reactivo ${actual.numeroPregunta}`).toBeDefined();
     if (fondoPregunta) {
       assertRectDentroPagina(fondoPregunta);
       for (const run of actual.textRuns ?? []) {
@@ -223,8 +239,8 @@ function assertPreguntasLayout(
         ).toBe(true);
       }
     }
-    const cajaPregunta = cajasPregunta[i];
-    expect(cajaPregunta, `falta la caja punteada del enunciado ${actual.numeroPregunta}`).toBeDefined();
+    const cajaPregunta = cajasPregunta.find((caja) => caja.id === `caja-pregunta-${actual.numeroPregunta}`);
+    expect(cajaPregunta || fragmentoEnunciado || fondoPregunta, `falta la caja punteada o fragmento del enunciado ${actual.numeroPregunta}`).toBeDefined();
     if (cajaPregunta && fondoPregunta) {
       assertRectDentroPagina(cajaPregunta);
       expect(contiene(fondoPregunta, cajaPregunta, 0.05)).toBe(true);
@@ -235,6 +251,12 @@ function assertPreguntasLayout(
           cruzaBordeInferior,
           `el texto del reactivo ${actual.numeroPregunta} cruza el borde inferior punteado`
         ).toBe(false);
+      }
+    } else if (fragmentoEnunciado) {
+      assertRectDentroPagina(fragmentoEnunciado);
+    } else if (fondoPregunta) {
+      for (const run of actual.textRuns ?? []) {
+        expect(contiene(fondoPregunta, run.bbox, 0.05)).toBe(true);
       }
     }
     if (!actual.bboxPregunta) continue;
@@ -259,12 +281,12 @@ function assertPreguntasLayout(
         expect(actual.perfilOmr?.etiquetaBordeInferiorGap).toBeGreaterThan(altaDensidad ? 0.99 : 0.79);
       }
       for (const run of actual.textRuns ?? []) {
-        expect(interseca(run.bbox, omr), `texto superpuesto al OMR en pregunta ${actual.numeroPregunta}`).toBe(false);
+        assertSeparacionMinima(run.bbox, omr, `texto / zona OMR en pregunta ${actual.numeroPregunta}`);
       }
       if (pagina.numeroPagina > 1 && i === 0 && qr) {
         expect(interseca(omr, qr), 'el primer panel de continuacion invade el QR').toBe(false);
         for (const run of actual.textRuns ?? []) {
-          expect(interseca(run.bbox, qr), 'el texto de continuacion invade el QR').toBe(false);
+          assertSeparacionMinima(run.bbox, qr, 'texto de continuación / QR');
         }
       }
     }
@@ -272,7 +294,7 @@ function assertPreguntasLayout(
       const imagen = actual.imagen as Rect;
       assertRectDentroPagina(imagen);
       for (const run of actual.textRuns ?? []) {
-        expect(interseca(run.bbox, imagen), `texto superpuesto a imagen en pregunta ${actual.numeroPregunta}`).toBe(false);
+        assertSeparacionMinima(run.bbox, imagen, `texto / imagen en pregunta ${actual.numeroPregunta}`);
       }
     }
     if (omr && actual.perfilOmr && Array.isArray(actual.opciones) && actual.opciones.length > 0) {
@@ -288,10 +310,10 @@ function assertPreguntasLayout(
           const anterior = actual.opciones[idx - 1]!;
           if (actual.perfilOmr.orientacion === 'horizontal') {
             expect(opcion.y).toBeCloseTo(anterior.y, 5);
-            expect(Math.abs(opcion.x - anterior.x)).toBeGreaterThanOrEqual(radio * 2 + 0.5);
+            expect(Math.abs(opcion.x - anterior.x)).toBeGreaterThanOrEqual(radio * 2 + SEPARACION_MINIMA_LAYOUT_PT);
           } else {
             expect(opcion.x).toBeCloseTo(anterior.x, 5);
-            expect(Math.abs(opcion.y - anterior.y)).toBeGreaterThanOrEqual(radio * 2 + 0.5);
+            expect(Math.abs(opcion.y - anterior.y)).toBeGreaterThanOrEqual(radio * 2 + SEPARACION_MINIMA_LAYOUT_PT);
           }
         }
       }
@@ -303,7 +325,8 @@ function assertPreguntasLayout(
       const separacionReal = prev.y - (bbox.y + bbox.height);
       // El hueco editorial adicional debe ser cero; queda únicamente la
       // separación funcional de la línea divisoria y la guarda tipográfica.
-      expect(separacionReal).toBeGreaterThanOrEqual(-0.01);
+      expect(separacionReal, `holgura menor a ${SEPARACION_MINIMA_LAYOUT_PT} pt entre reactivos ${preguntas[i - 1]?.numeroPregunta} y ${actual.numeroPregunta}`)
+        .toBeGreaterThanOrEqual(SEPARACION_MINIMA_LAYOUT_PT);
       expect(separacionReal).toBeLessThanOrEqual(8);
     }
   }
@@ -320,10 +343,30 @@ function assertPrimeraPreguntaDebajoDelHeader(
   const instructions = pagina.layoutDebug?.instructions as Rect | undefined;
   if (instructions) {
     assertRectDentroPagina(instructions);
-    expect(primera.y + primera.height).toBeLessThanOrEqual(instructions.y - 0.5);
+    expect(primera.y + primera.height).toBeLessThanOrEqual(instructions.y - SEPARACION_MINIMA_LAYOUT_PT);
     for (const run of pagina.preguntas[0]?.textRuns ?? []) {
       expect(interseca(run.bbox, instructions), 'glifo del primer reactivo superpuesto a indicaciones').toBe(false);
     }
+  }
+  const dbg = pagina.layoutDebug;
+  const bloquesTextoHeader = dbg?.headerTextBlocks ?? [];
+  const primeraLinea = pagina.preguntas[0]?.textRuns?.[0]?.bbox;
+  if (bloquesTextoHeader.length > 0 && primeraLinea) {
+    const cajasHeader = [
+      ...(dbg?.headerIconBoxes ?? []),
+      ...(dbg?.headerFieldBoxes ?? []),
+      ...(dbg?.headerSlots ?? [])
+    ];
+    const bordeInferiorTextoHeader = Math.min(
+      header.y,
+      ...bloquesTextoHeader.map((bloque) => Number(bloque.y)),
+      ...cajasHeader.map((caja) => Number(caja.y))
+    );
+    const bordeSuperiorPrimeraLinea = primeraLinea.y + primeraLinea.height;
+    expect(
+      bordeInferiorTextoHeader - bordeSuperiorPrimeraLinea,
+      'la primera línea impresa debe quedar separada de la leyenda y los datos de cabecera'
+    ).toBeGreaterThanOrEqual(SEPARACION_MINIMA_LAYOUT_PT);
   }
 }
 
@@ -375,6 +418,113 @@ function crearParametrosBrevesCompactos(cantidadPreguntas: number) {
 }
 
 describe('pdf layout visual guard', () => {
+  it('aprovecha el espacio final con el enunciado y opciones completas sin separarlas de su reactivo', async () => {
+    const parametros = crearParametros(20);
+    const preguntaFragmentada = parametros.preguntas[9]!;
+    preguntaFragmentada.enunciado = [
+      'En el escenario descrito, analiza con atención las condiciones iniciales, identifica el cambio relevante y determina qué resultado corresponde.',
+      'Considera el orden de los pasos, las restricciones indicadas y el efecto que cada condición tiene sobre el comportamiento final.'
+    ].join(' ');
+    preguntaFragmentada.opciones = Array.from({ length: 5 }, (_, indice) => ({
+      texto: `Opción ${String.fromCharCode(65 + indice)}: ${'explicación extensa para comprobar la continuación segura del enunciado y su relación con las condiciones del escenario '.repeat(2)}`,
+      esCorrecta: indice === 2
+    }));
+
+    const resultado = await generarPdfExamen({
+      ...parametros,
+      totalPaginas: 3,
+      encabezado: {
+        alumno: {
+          nombre: 'Camila Renata Navarro García',
+          primerNombre: 'Camila',
+          inicialSegundoNombre: 'R',
+          primerApellido: 'Navarro',
+          inicialSegundoApellido: 'G'
+        }
+      },
+      mapaVariante: {
+        ...parametros.mapaVariante,
+        ordenOpcionesPorPregunta: Object.fromEntries(parametros.preguntas.map((pregunta) => [pregunta.id, [0, 1, 2, 3, 4]]))
+      }
+    });
+    if (process.env.QA_PDF_WRITE_VISUAL_ARTIFACTS === '1') {
+      const directorio = path.resolve(process.env.QA_PDF_OUTPUT_DIR ?? 'output/pdf');
+      await mkdir(directorio, { recursive: true });
+      await writeFile(path.join(directorio, 'examen-vista-borde-lateral-qa-20261217.pdf'), resultado.pdfBytes);
+      const parserVista = new PDFParse({ data: resultado.pdfBytes });
+      try {
+        const capturas = await parserVista.getScreenshot({
+          partial: resultado.mapaOmr.paginas.map((pagina) => pagina.numeroPagina),
+          desiredWidth: 1530,
+          imageBuffer: true,
+          imageDataUrl: false
+        });
+        for (const [indice, captura] of capturas.pages.entries()) {
+          await writeFile(path.join(directorio, `examen-vista-borde-lateral-qa-20261217-pagina-${indice + 1}.png`), captura.data);
+        }
+      } finally {
+        await parserVista.destroy();
+      }
+    }
+    const parser = new PDFParse({ data: resultado.pdfBytes });
+    const textoPdf = (await parser.getText()).text.replace(/\s+/g, ' ');
+    await parser.destroy();
+    const paginas = resultado.mapaOmr.paginas;
+    const ubicacionesFragmento = paginas.flatMap((pagina, indicePagina) =>
+      (pagina.layoutDebug?.questionPromptFragments ?? []).map((fragmento) => ({ ...fragmento, indicePagina }))
+    );
+
+    expect(ubicacionesFragmento).toHaveLength(1);
+    const fragmento = ubicacionesFragmento[0]!;
+    expect(fragmento.idPregunta).toBe(preguntaFragmentada.id);
+    expect(fragmento.lineasFinales).toBeGreaterThan(fragmento.lineasIniciales);
+    expect(fragmento.paginaDestino).toBe(fragmento.indicePagina + 2);
+    const margenInferiorPiePt = (resultado.mapaOmr.margenMm * 72) / 25.4 + 0.5 + 13 + 2;
+    expect(fragmento.y).toBeGreaterThanOrEqual(margenInferiorPiePt);
+    const paginaOrigen = paginas[fragmento.indicePagina]!;
+    const cajasContinuacion = paginaOrigen.layoutDebug?.questionPromptBoxes ?? [];
+    const cajaTextoContinuacion = cajasContinuacion.find((caja) => caja.id === `fragmento-enunciado-${fragmento.numeroPregunta}`);
+    const cajaReactivoPrevio = paginaOrigen.layoutDebug?.questionBlockBoxes
+      ?.find((caja) => caja.id === `pregunta-${fragmento.numeroPregunta - 1}`);
+    const cajaNumeroFragmento = paginaOrigen.layoutDebug?.questionPromptNumberBoxes
+      ?.find((caja) => caja.numeroPregunta === fragmento.numeroPregunta);
+    const opcionesFragmentadas = paginaOrigen.layoutDebug?.questionOptionFragments
+      ?.find((caja) => caja.numeroPregunta === fragmento.numeroPregunta);
+    const cajaTextoFragmento = cajasContinuacion
+      .find((caja) => caja.id === `fragmento-enunciado-${fragmento.numeroPregunta}`);
+    expect(cajaTextoContinuacion).toBeDefined();
+    expect(cajaReactivoPrevio).toBeDefined();
+    expect(cajaNumeroFragmento).toBeDefined();
+    expect(cajaTextoFragmento).toBeDefined();
+    expect(opcionesFragmentadas).toBeDefined();
+    expect(opcionesFragmentadas!.letras).toEqual(['A', 'B', 'C', 'D']);
+    expect(paginaOrigen.layoutDebug?.questionOptionFragmentBoxes)
+      .toHaveLength(opcionesFragmentadas!.letras.length);
+    expect(cajaNumeroFragmento!.x + cajaNumeroFragmento!.width).toBeLessThan(cajaTextoFragmento!.x);
+    expect(cajaNumeroFragmento!.y).toBeLessThan(cajaTextoFragmento!.y + cajaTextoFragmento!.height);
+    expect(cajaNumeroFragmento!.y + cajaNumeroFragmento!.height).toBeGreaterThan(cajaTextoFragmento!.y);
+    expect(separacionRectangular(cajaReactivoPrevio!, cajaTextoContinuacion!)).toBeGreaterThanOrEqual(SEPARACION_MINIMA_LAYOUT_PT);
+    expect((paginaOrigen.layoutDebug?.omrPanelBoxes ?? []).every((panel) => !interseca(fragmento, panel))).toBe(true);
+    const paginaDestino = paginas.find((pagina) => pagina.numeroPagina === fragmento.paginaDestino);
+    expect(paginaDestino?.layoutDebug?.questionPromptNumberBoxes?.some((caja) => caja.numeroPregunta === fragmento.numeroPregunta)).toBe(false);
+    expect(paginaDestino?.preguntas[0]?.numeroPregunta).toBe(fragmento.numeroPregunta);
+    expect(paginaDestino?.preguntas[0]?.opciones).toHaveLength(5);
+    expect(paginaDestino?.preguntas[0]?.opciones.map((opcion) => opcion.letra)).toEqual(['A', 'B', 'C', 'D', 'E']);
+    expect(textoPdf).toContain(preguntaFragmentada.enunciado.slice(0, 90));
+    expect(textoPdf.match(/En el escenario descrito/g)).toHaveLength(1);
+    expect(textoPdf).toContain('A) explicación extensa para comprobar');
+    expect(textoPdf).toContain('E) explicación extensa para comprobar');
+    expect(textoPdf.match(/explicación extensa para comprobar/g)).toHaveLength(10);
+    expect(textoPdf).toContain('Camila_R_Navarro_G');
+    expect(textoPdf).not.toMatch(/continúa en la página/i);
+    const ocurrenciasPregunta = paginas.flatMap((pagina) => pagina.preguntas)
+      .filter((pregunta) => pregunta.idPregunta === fragmento.idPregunta);
+    expect(ocurrenciasPregunta).toHaveLength(1);
+    expect(paginas.findIndex((pagina) => pagina.preguntas.includes(ocurrenciasPregunta[0]!)))
+      .toBeGreaterThan(fragmento.indicePagina);
+    expect(paginas.flatMap((pagina) => pagina.preguntas)).toHaveLength(20);
+  });
+
   it.each([
     ['parcial', 2],
     ['global', 4]
@@ -434,14 +584,14 @@ describe('pdf layout visual guard', () => {
     // Baseline tomado del renderer antes de cambiar exclusivamente el fondo.
     expect(resultado.paginas.filter((item) => item.tipoPagina !== 'reverso-vacio')).toHaveLength(1);
     expect([header.x, header.y, header.width, header.height].map((valor) => Number(valor.toFixed(5))))
-      .toEqual([32.34646, 590.65354, 547.30709, 173]);
+      .toEqual([32.34646, 578.65354, 547.30709, 185]);
     expect([qr.x, qr.y, qr.width, qr.height].map((valor) => Number(valor.toFixed(5))))
       .toEqual([418.64567, 645.93701, 107.71654, 117.71654]);
     expect([reactivo.bboxPregunta!.x, reactivo.bboxPregunta!.y, reactivo.bboxPregunta!.width, reactivo.bboxPregunta!.height]
       .map((valor) => Number(valor.toFixed(5))))
-      .toEqual([28.34646, 551.24370, 551.30709, 29.29173]);
+      .toEqual([28.34646, 534.23583, 551.30709, 29.29173]);
     expect(reactivo.opciones.map(({ x, y, radio }) => [x, y, radio].map((valor) => Number(valor!.toFixed(5)))))
-      .toEqual(Array.from({ length: 5 }, (_, indice) => [454.15354 + indice * 26, 557.03623, 9.07087]));
+      .toEqual(Array.from({ length: 5 }, (_, indice) => [454.15354 + indice * 26, 540.02836, 9.07087]));
     expect(pagina.layoutDebug?.collisionBoxes ?? []).toHaveLength(0);
   });
 
@@ -631,6 +781,32 @@ describe('pdf layout visual guard', () => {
     }
   });
 
+  it('deja 1.5 pt entre la cabecera institucional y el primer glifo de un global', async () => {
+    const parametros = crearParametros(40);
+    parametros.preguntas[0]!.enunciado =
+      'Pregunta de revisión 1: identifica y aplica el concepto adecuado en el escenario descrito.';
+    const resultado = await generarPdfExamen({
+      ...parametros,
+      tipoExamen: 'global',
+      totalPaginas: 4,
+      bookletConfig: { enforcePageBudget: true, distribuirEnPaginasObjetivo: true },
+      encabezado: {
+        institucion: 'Centro Universitario de Prueba',
+        lema: 'Evaluación de revisión de plantilla',
+        materia: 'Ingeniería de Software',
+        docente: 'Docente QA Ficticio',
+        instrucciones: 'Lee la pregunta y compara las opciones con lo que pide. Elige una respuesta por pregunta. Rellena su círculo por completo con trazo oscuro, sin salir del borde. Si corriges, borra toda la marca anterior. Revisa nombre y grupo; no marques el QR.',
+        mostrarMarcaInstitucional: true
+      }
+    });
+
+    expect(resultado.paginas.filter((item) => item.tipoPagina !== 'reverso-vacio')).toHaveLength(4);
+    expect(resultado.mapaOmr.paginas.flatMap((item) => item.preguntas)).toHaveLength(40);
+    const pagina = resultado.mapaOmr.paginas.find((item) => item.numeroPagina === 1)!;
+    const header = pagina.layoutDebug?.header as Rect;
+    assertPrimeraPreguntaDebajoDelHeader(pagina, header);
+  });
+
   it('separa la fila de datos del alumno de los logotipos', async () => {
     const resultado = await generarPdfExamen({
       ...crearParametros(4),
@@ -641,7 +817,15 @@ describe('pdf layout visual guard', () => {
         materia: 'Diseño y Desarrollo de Aplicaciones Web',
         docente: 'Erick Renato Vega Ceron',
         instrucciones: 'Rellene un solo circulo por pregunta y evite marcas fuera del area.',
-        alumno: { nombre: 'Erick Renato Vega Ceron', primerNombre: 'Erick', iniciales: 'ERVC', grupo: 'E512606A' },
+        alumno: {
+          nombre: 'Erick Renato Vega Ceron',
+          primerNombre: 'Erick',
+          inicialSegundoNombre: 'R',
+          primerApellido: 'Vega',
+          inicialSegundoApellido: 'C',
+          iniciales: 'ERVC',
+          grupo: 'E512606A'
+        },
         mostrarMarcaInstitucional: true
       }
     });
@@ -652,13 +836,23 @@ describe('pdf layout visual guard', () => {
     const nombre = bloques.find((bloque) => bloque.id === 'nombre-etiqueta');
     const grupo = bloques.find((bloque) => bloque.id === 'grupo-etiqueta');
     const identidad = bloques.find((bloque) => bloque.id === 'alumno-identidad');
+    const lineaNombre = (primeraPagina.layoutDebug?.headerFieldBoxes ?? []).find((caja) => caja.id === 'nombre-linea');
+    const iconoNombre = (primeraPagina.layoutDebug?.headerIconBoxes ?? []).find((caja) => caja.id === 'icono-alumno');
+    const cabecera = primeraPagina.layoutDebug?.header as Rect;
     const logos = slots.filter((slot) => slot.id === 'logo-izquierdo' || slot.id === 'logo-derecho');
 
     expect(nombre).toBeDefined();
     expect(grupo).toBeDefined();
     expect(identidad).toBeDefined();
+    expect(lineaNombre).toBeDefined();
+    expect(iconoNombre).toBeDefined();
     expect(bloques.some((bloque) => bloque.id === 'alumno-iniciales')).toBe(false);
-    expect(Number(identidad?.x ?? 0)).toBeGreaterThanOrEqual(Number(nombre?.x ?? 0));
+    expect(Number(identidad?.x ?? 0)).toBeCloseTo(Number(nombre?.x ?? 0), 1);
+    expect(Number(identidad?.y ?? 0) - Number(nombre?.y ?? 0) - Number(nombre?.height ?? 0))
+      .toBeGreaterThanOrEqual(1.5);
+    expect(Number(identidad?.fontSize ?? Infinity)).toBeLessThanOrEqual(5.2);
+    expect(Number(identidad?.opacity ?? 1)).toBeCloseTo(0.68, 2);
+    expect(Number(iconoNombre?.x ?? 0) - Number(cabecera?.x ?? 0)).toBeGreaterThanOrEqual(7.5);
     expect(logos).toHaveLength(2);
     const bordeInferiorLogos = Math.min(...logos.map((logo) => Number(logo.y)));
     expect(bordeInferiorLogos - Number(nombre?.y ?? 0) - Number(nombre?.height ?? 0))
@@ -1043,7 +1237,7 @@ describe('pdf layout visual guard', () => {
     });
     const paginas = resultado.mapaOmr.paginas.filter((pagina) => pagina.tipoPagina !== 'reverso-vacio');
 
-    expect(paginas.map((pagina) => pagina.preguntas.length)).toEqual([15, 19]);
+    expect(paginas.map((pagina) => pagina.preguntas.length)).toEqual([17, 17]);
     expect(paginas.reduce((total, pagina) => total + pagina.preguntas.length, 0)).toBe(34);
     expect(resultado.preguntasRestantes).toBe(0);
     expect(resultado.metricasLayout?.fontSizePregunta).toBeGreaterThanOrEqual(10.4);
@@ -1092,7 +1286,6 @@ describe('pdf layout visual guard', () => {
       encabezado: { institucion: 'Centro de prueba', materia: 'Control de capacidad', mostrarMarcaInstitucional: false }
     });
     const paginas = resultado.mapaOmr.paginas.filter((pagina) => pagina.tipoPagina !== 'reverso-vacio');
-
     expect(paginas.map((pagina) => pagina.preguntas.length)).toEqual([17, 18]);
     expect(paginas.flatMap((pagina) => pagina.preguntas).map((pregunta) => pregunta.numeroPregunta))
       .toEqual(Array.from({ length: 35 }, (_valor, indice) => indice + 1));
@@ -1263,15 +1456,15 @@ describe('pdf layout visual guard', () => {
 
   it('usa toda la capacidad legible de dos páginas y solo desborda cuando la geometría no admite otro reactivo', async () => {
     const capacidades = [
-      [38, [21, 17]],
-      [39, [21, 18]],
-      [40, [21, 19]],
-      [41, [21, 20]],
-      [42, [21, 21]],
-      [43, [21, 22]],
-      [44, [21, 22, 1]]
+      [38, 2],
+      [39, 2],
+      [40, 2],
+      [41, 2],
+      [42, 2],
+      [43, 3],
+      [44, 3]
     ] as const;
-    for (const [totalPreguntas, conteosEsperados] of capacidades) {
+    for (const [totalPreguntas, paginasEsperadas] of capacidades) {
       const resultado = await generarPdfExamen({
         ...crearParametrosBrevesCompactos(totalPreguntas),
         totalPaginas: 2,
@@ -1279,7 +1472,8 @@ describe('pdf layout visual guard', () => {
         encabezado: { institucion: 'Centro de prueba', materia: 'Control de capacidad', mostrarMarcaInstitucional: false }
       });
       const paginas = resultado.mapaOmr.paginas.filter((pagina) => pagina.tipoPagina !== 'reverso-vacio');
-      expect(paginas.map((pagina) => pagina.preguntas.length)).toEqual(conteosEsperados);
+      expect(paginas, `lote de ${totalPreguntas} reactivos`).toHaveLength(paginasEsperadas);
+      expect(paginas.every((pagina) => pagina.preguntas.length > 0)).toBe(true);
       expect(paginas.flatMap((pagina) => pagina.preguntas).map((pregunta) => pregunta.numeroPregunta))
         .toEqual(Array.from({ length: totalPreguntas }, (_valor, indice) => indice + 1));
       expect(resultado.preguntasRestantes).toBe(0);

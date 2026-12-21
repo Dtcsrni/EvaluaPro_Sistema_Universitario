@@ -126,6 +126,10 @@ const PERFIL_OMR_CANONICO_RENDER: PerfilPlantillaRender = {
 const FUENTE_ECOFONT_ARCHIVO = 'ecofont_vera_sans_regular.ttf';
 const FUENTE_ECOFONT_FAMILIA = 'Ecofont Vera Sans';
 const QR_STAPLE_CLEARANCE_MM = 11;
+const SEPARACION_MINIMA_BLOQUES_TEXTO_PT = 1.5;
+const PIE_PANEL_Y_INSET_PT = 0.5;
+const PIE_PANEL_HEIGHT_PT = 13;
+const PIE_CONTENT_CLEARANCE_PT = 2;
 
 function mmAPuntos(mm: number) {
   return mm * MM_A_PUNTOS;
@@ -1308,11 +1312,12 @@ function dibujarPatronPunteadoEncabezado(
       const siguienteFila = nodos[fila + 1]!;
       const vecinoDiagonal = columna + ((fila + columna) % 2 === 0 ? 1 : -1);
       const vecinos = [siguienteFila[columna], siguienteFila[vecinoDiagonal]];
+      const tonoMalla = (fila * 3 + columna) % 7 === 0 ? colorSecundario : color;
       for (const vecino of vecinos) {
-        if (vecino) page.drawLine({ start: nodo, end: vecino, color, thickness: 0.62, opacity: 0.24 });
+        if (vecino) page.drawLine({ start: nodo, end: vecino, color: tonoMalla, thickness: 0.48, opacity: 0.12 });
       }
       if ((fila + columna) % 4 === 0 && siguienteFila[columna + 2]) {
-        page.drawLine({ start: nodo, end: siguienteFila[columna + 2]!, color, thickness: 0.52, opacity: 0.2 });
+        page.drawLine({ start: nodo, end: siguienteFila[columna + 2]!, color: tonoMalla, thickness: 0.42, opacity: 0.09 });
       }
     }
   }
@@ -1326,7 +1331,7 @@ function dibujarPatronPunteadoEncabezado(
     [nodos[0]![Math.floor(columnas * 0.3)]!, nodos[filas - 1]![columnas - 1]!]
   ];
   for (const [inicio, fin] of diagonalesLargas) {
-    page.drawLine({ start: inicio, end: fin, color, thickness: 0.72, opacity: 0.24 });
+    page.drawLine({ start: inicio, end: fin, color, thickness: 0.48, opacity: 0.11 });
   }
 
   // Rombos abiertos en todos los nodos; algunos reciben un segundo contorno
@@ -1335,6 +1340,7 @@ function dibujarPatronPunteadoEncabezado(
     for (let columna = 0; columna < columnas; columna += 1) {
       const centro = nodos[fila]![columna]!;
       const destacado = (fila * 2 + columna) % 5 === 0;
+      const tonoNodo = destacado ? colorSecundario : color;
       const radioX = destacado ? 8.6 : 5.4;
       const radioY = destacado ? 7.2 : 4.6;
       const vertices = [
@@ -1347,9 +1353,9 @@ function dibujarPatronPunteadoEncabezado(
         page.drawLine({
           start: vertices[lado]!,
           end: vertices[(lado + 1) % vertices.length]!,
-          color,
-          thickness: destacado ? 0.55 : 0.4,
-          opacity: destacado ? 0.38 : 0.29
+          color: tonoNodo,
+          thickness: destacado ? 0.45 : 0.35,
+          opacity: destacado ? 0.18 : 0.13
         });
       }
       if (destacado) {
@@ -1364,13 +1370,13 @@ function dibujarPatronPunteadoEncabezado(
           page.drawLine({
             start: interior[lado]!,
             end: interior[(lado + 1) % interior.length]!,
-            color,
-            thickness: 0.35,
-            opacity: 0.34
+            color: tonoNodo,
+            thickness: 0.3,
+            opacity: 0.14
           });
         }
       }
-      page.drawCircle({ x: centro.x, y: centro.y, size: destacado ? 1.35 : 0.9, color, opacity: 0.38 });
+      page.drawCircle({ x: centro.x, y: centro.y, size: destacado ? 1.1 : 0.75, color: tonoNodo, opacity: 0.2 });
 
       // Rosetón de ocho pétalos sobre una parte de los nodos: las puntas
       // quedan abiertas para conservar un trazo ligero en el fondo impreso.
@@ -1386,13 +1392,13 @@ function dibujarPatronPunteadoEncabezado(
           const petaloMedio = { x: centro.x + Math.cos(anguloMedio) * radioMedio, y: centro.y + Math.sin(anguloMedio) * radioMedio };
           const siguientePuntaAngulo = angulo + Math.PI / 4;
           const siguientePunta = { x: centro.x + Math.cos(siguientePuntaAngulo) * radioExterior, y: centro.y + Math.sin(siguientePuntaAngulo) * radioExterior };
-          page.drawLine({ start: interior, end: petaloMedio, color: colorSecundario, thickness: 0.58, opacity: 0.34 });
-          page.drawLine({ start: petaloMedio, end: punta, color: colorSecundario, thickness: 0.58, opacity: 0.34 });
-          page.drawLine({ start: punta, end: siguientePunta, color, thickness: 0.55, opacity: 0.27 });
+          page.drawLine({ start: interior, end: petaloMedio, color: colorSecundario, thickness: 0.42, opacity: 0.16 });
+          page.drawLine({ start: petaloMedio, end: punta, color: colorSecundario, thickness: 0.42, opacity: 0.16 });
+          page.drawLine({ start: punta, end: siguientePunta, color: tonoNodo, thickness: 0.4, opacity: 0.13 });
         }
       }
-      // Un segundo octágono enlazado da una lectura más cyberpunk/psicodélica
-      // sin introducir rellenos que interfieran con texto, QR u OMR.
+      // Un segundo octágono enlazado añade detalle geométrico sin introducir
+      // rellenos que interfieran con texto, QR u OMR.
       if (destacado && rect.width >= 250 && rect.height >= 80) {
         const radio = 10.8;
         const puntos = Array.from({ length: 8 }, (_, indice) => {
@@ -1404,8 +1410,34 @@ function dibujarPatronPunteadoEncabezado(
             start: puntos[indice]!,
             end: puntos[(indice + 1) % puntos.length]!,
             color: colorSecundario,
-            thickness: 0.48,
-            opacity: 0.3
+            thickness: 0.38,
+            opacity: 0.14
+          });
+        }
+      }
+
+      // Rosetas originales de simetría séxtuple: siete círculos enlazados
+      // forman una trama de geometría sagrada, ligera y sin rellenos.
+      if (destacado && (fila + columna) % 3 === 0 && rect.width >= 250 && rect.height >= 80) {
+        const radio = 4.2;
+        const centros = [{ x: centro.x, y: centro.y }];
+        for (let segmento = 0; segmento < 6; segmento += 1) {
+          const angulo = (Math.PI * 2 * segmento) / 6;
+          centros.push({
+            x: centro.x + Math.cos(angulo) * radio,
+            y: centro.y + Math.sin(angulo) * radio
+          });
+        }
+        for (const centroRoseta of centros) {
+          page.drawCircle({
+            x: centroRoseta.x,
+            y: centroRoseta.y,
+            size: radio,
+            color: rgb(1, 1, 1),
+            opacity: 0,
+            borderColor: tonoNodo,
+            borderWidth: 0.4,
+            borderOpacity: 0.18
           });
         }
       }
@@ -1588,12 +1620,12 @@ function dibujarEjemplosMarca(
   fuente: PDFFont,
   size: number
 ): RectBox {
-  const radio = 3.1;
-  const centroY = y + 4.3;
+  const radio = 3.25;
+  const centroY = y + 5;
   const xCorrecta = x + radio;
-  const xIncorrecta = x + 53 + radio;
-  const colorCorrecto = rgb(0.06, 0.4, 0.34);
-  const colorIncorrecto = rgb(0.58, 0.2, 0.18);
+  const xIncorrecta = x + 65 + radio;
+  const colorCorrecto = rgb(0.18, 0.43, 0.38);
+  const colorIncorrecto = rgb(0.57, 0.31, 0.34);
 
   // Correcta: la marca queda centrada y separada del borde.
   page.drawCircle({
@@ -1603,8 +1635,8 @@ function dibujarEjemplosMarca(
     borderColor: colorCorrecto,
     borderWidth: 0.7
   });
-  page.drawCircle({ x: xCorrecta, y: centroY, size: 1.05, color: colorCorrecto });
-  page.drawText('Correcta', { x: x + 8, y, size, font: fuente, color: colorCorrecto });
+  page.drawCircle({ x: xCorrecta, y: centroY, size: radio - 1.1, color: colorCorrecto });
+  page.drawText('Correcta', { x: x + 10, y, size, font: fuente, color: colorCorrecto });
 
   // Incorrecta: la marca toca el borde y se tacha suavemente para que el
   // ejemplo no se confunda con una respuesta válida del examen.
@@ -1616,21 +1648,26 @@ function dibujarEjemplosMarca(
     borderWidth: 0.7
   });
   page.drawCircle({
-    x: xIncorrecta + radio * 0.68,
+    x: xIncorrecta + radio - 1.2,
     y: centroY,
-    size: 1.05,
+    size: 1.65,
     color: colorIncorrecto
   });
   page.drawLine({
-    start: { x: xIncorrecta - radio - 1.1, y: centroY - radio - 1 },
-    end: { x: xIncorrecta + radio + 1.1, y: centroY + radio + 1 },
+    start: { x: xIncorrecta - radio - 1, y: centroY - radio - 1 },
+    end: { x: xIncorrecta + radio + 1, y: centroY + radio + 1 },
     color: colorIncorrecto,
     thickness: 0.65,
     opacity: 0.82
   });
-  page.drawText('Incorrecta', { x: x + 61, y, size, font: fuente, color: colorIncorrecto });
+  page.drawText('Incorrecta', { x: x + 76, y, size, font: fuente, color: colorIncorrecto });
 
-  return { x, y, width: Math.max(92, 61 + fuente.widthOfTextAtSize('Incorrecta', size)), height: size + 2 };
+  return {
+    x,
+    y,
+    width: Math.max(112, 76 + fuente.widthOfTextAtSize('Incorrecta', size)),
+    height: Math.max(size + 2, radio * 2 + 2)
+  };
 }
 
 function dibujarBordePagina(
@@ -1641,7 +1678,8 @@ function dibujarBordePagina(
   cian: PdfColor,
   magenta: PdfColor,
   ambar: PdfColor
-) {
+): Array<RectBox & { side: 'top' | 'bottom' | 'left' | 'right' }> {
+  const cajasGreca: Array<RectBox & { side: 'top' | 'bottom' | 'left' | 'right' }> = [];
   const inset = margen + 3.5;
   const xMin = inset;
   const xMax = ANCHO_CARTA - inset;
@@ -1663,13 +1701,13 @@ function dibujarBordePagina(
       start: vertices[indice]!,
       end: vertices[(indice + 1) % vertices.length]!,
       color,
-      thickness: 0.72,
-      opacity: 0.84,
+      thickness: 0.55,
+      opacity: 0.66,
       lineCap: LineCapStyle.Round
     });
   }
 
-  // Dos acentos de circuito dan la mezcla cyberpunk/editorial. Se mantienen
+  // Dos acentos de color sobrios refuerzan la jerarquía editorial. Se mantienen
   // en el carril exterior y fuera de los 30 pt reservados junto a fiduciales;
   // agregarMarcasRegistro vuelve a blanquear las quiet zones después del marco.
   const separacionEsquina = 30;
@@ -1686,34 +1724,99 @@ function dibujarBordePagina(
   for (const segmento of segmentos) {
     page.drawLine({
       ...segmento,
-      thickness: 1.05,
-      opacity: 0.9,
+      thickness: 0.65,
+      opacity: 0.58,
       lineCap: LineCapStyle.Round
     });
   }
 
   // Greca geométrica de bajo peso de tinta sobre los tramos centrales del
   // marco. Se omiten las esquinas para respetar las zonas de registro/QR.
-  const dibujarGreca = (y: number, direccionInterior: -1 | 1, tonos: PdfColor[]) => {
+  const dibujarGreca = (y: number, direccionInterior: -1 | 1, side: 'top' | 'bottom', tonos: PdfColor[]) => {
     const inicio = xMin + 68;
     const fin = xMax - 68;
-    const paso = 14;
+    const paso = 18;
     let modulo = 0;
     for (let x = inicio; x + paso <= fin; x += paso, modulo += 1) {
-      const altura = 2.7 * direccionInterior;
+      const altura = 2.2 * direccionInterior;
       const puntos = [
-        { x, y }, { x: x + 3, y }, { x: x + 3, y: y + altura },
-        { x: x + 7, y: y + altura }, { x: x + 7, y: y - altura },
-        { x: x + 11, y: y - altura }, { x: x + 11, y }, { x: x + paso, y }
+        { x, y }, { x: x + 2, y }, { x: x + 5, y: y + altura },
+        { x: x + 8, y }, { x: x + 5, y: y - altura }, { x: x + 2, y },
+        { x: x + 9, y }, { x: x + 12, y: y + altura }, { x: x + 15, y },
+        { x: x + 12, y: y - altura }, { x: x + 9, y }, { x: x + paso, y }
       ];
       const tono = tonos[modulo % tonos.length]!;
       for (let indice = 0; indice < puntos.length - 1; indice += 1) {
-        page.drawLine({ start: puntos[indice]!, end: puntos[indice + 1]!, color: tono, thickness: 0.62, opacity: 0.68 });
+        page.drawLine({ start: puntos[indice]!, end: puntos[indice + 1]!, color: tono, thickness: 0.46, opacity: 0.4 });
+      }
+      cajasGreca.push({ x, y: y - Math.abs(altura), width: paso, height: Math.abs(altura) * 2, side });
+    }
+  };
+  dibujarGreca(yMax, -1, 'top', [cian, acento, magenta]);
+  dibujarGreca(yMin, 1, 'bottom', [ambar, acento, cian]);
+
+  // La greca lateral ocupa el carril exterior al marco, de modo que no
+  // consume ancho de lectura OMR. En el lado izquierdo se interrumpe alrededor
+  // de la reserva física de grapa para preservar su espacio libre.
+  const dibujarGrecaVertical = (
+    x: number,
+    inicio: number,
+    fin: number,
+    direccionExterior: -1 | 1,
+    side: 'left' | 'right',
+    tonos: PdfColor[]
+  ) => {
+    const paso = 14;
+    const largoTrazo = 5;
+    const separacionRiel = 2.2 * direccionExterior;
+    const rieles = [x, x + separacionRiel];
+    let modulo = 0;
+    for (let y = inicio; y + largoTrazo <= fin; y += paso, modulo += 1) {
+      const tono = tonos[Math.floor(modulo / 3) % tonos.length]!;
+      for (const [indiceRiel, xRiel] of rieles.entries()) {
+        const desfase = indiceRiel === 0 ? 0 : paso / 2;
+        const inicioTrazo = y + desfase;
+        if (inicioTrazo + largoTrazo > fin) continue;
+        page.drawLine({
+          start: { x: xRiel, y: inicioTrazo },
+          end: { x: xRiel, y: inicioTrazo + largoTrazo },
+          color: tono,
+          thickness: indiceRiel === 0 ? 0.48 : 0.38,
+          opacity: indiceRiel === 0 ? 0.4 : 0.3,
+          lineCap: LineCapStyle.Round
+        });
+        cajasGreca.push({
+          x: Math.min(x, x + separacionRiel),
+          y: inicioTrazo,
+          width: Math.abs(separacionRiel),
+          height: largoTrazo,
+          side
+        });
       }
     }
   };
-  dibujarGreca(yMax, -1, [cian, acento, magenta]);
-  dibujarGreca(yMin, 1, [ambar, acento, cian]);
+  const lateralXInicio = yMin + separacionEsquina + 40;
+  const lateralXFin = yMax - separacionEsquina - 40;
+  const stapleYMin = ALTO_CARTA - mmAPuntos(43) - mmAPuntos(3);
+  const stapleYMax = ALTO_CARTA - mmAPuntos(43) + mmAPuntos(20) + mmAPuntos(3);
+  const coloresGrecaIzquierda = [magenta, acento, cian];
+  dibujarGrecaVertical(
+    xMin - 12,
+    lateralXInicio,
+    Math.min(lateralXFin, stapleYMin),
+    -1,
+    'left',
+    coloresGrecaIzquierda
+  );
+  dibujarGrecaVertical(
+    xMin - 12,
+    Math.max(lateralXInicio, stapleYMax),
+    lateralXFin,
+    -1,
+    'left',
+    coloresGrecaIzquierda
+  );
+  dibujarGrecaVertical(xMax + 12, lateralXInicio, lateralXFin, 1, 'right', [cian, acento, magenta]);
 
   // Pequeños nodos y cortes oblicuos convierten las esquinas libres en
   // terminales de circuito, sin dibujar sobre las marcas de registro.
@@ -1724,8 +1827,9 @@ function dibujarBordePagina(
     { x: xMax, y: yMax - separacionEsquina - 34, color: cian }
   ];
   for (const nodo of nodos) {
-    page.drawCircle({ ...nodo, size: 1.25 });
+    page.drawCircle({ ...nodo, size: 0.9, opacity: 0.58 });
   }
+  return cajasGreca;
 }
 
 function dibujarLineaPunteada(
@@ -1760,7 +1864,8 @@ function dibujarCajaPunteada(
   page: PDFPage,
   caja: RectBox,
   color: PdfColor,
-  incluirBordeSuperior = true
+  incluirBordeSuperior = true,
+  incluirBordeInferior = true
 ) {
   const x2 = caja.x + caja.width;
   const y2 = caja.y + caja.height;
@@ -1768,8 +1873,58 @@ function dibujarCajaPunteada(
     dibujarLineaPunteada(page, { x: caja.x, y: y2 }, { x: x2, y: y2 }, color);
   }
   dibujarLineaPunteada(page, { x: x2, y: y2 }, { x: x2, y: caja.y }, color);
-  dibujarLineaPunteada(page, { x: x2, y: caja.y }, { x: caja.x, y: caja.y }, color);
+  if (incluirBordeInferior) {
+    dibujarLineaPunteada(page, { x: x2, y: caja.y }, { x: caja.x, y: caja.y }, color);
+  }
   dibujarLineaPunteada(page, { x: caja.x, y: caja.y }, { x: caja.x, y: y2 }, color);
+}
+
+function dibujarInsigniaNumeroPregunta(
+  page: PDFPage,
+  numero: number,
+  x: number,
+  y: number,
+  ancho: number,
+  fuente: PDFFont,
+  acento: PdfColor,
+  colorTexto: PdfColor
+): RectBox {
+  const texto = String(numero);
+  const tamano = texto.length >= 3 ? 8 : 9;
+  const anchoTexto = fuente.widthOfTextAtSize(texto, tamano);
+  const xMarca = x + 3.6;
+  const yMarca = y + 1;
+  const anchoMarca = ancho - 5.2;
+  const altoMarca = tamano + 3;
+  const largoEsquina = 2.7;
+  for (const signoX of [1, -1] as const) {
+    for (const signoY of [1, -1] as const) {
+      const esquinaX = signoX > 0 ? xMarca : xMarca + anchoMarca;
+      const esquinaY = signoY > 0 ? yMarca : yMarca + altoMarca;
+      page.drawLine({
+        start: { x: esquinaX, y: esquinaY },
+        end: { x: esquinaX + signoX * largoEsquina, y: esquinaY },
+        color: acento,
+        thickness: 0.9,
+        opacity: 0.95
+      });
+      page.drawLine({
+        start: { x: esquinaX, y: esquinaY },
+        end: { x: esquinaX, y: esquinaY + signoY * largoEsquina },
+        color: acento,
+        thickness: 0.9,
+        opacity: 0.95
+      });
+    }
+  }
+  page.drawText(texto, {
+    x: x + (ancho - anchoTexto) / 2,
+    y: y + 3.2,
+    size: tamano,
+    font: fuente,
+    color: colorTexto
+  });
+  return { x: xMarca, y: yMarca, width: anchoMarca, height: altoMarca };
 }
 
 async function embedFuenteEcofont(pdfDoc: PDFDocument): Promise<PDFFont> {
@@ -1836,17 +1991,17 @@ export class PdfKitRenderer {
 
     // Texto humano: proceso CMY equilibrado con casi nada de K. El negro puro
     // queda reservado para referencias OCR y señales OMR/QR.
-    const colorPrimario = cmyk(0.72, 0.70, 0.67, 0.02);
+    const colorPrimario = cmyk(0.72, 0.56, 0.43, 0.16);
     // El enunciado conserva el mismo peso tipográfico que las opciones y se
     // distingue solo por un incremento cromático muy leve.
-    const colorEnunciado = cmyk(0.75, 0.73, 0.70, 0.02);
-    const colorGris = cmyk(0.62, 0.60, 0.58, 0.01);
+    const colorEnunciado = cmyk(0.70, 0.53, 0.40, 0.14);
+    const colorGris = cmyk(0.42, 0.33, 0.25, 0.16);
     const colorLinea = rgb(...PDF_VISUAL_BASELINE_RGB.line);
     const colorAcento = rgb(...PDF_VISUAL_BASELINE_RGB.accent);
     const colorAcentoSuave = rgb(...PDF_VISUAL_BASELINE_RGB.accentSoft);
-    const colorNeonCian = cmyk(0.9, 0.2, 0, 0);
-    const colorNeonMagenta = cmyk(0, 0.9, 0.15, 0);
-    const colorNeonAmbar = cmyk(0, 0.18, 0.95, 0);
+    const colorNeonCian = cmyk(0.56, 0.18, 0.22, 0.03);
+    const colorNeonMagenta = cmyk(0.18, 0.47, 0.13, 0.04);
+    const colorNeonAmbar = cmyk(0.08, 0.32, 0.62, 0.06);
     const colorSeccion = rgb(...PDF_VISUAL_BASELINE_RGB.section);
   const colorFondoPagina = rgb(1, 1, 1);
     const colorTinta = colorPrimario;
@@ -1859,33 +2014,35 @@ export class PdfKitRenderer {
     const colorBordeOmr = rgb(0.58, 0.67, 0.73);
     // Colores funcionales diferenciados: conservan contraste al imprimir en
     // color y siguen siendo distinguibles por luminancia en escala de grises.
-    const colorIconoAlumno = rgb(0.04, 0.43, 0.72);
-    const colorIconoGrupo = rgb(0.05, 0.50, 0.38);
-    const colorIconoDocente = rgb(0.08, 0.34, 0.56);
-    const colorIconoIndicaciones = rgb(0.42, 0.25, 0.70);
+    const colorIconoAlumno = rgb(0.19, 0.43, 0.54);
+    const colorIconoGrupo = rgb(0.25, 0.47, 0.39);
+    const colorIconoDocente = rgb(0.35, 0.40, 0.59);
+    const colorIconoIndicaciones = rgb(0.57, 0.39, 0.54);
     const coloresPregunta = [
-      { fondo: rgb(0.9, 0.955, 0.985), acento: rgb(0.05, 0.4, 0.66) },
-      { fondo: rgb(0.94, 0.93, 0.985), acento: rgb(0.28, 0.23, 0.62) },
-      { fondo: rgb(0.9, 0.97, 0.94), acento: rgb(0.04, 0.4, 0.34) },
-      { fondo: rgb(0.995, 0.95, 0.86), acento: rgb(0.66, 0.34, 0.03) }
+      { fondo: rgb(0.93, 0.96, 0.96), acento: rgb(0.19, 0.48, 0.53) },
+      { fondo: rgb(0.95, 0.94, 0.98), acento: rgb(0.42, 0.39, 0.62) },
+      { fondo: rgb(0.93, 0.96, 0.94), acento: rgb(0.25, 0.47, 0.38) },
+      { fondo: rgb(0.99, 0.96, 0.90), acento: rgb(0.62, 0.46, 0.22) },
+      { fondo: rgb(0.97, 0.93, 0.95), acento: rgb(0.61, 0.39, 0.53) },
+      { fondo: rgb(0.92, 0.95, 0.97), acento: rgb(0.24, 0.44, 0.61) }
     ];
     // Plantilla base en puntos (1pt ~= 1px a 72dpi) para posicionamiento estable.
     const PLANTILLA_PX = Object.freeze({
       headerPadTop: 7,
       headerPadBottom: 7,
-      titleGap: 1.2,
-      lemaGap: 1,
-      metaGapTop: 1,
+      titleGap: 2,
+      lemaGap: 2,
+      metaGapTop: 2,
       // El icono de docente se alinea a la izquierda de su metadato; esta
       // holgura mínima evita que su caja invada la línea de Materia.
-      metaLine: 10.6,
+      metaLine: 14,
       // Estos valores son separaciones entre cajas tipograficas, no distancias
       // de linea base; asi se evita que el texto de una fila invada la otra.
       // La banda de captura necesita aire propio: con tres puntos el ultimo
       // metadato quedaba visualmente pegado a la regla superior de Nombre.
       // Holgura mínima entre el último metadato y la fila de captura; la
       // altura real de las cajas se valida por separado contra colisiones.
-      camposGapTop: 0.6,
+      camposGapTop: 2,
       campoRowGap: 4,
       // La linea del campo queda claramente debajo del glifo, no pegada a la
       // etiqueta ni confundida con una regla de fondo al rasterizar. Un
@@ -1946,10 +2103,10 @@ export class PdfKitRenderer {
     const obtenerSeparacionPregunta = (pregunta: ExamenPdf['preguntas'][number]) => {
       const caracteres = contarCaracteresPregunta(pregunta);
       const separacionBase = caracteres <= 80
-        ? (perfilCompactoAltaDensidad ? 0.45 : 2)
+        ? (perfilCompactoAltaDensidad ? 0.45 : perfilCompacto35 ? SEPARACION_MINIMA_BLOQUES_TEXTO_PT : 2)
         : caracteres <= 240 ? 3 : 4;
       return perfilCompactoAltaDensidad && caracteres <= 80
-        ? Math.max(0.45, separacionBase * lineSpacing)
+        ? Math.max(SEPARACION_MINIMA_BLOQUES_TEXTO_PT, separacionBase * lineSpacing)
         : separacionBase * lineSpacing;
     };
     // Separación tipográfica visible entre la regla punteada del enunciado y
@@ -2046,7 +2203,7 @@ export class PdfKitRenderer {
     const anchoTextoPregunta = Math.max(60, xDerechaTexto - xTextoPregunta);
 
     const instruccionesDefault =
-      'Lea y razone cada reactivo. Marque un solo círculo sin tocar el borde; si cambia, borre la marca anterior.';
+      'Lee cada pregunta, compara opciones y elige una. Rellena por completo un círculo con tinta oscura, sin salir del borde. Borra la marca anterior para corregir. Revisa nombre/grupo; no marques QR.';
 
     const defaultInstitucion = 'Centro Universitario Hidalguense';
     const defaultLema = 'Sapientia est nostra fortis';
@@ -2148,18 +2305,19 @@ export class PdfKitRenderer {
     // alturas tipográficas de las dos etiquetas.
     const sizeCalificacionEstimado = Math.max(6.4, 6.4 * fontScaleCabecera);
     const altoZonaCalificacionEstimado = sizeCalificacionEstimado
-      + (perfilCompactoAltaDensidad ? 10 : 15);
+      + (perfilCompactoAltaDensidad || perfilCompacto35 ? 7 : 19);
     // Reducir la reserva base recupera espacio para el primer reactivo sin
     // tocar logos, QR ni la geometría OMR. La rama larga conserva holgura
     // adicional y ambas quedan protegidas por las aserciones de colisión.
-    const baseEncabezadoCompacto = lineasExtraCabecera <= 2 && lineasIndicacionesEstimadas <= 2 ? 64 : 70;
+    const perfilCapacidadCompacta = perfilCompacto35 || perfilCompactoAltaDensidad;
+    const baseEncabezadoCompacto = perfilCapacidadCompacta || (lineasExtraCabecera <= 2 && lineasIndicacionesEstimadas <= 2) ? 64 : 70;
     const altoEncabezadoPrimeraMinimo = Math.max(
       // La fila inferior puede ocupar varias líneas; reservar el interlineado
       // efectivo más un colchón evita que la última línea caiga fuera del
       // header cuando la tipografía sube a 7.5 pt o el texto se envuelve.
-      baseEncabezadoCompacto + lineasExtraCabecera * 15 + (
+      baseEncabezadoCompacto + lineasExtraCabecera * (perfilCapacidadCompacta ? 12 : 15) + (
         lineasIndicacionesEstimadas > 0
-          ? (lineasIndicacionesEstimadas + 2) * 12 + espacioEjemplosIndicaciones
+          ? (lineasIndicacionesEstimadas + 2) * (perfilCapacidadCompacta ? 11 : 12) + espacioEjemplosIndicaciones
           : 0
       ),
       // El QR queda horizontalmente a la izquierda de la quiet zone del
@@ -2262,6 +2420,8 @@ export class PdfKitRenderer {
 
     let indicePregunta = 0;
     let numeroPagina = 1;
+    const fragmentosEnunciadoPendientes = new Map<string, { lineas: LineaSegmentos[]; lineasImpresas: number }>();
+    const fragmentosOpcionesPendientes = new Map<string, number>();
 
     // La cantidad configurada es un objetivo editorial, no un limite que
     // pueda provocar reactivos omitidos cuando el contenido exige mas alto.
@@ -2292,7 +2452,16 @@ export class PdfKitRenderer {
       let preguntasDel = 0;
       let preguntasAl = 0;
       const mapaPagina: PaginaOmr['preguntas'] = [];
-      const headerTextBlocks: Array<{ x: number; y: number; width: number; height: number; id: string }> = [];
+      const headerTextBlocks: Array<{
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+        id: string;
+        fontSize?: number;
+        opacity?: number;
+      }> = [];
+      const headerTextBackgroundBoxes: Array<{ x: number; y: number; width: number; height: number; id: string }> = [];
       const continuationTextBlocks: Array<{ x: number; y: number; width: number; height: number; id: string }> = [];
       const headerSlotBoxes: Array<{ id: string; x: number; y: number; width: number; height: number }> = [];
       const headerIconBoxes: Array<{ id: string; x: number; y: number; width: number; height: number }> = [];
@@ -2301,6 +2470,25 @@ export class PdfKitRenderer {
       const questionTextInkBoxes: Array<RectBox & { id: string }> = [];
       const questionBackgroundBoxes: Array<{ id: string; x: number; y: number; width: number; height: number }> = [];
       const questionPromptBoxes: Array<{ id: string; x: number; y: number; width: number; height: number }> = [];
+      const questionOptionFragmentBoxes: Array<{ id: string; x: number; y: number; width: number; height: number }> = [];
+      const questionPromptNumberBoxes: Array<{ id: string; numeroPregunta: number; x: number; y: number; width: number; height: number }> = [];
+      const questionPromptFragments: Array<{
+        idPregunta: string;
+        numeroPregunta: number;
+        lineasIniciales: number;
+        lineasFinales: number;
+        paginaDestino: number;
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      }> = [];
+      const questionOptionFragments: Array<{
+        idPregunta: string;
+        numeroPregunta: number;
+        letras: string[];
+        paginaDestino: number;
+      }> = [];
       const omrPanelBoxes: Array<{ id: string; x: number; y: number; width: number; height: number }> = [];
       const omrQuestionNumberBoxes: Array<{ id: string; numeroPregunta: number; x: number; y: number; width: number; height: number }> = [];
       const collisionBoxes: Array<{ pagina: number; a: string; b: string }> = [];
@@ -2430,7 +2618,7 @@ export class PdfKitRenderer {
       // El marco decorativo debe quedar debajo de los fiduciales. Dibujarlo
       // despues podia atravesar su quiet zone y convertir el borde en una
       // falsa prolongacion del cuadrado durante la rectificacion CV.
-      dibujarBordePagina(page, margen, colorLinea, colorAcento, colorNeonCian, colorNeonMagenta, colorNeonAmbar);
+      const cajasGrecasBorde = dibujarBordePagina(page, margen, colorLinea, colorAcento, colorNeonCian, colorNeonMagenta, colorNeonAmbar);
       agregarMarcasRegistro(page, margen, perfilOmr);
       let qrInfo = await agregarQr(
         pdfDoc,
@@ -2448,7 +2636,7 @@ export class PdfKitRenderer {
       const xLimiteZonaCalificacion = Math.max(xCaja + 8, cardX - 6);
       // La sección compacta requiere solo dos filas bajo el QR. El umbral
       // reducido conserva ese bloque aun cuando la cabecera se comprime.
-      const filaUnicaZonaCalificacion = perfilCompactoAltaDensidad;
+      const filaUnicaZonaCalificacion = perfilCompactoAltaDensidad || perfilCompacto35;
       const altoCajaCalificacionCompacta = sizeCalificacionEstimado + (filaUnicaZonaCalificacion ? 6 : 12);
       const alturaMinimaZonaCalificacion = filaUnicaZonaCalificacion
         ? altoCajaCalificacionCompacta + 1
@@ -2616,9 +2804,9 @@ export class PdfKitRenderer {
           titLineas = ajustarLineas(examen.titulo, fuenteBold, sizeTit);
           lemLineas = lema ? ajustarLineas(lema, fuenteItalica, sizeLem) : [];
 
-          const lineGapInst = sizeInst + 1.2;
-          const lineGapTit = sizeTit + 1.2;
-          const lineGapLem = sizeLem + 1.1;
+          const lineGapInst = sizeInst + 1 + SEPARACION_MINIMA_BLOQUES_TEXTO_PT;
+          const lineGapTit = sizeTit + 1 + SEPARACION_MINIMA_BLOQUES_TEXTO_PT;
+          const lineGapLem = sizeLem + 1 + SEPARACION_MINIMA_BLOQUES_TEXTO_PT;
           yInsti = innerTop - sizeInst;
           const yInstUltima = yInsti - Math.max(0, instiLineas.length - 1) * lineGapInst;
           yTitulo = yInstUltima - (sizeTit + 1 + PLANTILLA_PX.titleGap * escala);
@@ -2707,10 +2895,20 @@ export class PdfKitRenderer {
         const etiquetaNombre = 'Nombre del alumno:';
         const etiquetaGrupo = 'Grupo:';
         const nombreAlumno = String(examen.encabezado?.alumno?.nombre ?? '').trim();
-        const primerNombreAlumno = String(examen.encabezado?.alumno?.primerNombre ?? nombreAlumno.split(/\s+/)[0] ?? '').trim();
+        const tokensNombreAlumno = nombreAlumno.split(/\s+/).filter(Boolean);
+        const primerNombreAlumno = String(examen.encabezado?.alumno?.primerNombre ?? tokensNombreAlumno[0] ?? '').trim();
+        const primerApellidoAlumno = String(
+          examen.encabezado?.alumno?.primerApellido ?? (tokensNombreAlumno.length === 2 ? tokensNombreAlumno[1] : '')
+        ).trim();
         const inicialesAlumno = String(examen.encabezado?.alumno?.iniciales ?? '').trim();
         const inicialesRestantesAlumno = inicialesAlumno.slice(1);
-        const identidadAlumno = [primerNombreAlumno, inicialesRestantesAlumno].filter(Boolean).join('_');
+        const inicialSegundoNombre = String(examen.encabezado?.alumno?.inicialSegundoNombre ?? '').trim();
+        const inicialSegundoApellido = String(examen.encabezado?.alumno?.inicialSegundoApellido ?? '').trim();
+        const identidadAlumno = primerApellidoAlumno
+          ? [primerNombreAlumno, inicialSegundoNombre, primerApellidoAlumno, inicialSegundoApellido]
+              .filter(Boolean)
+              .join('_')
+          : [primerNombreAlumno, inicialesRestantesAlumno].filter(Boolean).join('_');
         const anchoEtiquetaNombre = fuenteBold.widthOfTextAtSize(etiquetaNombre, sizeCampo);
         const anchoEtiquetaGrupo = fuenteBold.widthOfTextAtSize(etiquetaGrupo, sizeCampo);
         const iconoCapturaX = xDatosLeft;
@@ -2765,20 +2963,29 @@ export class PdfKitRenderer {
         const colorInstitucion = colorAcento;
         const dibujarTextoCabeceraLimpio = (
           texto: string,
-          opciones: NonNullable<Parameters<typeof page.drawText>[1]>
+          opciones: NonNullable<Parameters<typeof page.drawText>[1]>,
+          id = `texto-${headerTextBackgroundBoxes.length + 1}`
         ) => {
           const x = opciones.x ?? 0;
           const y = opciones.y ?? 0;
           const size = opciones.size ?? 8;
           const font = opciones.font ?? fuente;
           const ancho = font.widthOfTextAtSize(texto, size);
-          // La caja usa el mismo tono que el fondo base y limpia solo la línea
-          // OCR, dejando visible la trama en el resto del encabezado.
-          page.drawRectangle({
+          // El calado sigue la caja tipográfica y el interlineado deja una
+          // separación visible; la caja anterior invadía el renglón vecino.
+          const fondoTexto = {
             x: x - 0.5,
-            y: y - 1.6,
+            y: y - 0.7,
             width: ancho + 1,
-            height: size + 4,
+            height: size + 1,
+            id
+          };
+          headerTextBackgroundBoxes.push(fondoTexto);
+          page.drawRectangle({
+            x: fondoTexto.x,
+            y: fondoTexto.y,
+            width: fondoTexto.width,
+            height: fondoTexto.height,
             color: colorAcentoSuave
           });
           page.drawText(texto, opciones);
@@ -2837,13 +3044,13 @@ export class PdfKitRenderer {
         };
 
         if (mostrarMarcaInstitucional) {
-          dibujarLineasCabecera(instiLineas, yInsti, sizeInst + 1.2, fuenteBold, sizeInst, colorInstitucion, 'institucion', true);
-          dibujarLineasCabecera(lemLineas, yLema, sizeLem + 1.1, fuenteItalica, sizeLem, colorPrimario, 'lema', false, true);
+          dibujarLineasCabecera(instiLineas, yInsti, sizeInst + 1 + SEPARACION_MINIMA_BLOQUES_TEXTO_PT, fuenteBold, sizeInst, colorInstitucion, 'institucion', true);
+          dibujarLineasCabecera(lemLineas, yLema, sizeLem + 1 + SEPARACION_MINIMA_BLOQUES_TEXTO_PT, fuenteItalica, sizeLem, colorPrimario, 'lema', false, true);
         }
 
         // El título sí es funcional para identificar el examen, pero no
         // reintroduce la identidad institucional retirada de la plantilla.
-        dibujarLineasCabecera(titLineas, yTitulo, sizeTit + 1.2, fuenteBold, sizeTit, colorPrimario, 'titulo', true);
+        dibujarLineasCabecera(titLineas, yTitulo, sizeTit + 1 + SEPARACION_MINIMA_BLOQUES_TEXTO_PT, fuenteBold, sizeTit, colorPrimario, 'titulo', true);
 
         if (mostrarMarcaInstitucional) metaLineas.forEach((linea, indice) => {
           if (!linea) return;
@@ -2902,29 +3109,43 @@ export class PdfKitRenderer {
         });
 
         if (identidadAlumno) {
-          const sizeIdentidad = Math.max(5.8, 6.2 * fontScaleCabecera * escala);
+          const sizeIdentidadPreferido = Math.max(4.6, 5.2 * fontScaleCabecera * escala);
+          const xIdentidad = xEtiquetasCaptura;
+          const anchoDisponibleIdentidad = Math.max(0, xIconoGrupo - xIdentidad - 1.5);
+          const anchoNaturalIdentidad = fuenteItalica.widthOfTextAtSize(identidadAlumno, 1);
+          const sizeIdentidad = Math.min(
+            sizeIdentidadPreferido,
+            anchoNaturalIdentidad > 0 ? anchoDisponibleIdentidad / anchoNaturalIdentidad : sizeIdentidadPreferido
+          );
           const anchoIdentidad = fuenteItalica.widthOfTextAtSize(identidadAlumno, sizeIdentidad);
-          const xIdentidad = xDatosRight - anchoIdentidad;
-          // La identificacion ocupa la franja superior derecha, por encima
-          // del renglon manuscrito y fuera de su ancho; el guard de colisiones
-          // valida que tampoco invada docente, metadatos ni el QR.
-          const yIdentidad = yNombre + sizeCampo + 2.5;
-          if (xIdentidad < xDatosLeft || yIdentidad <= yNombre + sizeCampo + 1) {
-            throw new Error('Layout invalido: no hay espacio para la identidad corta fuera del campo manuscrito');
+          // Identidad pequena y semitransparente, alineada con la etiqueta
+          // izquierda del campo para no quedar perdida al extremo del renglon.
+          const yIdentidad = yNombre + sizeCampo + 2.6;
+          const bordeSuperiorEtiquetaNombre = yNombre + sizeCampo + 1;
+          if (
+            sizeIdentidad < 4.5
+            || xIdentidad < xDatosLeft
+            || xIdentidad + anchoIdentidad > xIconoGrupo - 1.5
+            || yIdentidad - bordeSuperiorEtiquetaNombre < 1.5
+          ) {
+            throw new Error('Layout invalido: no hay espacio suficiente para la identidad del alumno junto a su campo');
           }
-          dibujarTextoCabeceraLimpio(identidadAlumno, {
+          page.drawText(identidadAlumno, {
             x: xIdentidad,
             y: yIdentidad,
             size: sizeIdentidad,
             font: fuenteItalica,
-            color: colorAcento
+            color: colorAcento,
+            opacity: 0.68
           });
           headerTextBlocks.push({
             id: 'alumno-identidad',
             x: xIdentidad,
             y: yIdentidad,
             width: anchoIdentidad,
-            height: sizeIdentidad + 1
+            height: sizeIdentidad + 1,
+            fontSize: sizeIdentidad,
+            opacity: 0.68
           });
         }
 
@@ -2958,7 +3179,7 @@ export class PdfKitRenderer {
             const xDocente = xTextoCentrado(lineaDocente, fuente, sizeMetaEsc);
             headerIconBoxes.push({
               id: 'icono-docente',
-              ...dibujarIconoDocente(page, xDocente - 16, yMeta - indiceDocente * metaLineGap + 0.8, colorIconoDocente)
+              ...dibujarIconoDocente(page, xDocente - 16, yMeta - indiceDocente * metaLineGap + 0.1, colorIconoDocente)
             });
           }
         }
@@ -2982,7 +3203,7 @@ export class PdfKitRenderer {
         const yCalificacionZona = filaUnicaZonaCalificacion
           ? cardY - sizeCampoAux - 3
           : yCaja + 3.3;
-        const yReactivosZonaCalificacion = yCalificacionZona + 11.5;
+        const yReactivosZonaCalificacion = yCalificacionZona + (perfilCompacto35 ? 10 : 15.5);
         const etiquetaReactivos = 'Reactivos:';
         const textoConteoReactivos = `/ ${examen.totalPreguntas}`;
         const anchoEtiquetaReactivos = fuenteBold.widthOfTextAtSize(etiquetaReactivos, sizeCampoAux);
@@ -3019,7 +3240,7 @@ export class PdfKitRenderer {
           size: sizeCampoAux,
           font: fuenteBold,
           color: colorPrimario
-        });
+        }, 'reactivos-etiqueta');
         headerTextBlocks.push({
           id: 'reactivos-etiqueta',
           x: xZonaCalificacion,
@@ -3028,15 +3249,15 @@ export class PdfKitRenderer {
           height: sizeCampoAux + 1
         });
         page.drawLine({
-          start: { x: xLineaReactivos, y: (filaUnicaZonaCalificacion ? yCalificacionZona : yReactivosZonaCalificacion) - 2.8 },
-          end: { x: xLineaReactivosFin, y: (filaUnicaZonaCalificacion ? yCalificacionZona : yReactivosZonaCalificacion) - 2.8 },
+          start: { x: xLineaReactivos, y: (filaUnicaZonaCalificacion ? yCalificacionZona : yReactivosZonaCalificacion) - 1.4 },
+          end: { x: xLineaReactivosFin, y: (filaUnicaZonaCalificacion ? yCalificacionZona : yReactivosZonaCalificacion) - 1.4 },
           color: colorLinea,
           thickness: 0.8
         });
         headerFieldBoxes.push({
           id: 'reactivos-linea',
           x: xLineaReactivos,
-          y: (filaUnicaZonaCalificacion ? yCalificacionZona : yReactivosZonaCalificacion) - 3.2,
+          y: (filaUnicaZonaCalificacion ? yCalificacionZona : yReactivosZonaCalificacion) - 1.8,
           width: Math.max(0, xLineaReactivosFin - xLineaReactivos),
           height: 0.8
         });
@@ -3046,7 +3267,7 @@ export class PdfKitRenderer {
           size: sizeCampoAux,
           font: fuente,
           color: colorGris
-        });
+        }, 'conteo-reactivos');
         headerTextBlocks.push({
           id: 'conteo-reactivos',
           x: xConteoReactivos,
@@ -3060,7 +3281,7 @@ export class PdfKitRenderer {
           size: sizeCampoAux,
           font: fuenteBold,
           color: colorPrimario
-        });
+        }, 'calificacion-etiqueta');
         headerTextBlocks.push({
           id: 'calificacion-etiqueta',
           x: xEtiquetaCalificacion,
@@ -3101,13 +3322,13 @@ export class PdfKitRenderer {
           const anchoEtiquetaCalificacion = fuenteBold.widthOfTextAtSize(etiquetaCalificacion, sizeCampoAux);
           const xLineaCalificacion = xEtiquetaCalificacion + anchoEtiquetaCalificacion + 3;
           const xLineaCalificacionFin = xDatosRight;
-          dibujarTextoCabeceraLimpio(etiquetaReactivos, { x: xEtiquetaReactivos, y: yGrupo, size: sizeCampoAux, font: fuenteBold, color: colorPrimario });
+          dibujarTextoCabeceraLimpio(etiquetaReactivos, { x: xEtiquetaReactivos, y: yGrupo, size: sizeCampoAux, font: fuenteBold, color: colorPrimario }, 'reactivos-etiqueta');
           headerTextBlocks.push({ id: 'reactivos-etiqueta', x: xEtiquetaReactivos, y: yGrupo, width: anchoEtiquetaReactivos, height: sizeCampoAux + 1 });
           page.drawLine({ start: { x: xLineaReactivos, y: yGrupo + PLANTILLA_PX.campoLineOffsetY }, end: { x: xLineaReactivosFin, y: yGrupo + PLANTILLA_PX.campoLineOffsetY }, color: colorLinea, thickness: 0.8 });
           headerFieldBoxes.push({ id: 'reactivos-linea', x: xLineaReactivos, y: yGrupo + PLANTILLA_PX.campoLineOffsetY - 0.4, width: Math.max(0, xLineaReactivosFin - xLineaReactivos), height: 0.8 });
-          dibujarTextoCabeceraLimpio(textoConteoReactivos, { x: xConteoReactivos, y: yGrupo, size: sizeCampoAux, font: fuente, color: colorGris });
+          dibujarTextoCabeceraLimpio(textoConteoReactivos, { x: xConteoReactivos, y: yGrupo, size: sizeCampoAux, font: fuente, color: colorGris }, 'conteo-reactivos');
           headerTextBlocks.push({ id: 'conteo-reactivos', x: xConteoReactivos, y: yGrupo, width: anchoTextoConteoReactivos, height: sizeCampoAux + 1 });
-        dibujarTextoCabeceraLimpio(etiquetaCalificacion, { x: xEtiquetaCalificacion, y: yCalificacionFallback, size: sizeCampoAux, font: fuenteBold, color: colorAcento });
+        dibujarTextoCabeceraLimpio(etiquetaCalificacion, { x: xEtiquetaCalificacion, y: yCalificacionFallback, size: sizeCampoAux, font: fuenteBold, color: colorAcento }, 'calificacion-etiqueta');
           headerTextBlocks.push({ id: 'calificacion-etiqueta', x: xEtiquetaCalificacion, y: yCalificacionFallback, width: anchoEtiquetaCalificacion, height: sizeCampoAux + 1 });
           page.drawLine({ start: { x: xLineaCalificacion, y: yCalificacionFallback + PLANTILLA_PX.campoLineOffsetY }, end: { x: xLineaCalificacionFin, y: yCalificacionFallback + PLANTILLA_PX.campoLineOffsetY }, color: colorLinea, thickness: 0.8 });
           headerFieldBoxes.push({ id: 'calificacion-linea', x: xLineaCalificacion, y: yCalificacionFallback + PLANTILLA_PX.campoLineOffsetY - 0.4, width: Math.max(0, xLineaCalificacionFin - xLineaCalificacion), height: 0.8 });
@@ -3135,7 +3356,8 @@ export class PdfKitRenderer {
           if (anchoIndicacionesHeader < 50) {
             throw new Error('Layout invalido: la cabecera no tiene ancho suficiente para las indicaciones');
           }
-          const lineGapIndicacionesHeader = tamIndicacionesHeader + 1.2;
+          const lineGapIndicacionesHeader =
+            tamIndicacionesHeader + 1 + SEPARACION_MINIMA_BLOQUES_TEXTO_PT;
           const lineasIndicacionesHeader = partirEnLineas({
             texto: textoIndicacionesHeader,
             maxWidth: anchoIndicacionesHeader,
@@ -3178,7 +3400,7 @@ export class PdfKitRenderer {
             size: tamIndicacionesHeader,
             font: fuenteBold,
           color: colorNeonCian
-          });
+          }, 'indicaciones-etiqueta');
           headerTextBlocks.push({
             id: 'indicaciones-etiqueta',
             x: xIndicacionesHeader,
@@ -3194,7 +3416,7 @@ export class PdfKitRenderer {
                 size: tamIndicacionesHeader,
                 font: fuente,
                 color: colorTinta
-              });
+              }, `indicaciones-${indice + 1}`);
               headerTextBlocks.push({
                 id: `indicaciones-${indice + 1}`,
                 x,
@@ -3204,14 +3426,14 @@ export class PdfKitRenderer {
               });
           });
           const yUltimaIndicacion = yCaja + 1;
-          const anchoEjemplosMarca = 100;
+          const anchoEjemplosMarca = 120;
           const xEjemplosMarca = xDerechaIndicaciones - anchoEjemplosMarca;
           const rectEjemplosMarca = dibujarEjemplosMarca(
             page,
             xEjemplosMarca,
             yUltimaIndicacion,
             fuente,
-            5.4
+            6
           );
           headerTextBlocks.push({
             id: 'ejemplos-marca',
@@ -3266,10 +3488,28 @@ export class PdfKitRenderer {
           }
         }
 
-        // La caja del grupo conserva un respiro claro; 8.5 pt dejan cerca de
-        // 3 mm antes del primer reactivo y recuperan altura útil sin mover los
-        // campos, el QR ni las marcas de registro.
+        // La caja del grupo conserva un respiro claro antes del primer reactivo.
         yFinHeaderPrimera = Math.min(yCaja - separacionCabeceraContenido, yGrupo - 8.5);
+      }
+
+      if (esPrimera) {
+        // La coordenada de una línea de texto es su línea base; la caja real
+        // del glifo se extiende hacia arriba. Separar solo la línea base de la
+        // cabecera deja que el primer enunciado toque el borde o la leyenda.
+        const bordeInferiorCabecera = Math.min(
+          rectHeader.y,
+          ...headerTextBlocks.map((bloque) => bloque.y),
+          ...headerIconBoxes.map((caja) => caja.y),
+          ...headerFieldBoxes.map((caja) => caja.y),
+          ...headerSlotBoxes.map((caja) => caja.y)
+        );
+        yFinHeaderPrimera = Math.min(
+          yFinHeaderPrimera,
+          bordeInferiorCabecera
+            - lineaPregunta
+            - SEPARACION_MINIMA_BLOQUES_TEXTO_PT
+            - GRID_STEP / 2
+        );
       }
 
       // La reserva del QR y la metadata son zonas independientes: cualquier
@@ -3375,11 +3615,15 @@ export class PdfKitRenderer {
         xTextoPregunta + 60,
         Math.min(xDerechaTexto, rectQr.x - 10, xColRespuesta - gutterRespuesta)
       );
-      const obtenerLayoutOpciones = (
+    const obtenerLayoutOpciones = (
         pregunta: ExamenPdf['preguntas'][number],
-        limiteDerecho = xDerechaTexto
+        limiteDerecho = xDerechaTexto,
+        ordenOpcionesOverride?: number[],
+        ordenOpcionesCompletas?: number[]
       ) => {
-        const ordenOpciones = examen.mapaVariante.ordenOpcionesPorPregunta[pregunta.id] ?? [0, 1, 2, 3, 4];
+        const ordenOpcionesBase = examen.mapaVariante.ordenOpcionesPorPregunta[pregunta.id] ?? [0, 1, 2, 3, 4];
+        const ordenOpciones = ordenOpcionesOverride ?? ordenOpcionesBase;
+        const ordenCompleto = ordenOpcionesCompletas ?? ordenOpcionesBase;
         const totalOpciones = ordenOpciones.length;
         const anchoOpcionesTotal = Math.max(80, limiteDerecho - xTextoPregunta);
         const prefixWidth = fuenteBold.widthOfTextAtSize('E) ', sizeOpcion) + 3;
@@ -3401,7 +3645,7 @@ export class PdfKitRenderer {
             });
             const altoTexto = lineas.reduce((total, linea) => total + linea.lineHeight, 0);
             const alto = Math.max(10.5 * MM_A_PUNTOS, omrRadio * 2, altoTexto + rellenoVerticalOpcion);
-            return { indiceOpcion, letra: String.fromCharCode(65 + ordenOpciones.indexOf(indiceOpcion)), lineas, alto };
+            return { indiceOpcion, letra: String.fromCharCode(65 + ordenCompleto.indexOf(indiceOpcion)), lineas, alto };
           });
           return {
             columnas: 1,
@@ -3538,7 +3782,8 @@ export class PdfKitRenderer {
         const anchoEnunciado = layoutImagen?.lateral
           ? layoutImagen.anchoTexto
           : anchoTextoPreguntaActual;
-        const lineasEnunciado = envolverTextoMixto({
+        const fragmentoPendiente = fragmentosEnunciadoPendientes.get(pregunta.id);
+        const lineasEnunciado = fragmentoPendiente?.lineas ?? envolverTextoMixto({
           texto: pregunta.enunciado,
           maxWidth: anchoEnunciado,
           fuente,
@@ -3551,8 +3796,11 @@ export class PdfKitRenderer {
           lineHeightTexto: lineaPregunta,
           lineHeightCodigo: lineaCodigoBloque
         });
+        const lineasEnunciadoPendientes = fragmentoPendiente
+          ? lineasEnunciado.slice(fragmentoPendiente.lineasImpresas)
+          : lineasEnunciado;
 
-        let alto = lineasEnunciado.reduce((acc, linea) => acc + linea.lineHeight, 0);
+        let alto = lineasEnunciadoPendientes.reduce((acc, linea) => acc + linea.lineHeight, 0);
 
         if (emb) {
           if (layoutImagen?.lateral) {
@@ -3562,7 +3810,15 @@ export class PdfKitRenderer {
           }
         }
 
-        const layoutOpciones = obtenerLayoutOpciones(pregunta, limiteDerecho);
+        const ordenOpcionesCompletas = examen.mapaVariante.ordenOpcionesPorPregunta[pregunta.id] ?? [0, 1, 2, 3, 4];
+        const opcionesYaImpresas = fragmentosOpcionesPendientes.get(pregunta.id) ?? 0;
+        const ordenOpcionesPendientes = ordenOpcionesCompletas.slice(opcionesYaImpresas);
+        const layoutOpciones = obtenerLayoutOpciones(
+          pregunta,
+          limiteDerecho,
+          ordenOpcionesPendientes,
+          ordenOpcionesCompletas
+        );
         // La retícula comparte la altura de cada fila entre columnas. Usar la
         // columna más alta subestima el bloque cuando una opción vecina se
         // envuelve a más líneas y deja que el plan difiera del dibujo real.
@@ -3705,10 +3961,6 @@ export class PdfKitRenderer {
         }
       }
 
-      const minPreguntasPorPagina = Math.max(
-        1,
-        Number.parseInt(String(process.env.EXAMEN_MIN_PREGUNTAS_POR_PAGINA ?? '10'), 10) || 10
-      );
       // No imponer un tope editorial por cara: el planificador se detiene por
       // la altura disponible del texto y por la capacidad física de los paneles
       // OMR. Así entran todos los reactivos legibles que caben en cada página.
@@ -3726,7 +3978,9 @@ export class PdfKitRenderer {
         : 0;
       const rellenoPanelOmr = Math.max(0, perfilOmr.omrPanelPadding);
       const pasoPanelOmrMin = altoPanelOmrMin + separacionPanelOmr + rellenoPanelOmr * 2;
-      const reservaInferiorOmrEnPlan = omrEsquemaHorizontal ? Math.max(0, omrMargenInferior - 1.1) : 0;
+      const reservaInferiorOmrEnPlan = omrEsquemaHorizontal
+        ? Math.max(0, omrMargenInferior - (perfilCompactoAltaDensidad ? 1.5 : 1.1))
+        : 0;
       const separacionQrPanelOmrContinuacion = perfilCompacto35 || perfilCompactoCapacidadAlta ? 1 : 8;
       const fondoPrimerPanelContinuacion = rectQr.y - separacionQrPanelOmrContinuacion - omrRadio * 2 - omrMargenSuperior - omrMargenInferior;
       const capacidadPanelContinuacion = omrEsquemaHorizontal
@@ -3798,7 +4052,7 @@ export class PdfKitRenderer {
         && !priorizarCapacidadPorCara
       ) {
         const restantesTrasPlan = preguntasOrdenadas.length - (indicePregunta + planPagina.length);
-        if (restantesTrasPlan > 0 && restantesTrasPlan <= Math.max(minPreguntasPorPagina, planPagina.length)) {
+        if (restantesTrasPlan > 0 && restantesTrasPlan <= planPagina.length) {
           const yInicioNuevaContinuacion = snapToGrid(
             omrEsquemaHorizontal
               ? Math.min(yTopContinuacionSeguro, limiteContenidoContinuacion)
@@ -3924,7 +4178,6 @@ export class PdfKitRenderer {
             0.55
           );
         }
-        const textoNumero = String(numero);
         const wNum = anchoInsigniaPregunta;
         const xNum = xNumeroPregunta + desplazamientoTextoPregunta;
         // En la primera pregunta de una continuación horizontal el texto
@@ -3932,49 +4185,27 @@ export class PdfKitRenderer {
         // esquina ocupa todavía parte de esa banda. Bajar solo la insignia
         // evita que la cubra sin desplazar el bloque tipográfico completo.
         const yNum = cursorY - 1 - (esPrimeraPreguntaContinuacion && omrEsquemaHorizontal ? 9 : 0);
-        const sizeNum = textoNumero.length >= 3 ? 8 : 9;
-        const numWidth = fuenteBold.widthOfTextAtSize(textoNumero, sizeNum);
-        // Retícula angular abierta: crea una insignia reconocible sin rellenar
-        // el papel ni alterar el carril reservado al lector OMR.
-        const marcaX = xNum + 3.6;
-        const marcaY = yNum + 1;
-        const marcaW = wNum - 5.2;
-        const marcaH = sizeNum + 3;
-        const marcaL = 2.7;
-        for (const signoX of [1, -1] as const) {
-          for (const signoY of [1, -1] as const) {
-            const esquinaX = signoX > 0 ? marcaX : marcaX + marcaW;
-            const esquinaY = signoY > 0 ? marcaY : marcaY + marcaH;
-            page.drawLine({
-              start: { x: esquinaX, y: esquinaY },
-              end: { x: esquinaX + signoX * marcaL, y: esquinaY },
-              color: estiloPregunta.acento,
-              thickness: 0.9,
-              opacity: 0.95
-            });
-            page.drawLine({
-              start: { x: esquinaX, y: esquinaY },
-              end: { x: esquinaX, y: esquinaY + signoY * marcaL },
-              color: estiloPregunta.acento,
-              thickness: 0.9,
-              opacity: 0.95
-            });
-          }
+        const fragmentoEnunciado = fragmentosEnunciadoPendientes.get(pregunta.id);
+        if (!fragmentoEnunciado || fragmentoEnunciado.lineasImpresas === 0) {
+          const cajaNumero = dibujarInsigniaNumeroPregunta(
+            page,
+            numero,
+            xNum,
+            yNum,
+            wNum,
+            fuenteBold,
+            estiloPregunta.acento,
+            colorPrimario
+          );
+          questionPromptNumberBoxes.push({ id: `numero-pregunta-${numero}`, numeroPregunta: numero, ...cajaNumero });
+          questionTextInkBoxes.push({ id: `numero-${numero}`, ...cajaNumero });
         }
-        page.drawText(textoNumero, {
-          x: xNum + (wNum - numWidth) / 2,
-          y: yNum + 3.2,
-          size: sizeNum,
-          font: fuenteBold,
-          color: colorPrimario
-        });
-        questionTextInkBoxes.push({ id: `numero-${numero}`, x: marcaX, y: marcaY, width: marcaW, height: marcaH });
         const emb = imagenesPregunta.get(pregunta.id);
         const layoutImagen = calcularLayoutImagen(emb, anchoTextoPreguntaActual);
         const anchoEnunciado = layoutImagen?.lateral
           ? layoutImagen.anchoTexto
           : anchoTextoPreguntaActual;
-        const lineasEnunciado = envolverTextoMixto({
+        const lineasEnunciadoCompletas = fragmentoEnunciado?.lineas ?? envolverTextoMixto({
           texto: quitarPrefijoReactivo(pregunta.enunciado, numero),
           maxWidth: anchoEnunciado,
           fuente,
@@ -3987,6 +4218,9 @@ export class PdfKitRenderer {
           lineHeightTexto: lineaPregunta,
           lineHeightCodigo: lineaCodigoBloque
         });
+        const lineasEnunciado = fragmentoEnunciado
+          ? lineasEnunciadoCompletas.slice(fragmentoEnunciado.lineasImpresas)
+          : lineasEnunciadoCompletas;
         const altoEnunciado = lineasEnunciado.reduce((total, linea) => total + linea.lineHeight, 0);
         const interlineadoUltimoEnunciado = lineasEnunciado[lineasEnunciado.length - 1]?.lineHeight ?? lineaPregunta;
         // La línea inferior del enunciado no debe rozar los descendentes del
@@ -4006,21 +4240,23 @@ export class PdfKitRenderer {
             altoEnunciado - interlineadoUltimoEnunciado + separacionPreguntaRespuesta + separacionSuperiorCajaPregunta
           )
         };
-        assertRectDentroPagina(cajaPregunta, `caja de pregunta ${numero}`);
-        page.drawRectangle({
-          ...cajaPregunta,
-          color: rgb(1, 1, 1),
-          // El enunciado necesita una superficie claramente distinta de las
-          // opciones; la opacidad alta mantiene legible el texto sin cubrirlo.
-          opacity: 0.84,
-          borderWidth: 0
-        });
-        // El borde superior se omite deliberadamente: no hay una banda libre
-        // entre reactivos consecutivos y colocarla allí podría atravesar el
-        // último renglón de la pregunta anterior. Los laterales y el borde
-        // inferior delimitan el enunciado sin cruzar ningún glifo.
-        dibujarCajaPunteada(page, cajaPregunta, estiloPregunta.acento, false);
-        questionPromptBoxes.push({ id: `caja-pregunta-${numero}`, ...cajaPregunta });
+        if (lineasEnunciado.length > 0) {
+          assertRectDentroPagina(cajaPregunta, `caja de pregunta ${numero}`);
+          page.drawRectangle({
+            ...cajaPregunta,
+            color: rgb(1, 1, 1),
+            // El enunciado necesita una superficie claramente distinta de las
+            // opciones; la opacidad alta mantiene legible el texto sin cubrirlo.
+            opacity: 0.84,
+            borderWidth: 0
+          });
+          // El borde superior se omite deliberadamente: no hay una banda libre
+          // entre reactivos consecutivos y colocarla allí podría atravesar el
+          // último renglón de la pregunta anterior. Los laterales y el borde
+          // inferior delimitan el enunciado sin cruzar ningún glifo.
+          dibujarCajaPunteada(page, cajaPregunta, estiloPregunta.acento, false);
+          questionPromptBoxes.push({ id: `caja-pregunta-${numero}`, ...cajaPregunta });
+        }
         const minLocalEnunciado = Math.max(
           (omrEsquemaHorizontal ? 10.1 : 12.8) * fontScale,
           sizePregunta * 1.18
@@ -4064,8 +4300,15 @@ export class PdfKitRenderer {
             : cursorY - h - separacionImagenOpciones;
         }
 
-        const ordenOpciones = examen.mapaVariante.ordenOpcionesPorPregunta[pregunta.id] ?? [0, 1, 2, 3, 4];
-        const layoutOpciones = obtenerLayoutOpciones(pregunta, limiteDerechoPregunta);
+        const ordenOpcionesCompletas = examen.mapaVariante.ordenOpcionesPorPregunta[pregunta.id] ?? [0, 1, 2, 3, 4];
+        const opcionesYaImpresas = fragmentosOpcionesPendientes.get(pregunta.id) ?? 0;
+        const ordenOpciones = ordenOpcionesCompletas.slice(opcionesYaImpresas);
+        const layoutOpciones = obtenerLayoutOpciones(
+          pregunta,
+          limiteDerechoPregunta,
+          ordenOpciones,
+          ordenOpcionesCompletas
+        );
         const { columnas, porColumna, gutterCols, colWidth } = layoutOpciones;
         const anchoOpcionesTotal = Math.max(80, limiteDerechoPregunta - xTextoPregunta);
         const xCols = Array.from({ length: columnas }, (_valor, idx) => xTextoPreguntaRender + idx * (colWidth + gutterCols));
@@ -4141,7 +4384,7 @@ export class PdfKitRenderer {
         ordenOpciones.forEach((indiceOpcion, indice) => {
           itemsCols[indice % columnas]?.push({
             indiceOpcion,
-            letra: String.fromCharCode(65 + indice)
+          letra: String.fromCharCode(65 + ordenOpcionesCompletas.indexOf(indiceOpcion))
           });
         });
 
@@ -4686,6 +4929,246 @@ export class PdfKitRenderer {
           },
           fiduciales: fiducialesOmrPregunta
         });
+        if (
+          fragmentoEnunciado
+          && fragmentoEnunciado.lineasImpresas >= fragmentoEnunciado.lineas.length
+        ) {
+          fragmentosEnunciadoPendientes.delete(pregunta.id);
+        }
+        fragmentosOpcionesPendientes.delete(pregunta.id);
+      }
+
+      // Si queda espacio para leer el inicio del siguiente enunciado, se
+      // adelanta únicamente ese reactivo. Sus opciones permanecen junto a él
+      // en la página destino, evitando separar enunciados consecutivos de sus
+      // respectivas respuestas.
+      if (!examen.layout.allowCapacityProbe && indicePregunta < preguntasOrdenadas.length) {
+        const preguntaSiguiente = preguntasOrdenadas[indicePregunta];
+        if (preguntaSiguiente && !imagenesPregunta.has(preguntaSiguiente.id)) {
+          const numeroSiguiente = indicePregunta + 1;
+          const estadoFragmento = fragmentosEnunciadoPendientes.get(preguntaSiguiente.id);
+          const anchoContinuacion = Math.max(
+            60,
+            xDerechaTexto - desplazamientoTextoPorGrapa - xTextoPregunta
+          );
+          const lineasCompletas = estadoFragmento?.lineas ?? envolverTextoMixto({
+            texto: quitarPrefijoReactivo(preguntaSiguiente.enunciado, numeroSiguiente),
+            maxWidth: anchoContinuacion,
+            fuente,
+            fuenteBold,
+            fuenteItalica,
+            fuenteMono,
+            sizeTexto: sizePregunta,
+            sizeCodigoInline,
+            sizeCodigoBloque,
+            lineHeightTexto: lineaPregunta,
+            lineHeightCodigo: lineaCodigoBloque
+          });
+          const lineasIniciales = estadoFragmento?.lineasImpresas ?? 0;
+          const disponibles = lineasCompletas.slice(lineasIniciales);
+          const separacionFragmento = 1.5;
+          const limiteSuperiorPie = margen + PIE_PANEL_Y_INSET_PT + PIE_PANEL_HEIGHT_PT;
+          const limiteInferiorFragmento = Math.max(
+            alturaDisponibleMin,
+            limiteSuperiorPie + PIE_CONTENT_CLEARANCE_PT
+          );
+          const altoDisponibleFragmento = cursorY - limiteInferiorFragmento - 3;
+          let altoTextoFragmento = 0;
+          let cantidadLineasFragmento = 0;
+          for (const linea of disponibles) {
+            if (separacionFragmento + altoTextoFragmento + linea.lineHeight > altoDisponibleFragmento) {
+              break;
+            }
+            altoTextoFragmento += linea.lineHeight;
+            cantidadLineasFragmento += 1;
+          }
+          if (cantidadLineasFragmento > 0) {
+            const inicioLinea = lineasIniciales;
+            const finLinea = inicioLinea + cantidadLineasFragmento;
+            const estiloFragmento = coloresPregunta[(numeroSiguiente - 1) % coloresPregunta.length]!;
+            const xFragmento = xTextoPregunta + desplazamientoTextoPorGrapa;
+            const lineasFragmento = disponibles.slice(0, cantidadLineasFragmento);
+            const yInicioFragmento = cursorY - separacionFragmento - lineasFragmento[0]!.lineHeight;
+            const yDespuesEnunciado = yInicioFragmento - altoTextoFragmento;
+            const ordenOpcionesCompletas = examen.mapaVariante.ordenOpcionesPorPregunta[preguntaSiguiente.id]
+              ?? [0, 1, 2, 3, 4];
+            const opcionesYaImpresas = fragmentosOpcionesPendientes.get(preguntaSiguiente.id) ?? 0;
+            const anchoRespuesta = Math.max(80, xDerechaTexto - xTextoPregunta - desplazamientoTextoPorGrapa);
+            const anchoEtiquetaOpcion = fuenteBold.widthOfTextAtSize('E) ', sizeOpcion) + 3;
+            const opcionesPreview: Array<{
+              indiceOpcion: number;
+              letra: string;
+              lineas: LineaSegmentos[];
+              altoTexto: number;
+              altoFila: number;
+            }> = [];
+            let altoOpcionesPreview = 0;
+            if (finLinea >= lineasCompletas.length && !omrEnLinea) {
+              for (const [indiceOrden, indiceOpcion] of ordenOpcionesCompletas.entries()) {
+                if (indiceOrden < opcionesYaImpresas || indiceOrden >= ordenOpcionesCompletas.length - 1) continue;
+                const textoOpcion = sanitizarTextoPdf(compactarOpcionBancoParaPdf(
+                  preguntaSiguiente.opciones[indiceOpcion]?.texto
+                ));
+                const lineasOpcion = envolverTextoMixto({
+                  texto: textoOpcion,
+                  maxWidth: Math.max(30, anchoRespuesta - anchoEtiquetaOpcion),
+                  fuente,
+                  fuenteBold,
+                  fuenteItalica,
+                  fuenteMono,
+                  sizeTexto: sizeOpcion,
+                  sizeCodigoInline: Math.min(sizeCodigoInline, sizeOpcion),
+                  sizeCodigoBloque,
+                  lineHeightTexto: lineaOpcion,
+                  lineHeightCodigo: lineaCodigoBloque
+                });
+                const altoTextoOpcion = lineasOpcion.reduce((total, linea) => total + linea.lineHeight, 0);
+                const altoFilaOpcion = Math.max(alturaMinimaFilaOpcion, altoTextoOpcion + rellenoVerticalOpcion);
+                const yFilaOpcion = yDespuesEnunciado - separacionEnunciadoOpciones - altoOpcionesPreview;
+                if (yFilaOpcion - altoTextoOpcion - rellenoVerticalOpcion < limiteInferiorFragmento) break;
+                opcionesPreview.push({
+                  indiceOpcion,
+                  letra: String.fromCharCode(65 + indiceOrden),
+                  lineas: lineasOpcion,
+                  altoTexto: altoTextoOpcion,
+                  altoFila: altoFilaOpcion
+                });
+                altoOpcionesPreview += altoFilaOpcion + separacionTarjetaOpcion;
+              }
+            }
+            const altoRespuestasSinSeparacionFinal = opcionesPreview.length > 0
+              ? altoOpcionesPreview - separacionTarjetaOpcion
+              : 0;
+            const yInferiorFragmento = yDespuesEnunciado
+              - (opcionesPreview.length > 0 ? separacionEnunciadoOpciones + altoRespuestasSinSeparacionFinal : 0)
+              - 2;
+            const cajaFragmento = {
+              x: xTextoPregunta + desplazamientoTextoPorGrapa - 2.5,
+              y: yInferiorFragmento,
+              width: anchoRespuesta + 5,
+              height: cursorY - yInferiorFragmento - 1
+            };
+            assertRectDentroPagina(cajaFragmento, `fragmento de enunciado ${numeroSiguiente}`);
+            page.drawRectangle({
+              ...cajaFragmento,
+              color: rgb(1, 1, 1),
+              opacity: 1,
+              borderWidth: 0
+            });
+            dibujarPatronPunteadoReactivo(page, cajaFragmento, estiloFragmento.acento);
+            const inicioRunsFragmento = questionTextInkBoxes.length;
+            dibujarLineasMixtas({
+              page,
+              lineas: lineasFragmento,
+              x: xFragmento,
+              y: yInicioFragmento,
+              colorTexto: colorEnunciado,
+              registrarRuns: (run) => questionTextInkBoxes.push({ id: `fragmento-${numeroSiguiente}-${questionTextInkBoxes.length + 1}`, ...run.bbox })
+            });
+            const cajasRunsFragmento = questionTextInkBoxes.slice(inicioRunsFragmento);
+            const xMinTexto = Math.min(...cajasRunsFragmento.map((caja) => caja.x));
+            const yMinTexto = Math.min(...cajasRunsFragmento.map((caja) => caja.y));
+            const xMaxTexto = Math.max(...cajasRunsFragmento.map((caja) => caja.x + caja.width));
+            const yMaxTexto = Math.max(...cajasRunsFragmento.map((caja) => caja.y + caja.height));
+            if (inicioLinea === 0) {
+              const cajaNumero = dibujarInsigniaNumeroPregunta(
+                page,
+                numeroSiguiente,
+                xNumeroPregunta + desplazamientoTextoPorGrapa,
+                yInicioFragmento - 3.2,
+                anchoInsigniaPregunta,
+                fuenteBold,
+                estiloFragmento.acento,
+                colorPrimario
+              );
+              questionPromptNumberBoxes.push({
+                id: `numero-pregunta-${numeroSiguiente}`,
+                numeroPregunta: numeroSiguiente,
+                ...cajaNumero
+              });
+              questionTextInkBoxes.push({ id: `numero-${numeroSiguiente}`, ...cajaNumero });
+            }
+            const rectTextoFragmento = {
+              id: `fragmento-enunciado-${numeroSiguiente}`,
+              x: xMinTexto,
+              y: yMinTexto,
+              width: xMaxTexto - xMinTexto,
+              height: yMaxTexto - yMinTexto
+            };
+            const cajaEnunciadoFragmento = {
+              x: Math.max(cajaFragmento.x, xMinTexto - 2.5),
+              y: yMinTexto - 1.5,
+              width: Math.min(cajaFragmento.x + cajaFragmento.width, xMaxTexto + 2.5) - Math.max(cajaFragmento.x, xMinTexto - 2.5),
+              height: yMaxTexto - yMinTexto + 3
+            };
+            dibujarCajaPunteada(page, cajaEnunciadoFragmento, estiloFragmento.acento, false, false);
+            questionPromptBoxes.push(rectTextoFragmento);
+            let yRespuestaPreview = yDespuesEnunciado - separacionEnunciadoOpciones;
+            for (const opcionPreview of opcionesPreview) {
+              const sizeEtiqueta = Math.min(sizeOpcion, 8.2);
+              dibujarTextoConPesoVisual(page, `${opcionPreview.letra})`, {
+                x: xFragmento,
+                y: yRespuestaPreview,
+                size: sizeEtiqueta,
+                font: fuenteBold,
+                color: colorPrimario
+              }, true);
+              const altoEtiqueta = Math.max(sizeEtiqueta * 1.18, sizeEtiqueta + 1);
+              questionTextInkBoxes.push({
+                id: `fragmento-opcion-etiqueta-${numeroSiguiente}-${opcionPreview.letra}`,
+                x: xFragmento,
+                y: yRespuestaPreview,
+                width: fuenteBold.widthOfTextAtSize(`${opcionPreview.letra})`, sizeEtiqueta),
+                height: altoEtiqueta
+              });
+              const yFinOpcion = dibujarLineasMixtas({
+                page,
+                lineas: opcionPreview.lineas,
+                x: xFragmento + anchoEtiquetaOpcion,
+                y: yRespuestaPreview,
+                colorTexto: colorTinta,
+                registrarRuns: (run) => questionTextInkBoxes.push({
+                  id: `fragmento-opcion-${numeroSiguiente}-${opcionPreview.letra}-${questionTextInkBoxes.length + 1}`,
+                  ...run.bbox
+                })
+              });
+              const cajaOpcionPreview = {
+                id: `fragmento-opcion-${numeroSiguiente}-${opcionPreview.letra}`,
+                x: xFragmento,
+                y: yFinOpcion,
+                width: anchoRespuesta,
+                height: yRespuestaPreview - yFinOpcion
+              };
+              questionOptionFragmentBoxes.push(cajaOpcionPreview);
+              yRespuestaPreview -= opcionPreview.altoFila + separacionTarjetaOpcion;
+            }
+            if (opcionesPreview.length > 0) {
+              fragmentosOpcionesPendientes.set(preguntaSiguiente.id, opcionesYaImpresas + opcionesPreview.length);
+              questionOptionFragments.push({
+                idPregunta: preguntaSiguiente.id,
+                numeroPregunta: numeroSiguiente,
+                letras: opcionesPreview.map((opcion) => opcion.letra),
+                paginaDestino: numeroPagina + 1
+              });
+            }
+            questionPromptFragments.push({
+              idPregunta: preguntaSiguiente.id,
+              numeroPregunta: numeroSiguiente,
+              lineasIniciales: inicioLinea,
+              lineasFinales: finLinea,
+              paginaDestino: numeroPagina + 1,
+              x: cajaFragmento.x,
+              y: cajaFragmento.y,
+              width: cajaFragmento.width,
+              height: cajaFragmento.height
+            });
+            fragmentosEnunciadoPendientes.set(preguntaSiguiente.id, {
+              lineas: lineasCompletas,
+              lineasImpresas: finLinea
+            });
+            cursorY = cajaFragmento.y;
+          }
+        }
       }
 
       if (mapaPagina.length !== planPagina.length) {
@@ -4736,7 +5219,7 @@ export class PdfKitRenderer {
         };
       });
 
-      if (mapaPagina.length === 0 && indicePregunta < totalPreguntas) {
+      if (mapaPagina.length === 0 && indicePregunta < totalPreguntas && questionPromptFragments.length === 0) {
         throw new Error(
           `Layout invalido: el reactivo ${String(indicePregunta + 1)} no cabe en una pagina ` +
             `con el tamano de letra minimo legible (${fontScale.toFixed(2)}x).`
@@ -4832,6 +5315,7 @@ export class PdfKitRenderer {
           ...headerIconBoxes,
           ...headerFieldBoxes,
           ...questionPromptBoxes,
+          ...questionOptionFragmentBoxes,
           ...questionTextInkBoxes,
           ...omrPanelBoxes
         ];
@@ -4879,7 +5363,9 @@ export class PdfKitRenderer {
         const etiquetaGrapaSize = 4.2;
         const etiquetaGrapaWidth = fuente.widthOfTextAtSize(etiquetaGrapa, etiquetaGrapaSize);
         const etiquetaGrapaFontHeight = fuenteBold.heightAtSize(etiquetaGrapaSize);
-        const etiquetaGrapaX = stapleZone.x + mmAPuntos(1.2);
+        // Tras rotar 270°, PDF-lib toma x como el borde derecho de la caja
+        // visible. Guardamos el borde real centrado y compensamos el origen al dibujar.
+        const etiquetaGrapaX = stapleZone.x + (stapleZone.width - etiquetaGrapaFontHeight) / 2;
         const etiquetaGrapaY = stapleZone.y + (stapleZone.height - etiquetaGrapaWidth) / 2;
         stapleLabelZone = {
           x: etiquetaGrapaX,
@@ -4889,7 +5375,7 @@ export class PdfKitRenderer {
           rotation: 270
         };
         page.drawText(etiquetaGrapa, {
-          x: etiquetaGrapaX,
+          x: etiquetaGrapaX + etiquetaGrapaFontHeight,
           y: etiquetaGrapaY + etiquetaGrapaWidth,
           size: etiquetaGrapaSize,
           font: fuenteBold,
@@ -4907,6 +5393,7 @@ export class PdfKitRenderer {
             ...headerIconBoxes,
             ...headerFieldBoxes,
             ...questionPromptBoxes,
+            ...questionOptionFragmentBoxes,
             ...omrPanelBoxes,
             ...continuationTextBlocks
           ];
@@ -4979,12 +5466,14 @@ export class PdfKitRenderer {
           bindingZone: stapleZone,
           bindingKeepOutZone: stapleKeepOutZone,
           bindingLabel: stapleLabelZone,
+          pageEdgeGrecaBoxes: cajasGrecasBorde,
           continuationTextBlocks,
           qr: { x: rectQr.x, y: rectQr.y, width: rectQr.width, height: rectQr.height },
           instructions: rectIndicaciones,
           headerSlots: headerSlotBoxes,
           headerIconBoxes,
           headerTextBlocks,
+          headerTextBackgroundBoxes,
           headerFieldBoxes,
           plannedQuestionHeights: alturasPlanificadasRenderizadas,
           lineHeightViolations: lineHeightViolations
@@ -4995,6 +5484,10 @@ export class PdfKitRenderer {
           questionBlockBoxes,
           questionBackgroundBoxes,
           questionPromptBoxes,
+          questionOptionFragmentBoxes,
+          questionPromptNumberBoxes,
+          questionPromptFragments,
+          questionOptionFragments,
           omrPanelBoxes,
           omrQuestionNumberBoxes,
           collisionBoxes
@@ -5040,9 +5533,9 @@ export class PdfKitRenderer {
     const pieY = margen + 2.5;
     const piePanel: RectBox = {
       x: posicionesPie[0]!,
-      y: margen + 0.5,
+      y: margen + PIE_PANEL_Y_INSET_PT,
       width: ANCHO_CARTA * 0.8,
-      height: 13
+      height: PIE_PANEL_HEIGHT_PT
     };
     for (const [indicePagina, paginaMeta] of paginasExamen.entries()) {
       const page = pdfDoc.getPages()[paginaMeta.numero - 1];
@@ -5066,6 +5559,7 @@ export class PdfKitRenderer {
         ...(paginaOmr.layoutDebug?.qr ? [paginaOmr.layoutDebug.qr] : []),
         ...(paginaOmr.layoutDebug?.questionBlockBoxes ?? []),
         ...(paginaOmr.layoutDebug?.questionPromptBoxes ?? []),
+        ...(paginaOmr.layoutDebug?.questionOptionFragmentBoxes ?? []),
         ...(paginaOmr.layoutDebug?.omrPanelBoxes ?? []),
         ...paginaOmr.preguntas.flatMap((pregunta) => (pregunta.textRuns ?? []).map((run) => run.bbox))
       ];

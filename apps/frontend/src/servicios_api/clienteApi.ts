@@ -7,6 +7,7 @@ import {
   crearPublicadorEventosUsoJson,
   DetalleErrorRemoto,
   ErrorRemoto,
+  errorRemotoDesdeRespuesta,
   fetchConManejoErrores,
   mensajeUsuarioDeError
 } from './clienteComun';
@@ -215,8 +216,7 @@ export function crearClienteApi() {
       if (token) resp = await ejecutar(token);
     }
     if (!resp.ok) {
-      const body = await resp.json().catch(() => ({})) as { error?: { mensaje?: string } };
-      throw new Error(body?.error?.mensaje ?? `Error HTTP ${resp.status}`);
+      throw await errorRemotoDesdeRespuesta(resp);
     }
     return resp.json() as Promise<T>;
   }
@@ -256,8 +256,7 @@ export function crearClienteApi() {
       if (token) respuesta = await ejecutar(token);
     }
     if (!respuesta.ok) {
-      const bodyError = await respuesta.json().catch(() => ({})) as { error?: { mensaje?: string } };
-      throw new Error(bodyError?.error?.mensaje || `Error HTTP ${respuesta.status}`);
+      throw await errorRemotoDesdeRespuesta(respuesta);
     }
     return respuesta;
   }
@@ -287,8 +286,7 @@ export function crearClienteApi() {
       if (token) respuesta = await ejecutar(token);
     }
     if (!respuesta.ok) {
-      const bodyError = await respuesta.json().catch(() => ({})) as { error?: { mensaje?: string } };
-      throw new Error(bodyError?.error?.mensaje || `Error HTTP ${respuesta.status}`);
+      throw await errorRemotoDesdeRespuesta(respuesta);
     }
     return respuesta;
   }

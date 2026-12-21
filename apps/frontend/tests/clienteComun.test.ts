@@ -14,6 +14,7 @@ import {
   crearPublicadorEventosUsoJson,
   emitirSesionInvalidada,
   ErrorRemoto,
+  errorRemotoDesdeRespuesta,
   fetchConManejoErrores,
   leerErrorRemoto,
   leerJsonOk,
@@ -188,6 +189,34 @@ describe('normalización de respuestas y mensajes', () => {
     expect(await leerErrorRemoto(null)).toEqual({ status: undefined });
   });
 
+  it('conserva mensaje, código, status y requestId en errores HTTP de la API', async () => {
+    const respuesta = new Response(JSON.stringify({
+      error: { codigo: 'NO_AUTORIZADO', mensaje: 'Falta permiso para previsualizar.' }
+    }), {
+      status: 403,
+      headers: { 'Content-Type': 'application/json', 'X-Request-Id': 'req-preview-403' }
+    });
+    const error = await errorRemotoDesdeRespuesta(respuesta);
+    const mensaje = mensajeUsuarioDeError(error, 'fallback');
+
+    expect(mensaje).toContain('Falta permiso para previsualizar.');
+    expect(mensaje).toContain('HTTP 403');
+    expect(mensaje).toContain('NO_AUTORIZADO');
+    expect(mensaje).toContain('req-preview-403');
+  });
+
+  it('usa un fallback seguro y conserva la referencia cuando el servidor no envía mensaje', async () => {
+    const respuesta = new Response('', {
+      status: 403,
+      headers: { 'X-Request-Id': 'req-preview-sin-mensaje' }
+    });
+    const mensaje = mensajeUsuarioDeError(await errorRemotoDesdeRespuesta(respuesta), 'fallback');
+
+    expect(mensaje).toContain('No tienes permiso');
+    expect(mensaje).toContain('HTTP 403');
+    expect(mensaje).toContain('req-preview-sin-mensaje');
+  });
+
   it('maneja respuestas vacías, ausencia de JSON y fallos al decodificar el cuerpo exitoso', async () => {
     await expect(leerJsonOk({ status: 204 }, 'Servicio')).resolves.toBeUndefined();
     await expect(leerJsonOk({ status: 205 }, 'Servicio')).resolves.toBeUndefined();
@@ -213,7 +242,7 @@ describe('normalización de respuestas y mensajes', () => {
     expect(sugerenciaUsuarioDeError(errorRed)).toContain('inicia el servicio backend');
     expect(mensajeUsuarioDeErrorConSugerencia(errorRed, 'falló')).toContain('inicia el servicio backend');
     expect(mensajeUsuarioDeErrorConSugerencia(new ErrorRemoto('x', { status: 401, codigo: 'CREDENCIALES_INVALIDAS' }), 'x'))
-      .toBe('Correo o contrasena incorrectos.');
+      .toContain('Correo o contrasena incorrectos. [HTTP 401 · CREDENCIALES_INVALIDAS]');
     expect(sugerenciaUsuarioDeError(new ErrorRemoto('x', { status: 401, codigo: 'DOCENTE_NO_REGISTRADO' }))).toContain('Registrar');
     expect(sugerenciaUsuarioDeError(new ErrorRemoto('x', { status: 403 }))).toContain('permisos');
     expect(sugerenciaUsuarioDeError(new ErrorRemoto('x', { status: 408 }))).toContain('conexion');

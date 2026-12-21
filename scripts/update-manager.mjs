@@ -588,6 +588,7 @@ export function createUpdateManager(opts = {}) {
     const healthCheck = typeof opts.healthCheck === 'function' ? opts.healthCheck : async () => ({ ok: true });
 
     let installerApplied = false;
+    let runningBefore = [];
     try {
       const checkedPath = state.download.filePath;
       const checkedHash = opts.verifyDownload ? await opts.verifyDownload(availableHubVersion, checkedPath) : null;
@@ -607,7 +608,7 @@ export function createUpdateManager(opts = {}) {
         throw new Error('El instalador cambio durante la verificacion');
       }
       const stop = await stopTasks();
-      const runningBefore = Array.isArray(stop?.runningBefore) ? stop.runningBefore : [];
+      runningBefore = Array.isArray(stop?.runningBefore) ? stop.runningBefore : [];
       if (!stop?.ok) throw new Error(String(stop?.error || 'No se pudo detener el stack antes de actualizar.'));
 
       const install = await runInstaller(checkedPath, {
@@ -630,6 +631,9 @@ export function createUpdateManager(opts = {}) {
         if (postInstallIssues.length) throw new Error(postInstallIssues.join(' '));
       }
       const nextVersion = String(state.availableHubVersion || state.availableVersion || getCurrentVersion());
+      if (!windowsRestartPending && typeof opts.finalizeInstallation === 'function') {
+        await opts.finalizeInstallation({ version: nextVersion, previousVersion: currentVersion });
+      }
       setState({
         state: windowsRestartPending ? 'restart-required' : 'idle',
         restartRequired: Boolean(install.restartRequired),
@@ -657,6 +661,49 @@ export function createUpdateManager(opts = {}) {
       return getStatus();
     } catch (error) {
       const reason = String(error?.message || error || 'No se pudo aplicar actualización.');
+      if (installerApplied && typeof opts.rollbackInstallation === 'function') {
+        setState({ state: 'rolling-back', lastError: reason });
+        try {
+          const rollback = await opts.rollbackInstallation({
+            reason,
+            previousVersion: currentVersion,
+            failedVersion: availableHubVersion,
+            runningBefore,
+            preflight: state.preflight || null
+          });
+          if (!rollback?.ok) {
+            throw new Error(String(rollback?.error || 'La reversión del instalador no se completó.'));
+          }
+
+          const start = await startTasks(runningBefore);
+          if (!start?.ok) throw new Error(String(start?.error || 'No se pudo reiniciar el stack restaurado.'));
+          const health = await healthCheck(runningBefore);
+          if (!health?.ok) throw new Error(String(health?.error || 'La instalación restaurada no superó la comprobación de salud.'));
+
+          setState({
+            state: 'error',
+            currentVersion: String(rollback.version || currentVersion),
+            releaseAssessment: 'rolled-back',
+            availableVersion: '',
+            availableHubVersion: '',
+            releaseUrl: '',
+            notes: '',
+            diffSummary: null,
+            lastError: `Actualización revertida automáticamente tras el fallo: ${reason}`,
+            recovery: { phase: 'rolled-back', version: String(rollback.version || currentVersion) }
+          });
+          return getStatus();
+        } catch (rollbackError) {
+          const recoveryError = String(rollbackError?.message || rollbackError || 'Error de reversión desconocido.');
+          setState({
+            state: 'error',
+            releaseAssessment: 'rollback-failed',
+            lastError: `Falló la actualización: ${reason} La reversión automática no se completó: ${recoveryError}`,
+            recovery: { phase: 'rollback-failed' }
+          });
+          return getStatus();
+        }
+      }
       const lastError = installerApplied
         ? `El instalador terminó, pero la instalación requiere recuperación. ${reason} Verifica el estado del instalador y el respaldo previo antes de volver a aplicar la actualización.`
         : reason;

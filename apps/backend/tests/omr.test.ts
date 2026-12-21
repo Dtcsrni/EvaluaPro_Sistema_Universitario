@@ -313,6 +313,43 @@ describe('alineación de burbujas OMR', () => {
 
     expect(aplicarAbstencionPorDesalineacionOmr(resultado)).toBe(resultado);
   });
+
+  it('anula respuestas recuperadas si ninguna pasada confirmó la alineación de contornos', () => {
+    const resultado = {
+      respuestasDetectadas: [{
+        numeroPregunta: 1,
+        opcion: 'B',
+        confianza: 0.98,
+        scoresPorOpcion: [],
+        flags: [],
+        estadoRespuesta: 'respondida'
+      }],
+      autoCalificableOmr: true,
+      alignmentConfirmed: false,
+      advertencias: [],
+      calidadPagina: 0.9,
+      estadoAnalisis: 'ok',
+      motivosRevision: [],
+      templateVersionDetectada: 4,
+      confianzaPromedioPagina: 0.98,
+      ratioAmbiguas: 0,
+      engineVersion: 'omr-cv',
+      geomQuality: 0.9,
+      photoQuality: 0.9,
+      decisionPolicy: 'conservadora_v2'
+    } as unknown as ResultadoOmr;
+
+    const protegido = aplicarAbstencionPorDesalineacionOmr(resultado);
+    expect(protegido).toMatchObject({
+      autoCalificableOmr: false,
+      estadoAnalisis: 'requiere_revision',
+      alignmentConfirmed: false,
+      respuestasDetectadas: [{ opcion: null, estadoRespuesta: 'ambigua' }],
+      motivosRevision: expect.arrayContaining([
+        'No se confirmó la alineación de los contornos OMR; se requiere revisión manual'
+      ])
+    });
+  });
 });
 
 describe('doble marca y evidencia cromática', () => {
@@ -798,7 +835,8 @@ describe('analizarOmr', () => {
     expect(resultado.respuestasDetectadas).toHaveLength(1);
     expect(resultado.pageOrientationDetermined).toBe(false);
     expect(resultado.estadoAnalisis).toBe('requiere_revision');
-    expect(resultado.respuestasDetectadas[0].opcion).toBeNull();
+    expect(resultado.respuestasDetectadas[0].opcion).toBe('D');
+    expect(resultado.autoCalificableOmr).toBe(false);
     expect(resultado.respuestasDetectadas[0].scoresPorOpcion[0]).toMatchObject({
       opcion: 'D',
       estadoMarca: 'marcada',
@@ -806,7 +844,7 @@ describe('analizarOmr', () => {
     });
     expect(resultado.respuestasDetectadas[0].scoresPorOpcion.find(({ opcion }) => opcion === 'A')?.estadoMarca)
       .toBe('parcial');
-    expect(resultado.respuestasDetectadas[0].flags).toContain('parcial_detectada');
+    expect(resultado.respuestasDetectadas[0].flags).not.toContain('parcial_detectada');
   }, 300_000);
 
   it('retiene evidencia de una X centrada y se abstiene si la orientación no es verificable', async () => {
