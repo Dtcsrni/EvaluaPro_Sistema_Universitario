@@ -67,6 +67,13 @@ Usar solo cuando el alcance lo pida:
 
 La skill de flujo completo selecciona solo las etapas necesarias; no carga todas por defecto. Cada una respeta EvaluaPro como fuente de verdad y no autoriza mutaciones externas adicionales.
 
+## Skills repo-local para Classroom y listas académicas
+
+- `classroom-assignment-grading`: verifica consignas, rúbricas, entregas, retroalimentación, borradores y devoluciones.
+- `evaluapro-lista-academica`: solicita los insumos de una materia y concilia la lista oficial con Classroom; cuando el docente lo indica, edita el Excel mediante Edge y verifica las celdas guardadas.
+
+Estas skills registran las preferencias del flujo docente y no amplían por sí mismas el alcance autorizado para calificar, devolver o editar una lista.
+
 ## Checklist retomable
 - `[x]` Caveman integrado en repo.
 - `[x]` Politica skills/MCP versionada.
