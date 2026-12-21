@@ -13,6 +13,6 @@ Carga solo la etapa pendiente:
 - `evaluapro-exam-batch-qa`: plantilla, preview, lote, PDF/ZIP y validación imprimible.
 - Si el runtime no está verificado, `evaluapro-local-session-readiness`; una consulta de historial usa `evaluapro-exam-query`.
 
-Cada etapa entrega evidencia reutilizable: fuentes→temas→IDs/versiones→hash de blueprint/plantilla/padrón→lote y hashes. Resume desde la última etapa verificada; invalida solo lo que dependa de una entrada cambiada. No asignes alumnos por lectura dudosa de una imagen. Detente ante cobertura, clave, padrón o geometría sin verificar. Preparar no autoriza publicar reactivos, generar, imprimir ni calificar.
+Cada etapa entrega evidencia reutilizable: fuentes→temas→IDs/versiones→hash de blueprint/plantilla/padrón→lote y hashes. Para el layout, maximiza preguntas sin perder legibilidad: redacta de forma concisa y variada, y reduce tipografía hasta el menor tamaño claramente legible a escala real de impresión. Resume desde la última etapa verificada; invalida solo lo que dependa de una entrada cambiada. No asignes alumnos por lectura dudosa de una imagen. Detente ante cobertura, clave, padrón o geometría sin verificar. Preparar no autoriza publicar reactivos, generar, imprimir ni calificar.
 
 Si el padrón viene de imágenes, lee [conciliación de padrón](references/roster.md). Para Global, comprueba cobertura aprobada y que la plantilla sea realmente Global; ni el nombre del examen ni una columna de lista lo acreditan.

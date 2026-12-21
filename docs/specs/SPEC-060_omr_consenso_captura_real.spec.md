@@ -1,8 +1,8 @@
 ---
 id: SPEC-060
 titulo: Consenso robusto y calibracion de deteccion OMR para capturas reales
-version: 1.1.1
-fecha: 2026-09-19
+version: 1.1.2
+fecha: 2026-12-21
 autor: EvaluaPro Team
 modulo: modulo_escaneo_omr
 estado: approved
@@ -56,7 +56,9 @@ no resoluble, y no debe consultar la clave de respuestas.
 - **REQ-009:** Una señal débil que no distingue de forma suficiente tinta
   seleccionada del contorno impreso no puede emitirse como opción calificable.
   Debe conservarse como ambigua para revisión, y una página esencialmente vacía
-  no debe adquirir letras por rescates de baja señal.
+  no debe adquirir letras por rescates de baja señal. En un rescate de marca
+  única, otra opción parcial con score igual o mayor invalida la unicidad y
+  obliga a abstenerse.
 
 ## Criterios de Aceptación
 
@@ -79,6 +81,9 @@ no resoluble, y no debe consultar la clave de respuestas.
 7. Una regresión de hoja vacía bajo remuestreo y compresión no devuelve opciones
    calificables por artefactos del contorno; las marcas sintéticas con evidencia
    sólida continúan detectándose y los intentos débiles quedan sin letra.
+8. Una candidata marcada con evidencia suficiente se rechaza cuando una opción
+   parcial competidora tiene score igual o mayor; una competidora parcial con
+   score menor no bloquea una candidata que satisface los umbrales actuales.
 
 ## Matriz de Trazabilidad
 
@@ -92,4 +97,4 @@ no resoluble, y no debe consultar la clave de respuestas.
 | REQ-006 | Politica v2 en resultado OMR | `apps/backend/tests/omr.consenso.robusto.test.ts` | Completado |
 | REQ-007 | Pruebas OMR y typecheck | `npm -C apps/backend run test -- ... --run`, `npm -C apps/backend run typecheck` | Completado |
 | REQ-008 | Regresion del lote fotografico global y QR contra PDF preimpresion | `omr_samples_tv4_pilot_real` y validador real | Pendiente |
-| REQ-009 | Abstencion ante evidencia débil del contorno impreso | `apps/backend/tests/pdf.layout.visual.guard.test.ts`, `apps/backend/tests/omr.estado-respuesta.test.ts` | Fallo reproducido; corrección y regresión pendientes |
+| REQ-009 | Abstencion ante evidencia débil del contorno impreso y competencia parcial | `apps/backend/tests/pdf.layout.visual.guard.test.ts`, `apps/backend/tests/omr.consenso.robusto.test.ts` | Completado: caso unitario y replay visual pasan |

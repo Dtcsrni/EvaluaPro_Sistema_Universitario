@@ -897,7 +897,15 @@ export function seleccionarMarcaUnicaConEvidenciaSuficiente(
     item.centroidOffsetRatio <= 0.5 &&
     item.markConfidence >= 0.2
   );
-  return candidatas.length === 1 ? candidatas[0] ?? null : null;
+  if (candidatas.length !== 1) return null;
+  const candidata = candidatas[0];
+  if (!candidata) return null;
+  const parcialCompetidoraIgualOSuperior = scores.some((item) =>
+    item.opcion !== candidata.opcion &&
+    item.estadoMarca === 'parcial' &&
+    item.score >= candidata.score
+  );
+  return parcialCompetidoraIgualOSuperior ? null : candidata;
 }
 
 /** Dos burbujas marcadas con núcleo independiente invalidan la respuesta aunque una ruta de rescate proponga una letra. */

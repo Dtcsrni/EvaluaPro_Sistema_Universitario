@@ -292,6 +292,7 @@
     },
     "docs": {
       "paths": [
+        ".agents/skills/**",
         "docs/**",
         "scripts/api/RESOURCE_LIFECYCLE.md",
         "scripts/sdd-audit.mjs",

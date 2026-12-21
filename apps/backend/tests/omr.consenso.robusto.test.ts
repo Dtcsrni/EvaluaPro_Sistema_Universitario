@@ -38,6 +38,7 @@ import {
   debeEjecutarPaseAltaResolucionGeometriaLocalOmr,
   aplicarAbstencionPorOrientacionOmr,
   fusionarResultadosOmr,
+  seleccionarMarcaUnicaConEvidenciaSuficiente,
   type RespuestaDetectadaOmr,
   type ResultadoOmr,
   type ScoreOpcionOmr
@@ -961,6 +962,28 @@ describe('consenso OMR v2', () => {
       { ...mapa, preguntas: [{ ...mapa.preguntas[0]!, numeroPregunta: 19 }] }
     );
     expect(noRecuperada.respuestasDetectadas[0].opcion).toBeNull();
+  });
+
+  it('se abstiene si una marca parcial competidora supera la evidencia de la marca candidata', () => {
+    const crearScore = (opcion: ScoreOpcionOmr['opcion'], overrides: Partial<ScoreOpcionOmr> = {}): ScoreOpcionOmr => ({
+      opcion, score: 0, fillRatioCore: 0, fillRatioRing: 0, fillDelta: 0, contraste: 0,
+      radialMassRatio: 0, centroidOffsetRatio: 0.3, centerDarknessDelta: 0, centerMean: 245,
+      softCoreContrast: 0, softCentroidOffsetRatio: 1, ringMean: 245, outerMean: 245,
+      nucleusFillRatio: 0, nucleusDarknessDelta: 0, strokeLeakPenalty: 0,
+      shapeCompactness: 0, markConfidence: 0, estadoMarca: 'no_marcada', ...overrides
+    });
+    const marcada = crearScore('E', {
+      score: 0.204, fillRatioCore: 0.188, contraste: 0.181, shapeCompactness: 0.545,
+      centroidOffsetRatio: 0.351, markConfidence: 0.456, estadoMarca: 'marcada'
+    });
+    const parcialMasFuerte = crearScore('A', {
+      score: 0.325, fillRatioCore: 0.188, contraste: 0.276, shapeCompactness: 0.393,
+      centroidOffsetRatio: 0.272, markConfidence: 0.644, estadoMarca: 'parcial'
+    });
+    const parcialMasDebil = { ...parcialMasFuerte, score: 0.12 };
+
+    expect(seleccionarMarcaUnicaConEvidenciaSuficiente([marcada, parcialMasFuerte])).toBeNull();
+    expect(seleccionarMarcaUnicaConEvidenciaSuficiente([marcada, parcialMasDebil])).toEqual(marcada);
   });
 
   it('acepta escala alterna solo con acuerdo fuerte de la candidata homografica', () => {

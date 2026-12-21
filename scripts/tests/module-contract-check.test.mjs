@@ -139,14 +139,18 @@ test('la base vigente registra todos los módulos, sin ciclos ni modelos huérfa
 test('el contrato PDF conserva el historial y versiona de forma incompatible los cambios posteriores a Zod 4', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'docs/contracts/module-contracts.v2.json'), 'utf8'));
   const pdf = manifest.modules.find((item) => item.id === 'modulo_generacion_pdf');
-  assert.equal(pdf.contractVersion, '6.0.0');
-  assert.deepEqual(pdf.publicApiHistory.map((snapshot) => snapshot.version), ['1.0.0', '1.1.0', '2.0.0', '3.0.0', '4.0.0', '5.0.0', '6.0.0']);
-  assert.equal(pdf.compositionApiHistory.at(-2).version, '5.0.0');
-  assert.equal(pdf.compositionApiHistory.at(-1).version, '6.0.0');
+  assert.equal(pdf.contractVersion, '6.1.0');
+  assert.deepEqual(pdf.publicApiHistory.map((snapshot) => snapshot.version), ['1.0.0', '1.1.0', '2.0.0', '3.0.0', '4.0.0', '5.0.0', '6.0.0', '6.1.0']);
+  assert.equal(pdf.compositionApiHistory.at(-2).version, '6.0.0');
+  assert.equal(pdf.compositionApiHistory.at(-1).version, '6.1.0');
   assert.match(
     pdf.publicApiHistory.at(-1).exports.find((item) => item.name === 'ResumenQrExamen')?.signature ?? '',
     /loteId\?: string/,
     'el contrato expone el loteId que devuelve el parser QR'
+  );
+  assert.equal(
+    pdf.publicApiHistory.at(-1).exports.find((item) => item.name === 'coincideQrRegistradoExacto')?.signature,
+    '(textoLeido: string, textoEsperado: string) => boolean'
   );
   const expectedZod4Signature = 'z.ZodOptional<z.ZodObject<{}, z.core.$strict>>';
   const currentPdfApi = readCurrentPublicApis({ root: process.cwd() }).modulo_generacion_pdf;

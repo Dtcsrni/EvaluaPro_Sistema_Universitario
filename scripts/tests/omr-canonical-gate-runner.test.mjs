@@ -23,6 +23,16 @@ test('runner OMR resuelve el piloto real de la plantilla canónica', () => {
   assert.equal(tieneCapturasPiloto({ capturas: [{ captureId: 'pilot-001' }] }), true);
 });
 
+test('el gate extendido ejecuta el validador requerido y publica su artefacto real', async () => {
+  const packageJson = JSON.parse(await fs.readFile(path.join(repoRoot, 'package.json'), 'utf8'));
+  const pipeline = JSON.parse(await fs.readFile(path.join(repoRoot, 'ci/pipeline.matrix.json'), 'utf8'));
+  const gate = pipeline.stages.find((item) => item.name === 'omr-tv-extended-gate');
+
+  assert.deepEqual(gate?.commands, ['npm run test:omr:canonical:gate:required']);
+  assert.deepEqual(gate?.artifacts, [resolveConfig().wrapperReport]);
+  assert.equal(packageJson.scripts['test:omr:canonical:gate:required'], 'node scripts/testing/run-omr-canonical-gate.mjs');
+});
+
 test('el corpus de CI usa exclusivamente la versión canónica de plantilla vigente', async () => {
   const datasetRoot = path.join(repoRoot, 'omr_samples_tv4');
   const manifest = JSON.parse(await fs.readFile(path.join(datasetRoot, 'manifest.json'), 'utf8'));

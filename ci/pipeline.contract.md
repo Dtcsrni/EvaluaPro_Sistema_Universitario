@@ -106,8 +106,8 @@ Policy:
 - Output: `reports/qa/latest/dataset-prodlike.json`
 
 ### omr-tv-extended-gate
-- Command: `npm run test:omr:tv:gate:ci`
-- Output: `reports/qa/latest/omr-tv-gate-wrapper.json`
+- Command: `npm run test:omr:canonical:gate:required`
+- Output: `reports/qa/latest/omr-canonical-gate-wrapper.json`
 
 ### docente-alumno-e2e-check
 - Command: `npm run test:e2e:docente-alumno:ci`

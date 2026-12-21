@@ -43,6 +43,11 @@ test('rechaza una revisión vacía, conflictos y archivos sin clasificar', () =>
   assert.throws(() => plan(['ruta-desconocida.xyz']), /clasificar/);
 });
 
+test('clasifica las skills del agente como documentación revisable', () => {
+  const result = plan(['.agents/skills/evaluapro-exam-grading/SKILL.md']);
+  assert.ok(result.additionalReview.includes('npm run docs:check'));
+});
+
 test('un cambio del panel ejecuta los controles de actualización y empaquetado', () => {
   const { checks } = plan(['scripts/dashboard.html']);
   for (const task of ['test:release:integrity', 'test:wix:policy', 'test:installer-hub:contract', 'test:update', 'test:dashboard:refresh']) {
