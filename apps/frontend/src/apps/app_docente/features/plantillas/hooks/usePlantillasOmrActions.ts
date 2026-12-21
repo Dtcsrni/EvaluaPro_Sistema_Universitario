@@ -5,7 +5,7 @@
  * Limites: Mantener dependencia unidireccional: hooks -> services -> clienteApi.
  */
 import { useCallback } from 'react';
-import { accionToastSesionParaError } from '../../../../../servicios_api/clienteComun';
+import { accionToastSesionParaError, errorRemotoDesdeRespuesta } from '../../../../../servicios_api/clienteComun';
 import { obtenerTokenDocente } from '../../../../../servicios_api/clienteApi';
 import { emitToast } from '../../../../../ui/toast/toastBus';
 import { OMR_CANONICAL_DISPLAY_LABEL } from '../../../../../ui/version/versionInfo';
@@ -66,8 +66,7 @@ async function fetchApiAutenticado(url: string, init: RequestInit = {}) {
     }
   }
   if (!response.ok) {
-    const payload = await response.json().catch(() => null) as { mensaje?: string; error?: { mensaje?: string; message?: string } } | null;
-    throw new Error(payload?.error?.mensaje || payload?.error?.message || payload?.mensaje || `HTTP ${response.status}`);
+    throw await errorRemotoDesdeRespuesta(response);
   }
   return response;
 }
@@ -109,7 +108,7 @@ async function descargarArchivoProtegido(url: string, fileName: string) {
       });
     }
   }
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  if (!response.ok) throw await errorRemotoDesdeRespuesta(response);
   const blob = await response.blob();
   const href = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -508,7 +507,8 @@ export function usePlantillasOmrActions({
                 ...(args.finalIdentity ? { finalIdentity: args.finalIdentity } : {}),
                 ...(args.finalResponses ? { finalResponses: args.finalResponses } : {}),
                 ...(args.overrides ? { overrides: args.overrides } : {})
-              }
+              },
+          ingestion ? { timeoutMs: 600_000, retry: { intentos: 0 } } : undefined
         );
         setJobOmr(payload.job);
       } finally {

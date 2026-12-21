@@ -553,6 +553,43 @@ describe('referencia global de página OMR', () => {
     expect(Math.abs(detectado.y - esperado.y)).toBeLessThanOrEqual(3);
   });
 
+  it('conserva la orientación QR cuando falta el fiducial direccional opcional', () => {
+    const textoQr = 'EXAMEN:QR-ORIENTACION-SIN-FIDUCIAL:P1:TV4';
+    const captura = crearCapturaConQrEsperado(textoQr, 0);
+    const escala = 3;
+    const qrTop = (ALTO_CARTA - captura.qrGeometry.y - captura.qrGeometry.size) * escala;
+    const qrLeft = captura.qrGeometry.x * escala;
+    const qrSize = captura.qrGeometry.size * escala;
+    const qr = {
+      data: textoQr,
+      location: {
+        topLeftCorner: { x: qrLeft, y: qrTop },
+        topRightCorner: { x: qrLeft + qrSize, y: qrTop },
+        bottomRightCorner: { x: qrLeft + qrSize, y: qrTop + qrSize },
+        bottomLeftCorner: { x: qrLeft, y: qrTop + qrSize }
+      },
+      calidadGeometrica: 0.95
+    };
+    const resultado = obtenerTransformacion(captura.gray, captura.width, captura.height, [], qr, {
+      margenMm: 10,
+      qrSizePts: captura.qrGeometry.size,
+      qrGeometry: captura.qrGeometry,
+      anchoCarta: ANCHO_CARTA,
+      altoCarta: ALTO_CARTA,
+      mmAPuntos: MM_A_PUNTOS,
+      marcasPagina: {
+        tipo: 'cuadrados',
+        size: 5.8 * MM_A_PUNTOS,
+        orientacion: { esquina: 'tl', tipo: 'centro_vacio', radio: 1.2 * MM_A_PUNTOS }
+      }
+    });
+
+    expect(resultado.tipo).toBe('homografia');
+    expect(resultado.referenciaPagina.orientacionDeterminada).toBe(true);
+    expect(resultado.referenciaPagina.fuenteOrientacion).toBe('qr');
+    expect(resultado.referenciaPagina.orientacionGrados).toBe(0);
+  });
+
   it('reconstruye para orientación el QR con el nivel de corrección persistido en el mapa', () => {
     const textoQr = `EXAMEN:TEST-PAGE:P1:TV4:${'A'.repeat(140)}`;
     const captura = crearCapturaConQrEsperado(textoQr, 0, true, textoQr, 'Q');

@@ -1,0 +1,98 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "api-local-auth-2026-10-23",
+  "status": "final",
+  "generatedAt": "2026-10-23T16:49:25Z",
+  "validationProfile": "quick",
+  "agent": { "name": "Codex", "version": "unknown", "provider": "OpenAI", "kind": "assistant", "channel": "desktop" },
+  "request": { "summary": "Implementar un puente local de autorización para reutilizar una credencial API segura sin extraer tokens del navegador." },
+  "objective": "Completar en el checkout canónico de EvaluaPro el consentimiento API local, permisos mínimos, renovación segura y revocación desde cliente/UI.",
+  "scope": [
+    "Solicitud PKCE y aprobación explícita desde Cuenta",
+    "JWT de 15 minutos y credenciales renovables hasheadas en servidor",
+    "Almacén Windows Credential Manager y CLI de sesión API",
+    "Scopes, RBAC, revocación, migración SQLite y contrato OpenAPI"
+  ],
+  "constraints": [
+    "No leer localStorage, cookies, perfiles ni memoria del navegador",
+    "No incluir secretos en comandos, archivos planos, telemetría ni salida de consola",
+    "No aplicar migración a la base runtime ni desplegar/instalar",
+    "Mantener las rutas de API y el RBAC vigentes como fuente de permisos"
+  ],
+  "actions": [
+    { "type": "implementation", "summary": "Implementados backend, SDK/CLI, almacén local y UI de consentimiento; el reintento de intercambio recupera la misma credencial durante 60 s usando el mismo verifier PKCE.", "timestamp": "2026-10-23T16:49:25Z", "status": "ok" },
+    { "type": "validation", "summary": "Pruebas focalizadas, TypeScript directo, lint, WCAG, contrato API y contrato nativo ejecutados; runtime Credential Manager y despliegue quedan sin validar.", "timestamp": "2026-10-23T16:49:25Z", "status": "ok" }
+  ],
+  "files": {
+    "read": [
+      "AGENTS.md", "docs/IA_TRAZABILIDAD_AGENTES.md", "docs/POLITICA_SDD.md", "scripts/api/README.md",
+      "apps/backend/src/modulos/modulo_autenticacion/middlewareAutenticacion.ts",
+      "apps/backend/src/modulos/modulo_autenticacion/middlewarePermisos.ts",
+      "apps/frontend/src/apps/app_docente/SeccionCuenta.tsx",
+      "apps/frontend/src/servicios_api/clienteApi.ts"
+    ],
+    "changed": [
+      "docs/specs/SPEC-103_puente_api_local_seguro.spec.md",
+      "apps/backend/prisma/schema.prisma",
+      "apps/backend/src/infraestructura/baseDatos/sqlite.ts",
+      "apps/backend/src/modulos/modulo_autenticacion/controladorApiDelegado.ts",
+      "apps/backend/src/modulos/modulo_autenticacion/middlewareAutenticacion.ts",
+      "apps/backend/src/modulos/modulo_autenticacion/middlewarePermisos.ts",
+      "apps/backend/src/modulos/modulo_autenticacion/rutasAutenticacion.ts",
+      "apps/backend/src/modulos/modulo_autenticacion/servicioApiDelegado.ts",
+      "apps/backend/src/modulos/modulo_autenticacion/servicioTokens.ts",
+      "apps/backend/src/modulos/modulo_autenticacion/validacionesApiDelegado.ts",
+      "apps/backend/tests/autenticacionApiDelegado.test.ts",
+      "apps/backend/tests/autenticacionServicios.test.ts",
+      "apps/frontend/src/apps/app_docente/GestionApiLocal.tsx",
+      "apps/frontend/src/apps/app_docente/SeccionCuenta.tsx",
+      "apps/frontend/tests/gestionApiLocal.test.tsx",
+      "scripts/api/credential-manager.ps1",
+      "scripts/api/credential-store.windows.mjs",
+      "scripts/api/evaluapro-client.mjs",
+      "scripts/api/sesion-local.mjs",
+      "scripts/api/README.md",
+      "scripts/api/openapi.json",
+      "scripts/api/CRUD_CATALOG.md",
+      "scripts/api/RESOURCE_LIFECYCLE.md",
+      "scripts/migrate-api-local-credentials-sqlite.mjs",
+      "scripts/tests/migrate-api-local-credentials-sqlite.test.mjs",
+      "scripts/tests/evaluapro-client.test.mjs",
+      "scripts/tests/native-startup.contract.test.mjs",
+      "scripts/tests/installer-hub-contract.test.mjs",
+      "scripts/build-msi.ps1",
+      "scripts/installer-burn/modules/InstallerHubPayload.psm1",
+      "package.json"
+    ],
+    "artifacts": ["docs/handoff/sesiones/2026-10-23/api-local-auth-2026-10-23.json", "docs/handoff/sesiones/2026-10-23/api-local-auth-2026-10-23.md"]
+  },
+  "commands": [
+    { "name": "Cliente API y migración SQLite", "command": "node --test scripts/tests/evaluapro-client.test.mjs scripts/tests/migrate-api-local-credentials-sqlite.test.mjs", "status": "ok", "exitCode": 0, "durationMs": 528, "resultSummary": "45/45 pruebas pasaron; incluye recuperación de intercambio, renovación concurrente e idempotencia de migración." },
+    { "name": "Autenticación delegada backend", "command": "npm run test -- tests/autenticacionServicios.test.ts tests/autenticacionApiDelegado.test.ts (apps/backend)", "status": "ok", "exitCode": 0, "durationMs": 2970, "resultSummary": "7 pruebas pasaron para PKCE, scopes, permisos efectivos y revocación propia." },
+    { "name": "UI Cuenta", "command": "npm run test -- tests/seccionCuenta.test.tsx tests/gestionApiLocal.test.tsx (apps/frontend)", "status": "ok", "exitCode": 0, "durationMs": 23550, "resultSummary": "20 pruebas pasaron." },
+    { "name": "TypeScript backend", "command": "npx tsc --noEmit --project tsconfig.json --pretty false (apps/backend)", "status": "ok", "exitCode": 0, "durationMs": 21300, "resultSummary": "TypeScript sin errores." },
+    { "name": "Contrato API", "command": "npm run api:contract:check", "status": "ok", "exitCode": 0, "durationMs": 9217, "resultSummary": "OpenAPI sincronizado: 260 rutas y 297 operaciones; 80/80 modelos con ciclo de vida; 2 pruebas pasaron." },
+    { "name": "Contrato de migración nativa", "command": "node --test scripts/tests/native-startup.contract.test.mjs", "status": "ok", "exitCode": 0, "durationMs": 700, "resultSummary": "6/6 pruebas pasaron; payload y arranque incluyen la migración." },
+    { "name": "Typecheck wrapper backend", "command": "npm run typecheck (apps/backend)", "status": "falla", "exitCode": 1, "durationMs": 0, "resultSummary": "Prisma generate falló EPERM al intentar unlink node_modules/.prisma/client/default.js; tsc directo pasó." },
+    { "name": "Auditoría SDD global", "command": "npm run sdd:audit", "status": "falla", "exitCode": 1, "durationMs": 3600, "resultSummary": "SPEC-103 es válida; la auditoría global falla por SPEC-100_barajeo-y-diversidad-de-examenes.spec.md sin YAML frontmatter." },
+    { "name": "Contrato amplio Installer Hub", "command": "node --test scripts/tests/native-startup.contract.test.mjs scripts/tests/installer-hub-contract.test.mjs", "status": "falla", "exitCode": 1, "durationMs": 32210, "resultSummary": "El lote contiene fallos en pruebas preexistentes no relacionadas; el contrato nativo aislado (6/6) y la aserción específica de migración del payload (1/1) pasan." }
+  ],
+  "decisions": [
+    "La CLI crea el código PKCE; la GUI solo muestra solicitud/permisos y aprobación, sin entregar secretos al frontend.",
+    "Se conserva el refresh secret estable y revocable; se almacena en Windows Credential Manager y se reintenta el intercambio solo con el mismo verifier durante 60 segundos.",
+    "El token JWT dura 15 minutos, queda en memoria y se renueva mediante API; la autorización por scope se intersecta con roles vigentes.",
+    "La revocación de autoservicio permite al token delegado revocar únicamente su propia credencial.",
+    "Se usa 127.0.0.1:4000 como endpoint API local predeterminado; EVALUAPRO_URL permite cambiarlo."
+  ],
+  "assumptions": ["La UI/API se construirán y desplegarán por el flujo normal antes de usar la nueva pantalla; esta sesión no migró runtime ni instaló una versión.", "Windows Credential Manager nativo no se escribió durante la validación para evitar crear credenciales de prueba en la cuenta del usuario."],
+  "risks": [
+    "No se hizo prueba de extremo a extremo con una sesión docente real ni lectura/escritura nativa de Windows Credential Manager.",
+    "No se ejecutó la migración sobre la base de runtime ni se desplegó la aplicación.",
+    "El typecheck wrapper de Prisma falla por EPERM en un archivo generado ocupado; el tsc directo pasa.",
+    "La auditoría SDD global está bloqueada por el frontmatter inválido preexistente de SPEC-100.",
+    "El lote amplio de Installer Hub tiene fallos ajenos; la cobertura específica del payload/migración pasó.",
+    "Git status no pudo obtenerse en este checkout debido a un error de worktree/fsmonitor."
+  ],
+  "nextStep": "Construir/reiniciar EvaluaPro con estos cambios y ejecutar autorización local desde CLI + UI, confirmando el consentimiento y validando Credential Manager/revocación en el runtime; aplicar la migración solo mediante el ciclo de despliegue autorizado.",
+  "completion": { "isComplete": true, "pendingFields": [] }
+}

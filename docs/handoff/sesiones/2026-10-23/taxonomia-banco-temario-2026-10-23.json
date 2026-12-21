@@ -1,0 +1,125 @@
+# Handoff IA - Sesion
+
+- traceSchemaVersion: 1.0.0
+- sessionId: taxonomia-banco-temario-2026-10-23
+- parentSessionId: -
+- status: final
+- generatedAt: 2026-10-23T16:18:44.897Z
+- validationProfile: quick
+
+## Agente
+- name: Codex
+- version: unknown
+- provider: OpenAI
+- kind: assistant
+- channel: desktop
+
+## Solicitud
+- Completar categorías y temas del banco, su vínculo opcional al temario y la recategorización masiva con reemplazo por periodo.
+
+## Objetivo
+- Cerrar taxonomía del banco y asociaciones nivel 1/2 con validación, migración, API/UI, auditoría e idempotencia para movimientos masivos.
+
+## Alcance
+- Modelo Prisma y migración SQLite aditiva
+- Validación de vínculos categoría-temario y tema-temario
+- Gestión UI de categorías y temas
+- Recategorización masiva de reactivos
+- Contratos API y empaquetado de migración
+- Pruebas focalizadas y traza
+
+## Restricciones
+- Una categoría por tema
+- Categoría vinculable a nivel 1; tema a nivel 2 del mismo periodo y jerarquía
+- Reemplazo masivo limitado al periodo y requiere confirmarReemplazo, UUID idempotente y auditoría
+- No se ejecutó migración sobre la base de runtime ni se desplegó la aplicación
+
+## Acciones
+- [ok] implementation: Implementados taxonomía y vínculos opcionales, migración preservadora, controles de lote, UI, contratos y cobertura focalizada. (2026-10-23T16:18:44.897Z)
+
+## Archivos leidos
+- AGENTS.md
+- docs/specs/SPEC-102_taxonomia_banco_temario.spec.md
+- apps/backend/prisma/schema.prisma
+- apps/backend/src/modulos/modulo_banco_preguntas/controladorBancoPreguntas.ts
+- apps/frontend/src/apps/app_docente/features/banco/components/BancoGestionTemas.tsx
+- scripts/tests/native-startup.contract.test.mjs
+
+## Archivos cambiados
+- apps/backend/prisma/schema.prisma
+- apps/backend/src/infraestructura/baseDatos/sqlite.ts
+- apps/backend/src/modulos/modulo_banco_preguntas/controladorBancoPreguntas.ts
+- apps/backend/src/modulos/modulo_banco_preguntas/validacionesBancoPreguntas.ts
+- apps/backend/tests/bancoPreguntas.controlador.test.ts
+- apps/frontend/src/apps/app_docente/SeccionBanco.tsx
+- apps/frontend/src/apps/app_docente/tipos.ts
+- apps/frontend/src/apps/app_docente/features/banco/components/BancoAjustePreguntas.tsx
+- apps/frontend/src/apps/app_docente/features/banco/components/BancoGestionTemas.tsx
+- apps/frontend/tests/bancoGestionTemas.test.tsx
+- scripts/migrate-banco-taxonomia-temario-sqlite.mjs
+- scripts/tests/migrate-banco-taxonomia-temario-sqlite.test.mjs
+- scripts/build-msi.ps1
+- scripts/installer-burn/modules/InstallerHubPayload.psm1
+- scripts/tests/native-startup.contract.test.mjs
+- scripts/api/openapi.json
+- scripts/api/RESOURCE_LIFECYCLE.md
+- package.json
+- docs/specs/SPEC-102_taxonomia_banco_temario.spec.md
+
+## Validacion ejecutada
+- frontend_lint: `npm run lint (apps/frontend)` -> ok (exitCode=0, duracionMs=15879)
+  resultado: ESLint sin errores.
+- frontend_test: `npm run test -- tests/bancoGestionTemas.test.tsx (apps/frontend)` -> ok (exitCode=0, duracionMs=3105)
+  resultado: 2 pruebas pasaron.
+- frontend_typecheck: `npm run typecheck (apps/frontend)` -> ok (exitCode=0, duracionMs=12423)
+  resultado: TypeScript sin errores.
+- backend_controller_test: `npm run test -- tests/bancoPreguntas.controlador.test.ts (apps/backend)` -> ok (exitCode=0, duracionMs=2357)
+  resultado: 16 pruebas pasaron.
+- migration_test: `node --test scripts/tests/migrate-banco-taxonomia-temario-sqlite.test.mjs` -> ok (exitCode=0, duracionMs=943)
+  resultado: La migración conserva temas previos bajo Sin categoría; 1 prueba pasó.
+- backend_tsc: `npx tsc --noEmit --project tsconfig.json --pretty false (apps/backend)` -> ok (exitCode=0, duracionMs=14895)
+  resultado: TypeScript sin errores.
+- backend_lint: `npm run lint (apps/backend)` -> ok (exitCode=0, duracionMs=11779)
+  resultado: ESLint sin errores.
+- api_contract: `npm run api:contract:check` -> ok (exitCode=0, duracionMs=4146)
+  resultado: OpenAPI sincronizado; 252 rutas, 289 declaraciones y 79/79 modelos; 2 pruebas pasaron.
+- native_startup_contract: `node --test scripts/tests/native-startup.contract.test.mjs` -> ok (exitCode=0, duracionMs=612)
+  resultado: 6 pruebas pasaron, incluidas migraciones del runtime y payload nativo.
+- traceability_tests: `npm run test:ia:traceability` -> ok (exitCode=0, duracionMs=3621)
+  resultado: 7 pruebas pasaron.
+- handoff_tests: `npm run test:ia:handoff` -> ok (exitCode=0, duracionMs=3621)
+  resultado: 11 pruebas pasaron.
+- sdd_audit: `npm run sdd:audit` -> falla (exitCode=1, duracionMs=4034)
+  resultado: SPEC-102 válido; auditoría global detenida por SPEC-100 preexistente sin YAML frontmatter.
+- backend_typecheck_wrapper: `npm run typecheck (apps/backend)` -> falla (exitCode=1, duracionMs=0)
+  resultado: Prisma generate falló EPERM al intentar unlink node_modules/.prisma/client/default.js; tsc directo pasó.
+- installer_contract_batch: `node --test scripts/tests/native-startup.contract.test.mjs scripts/tests/installer-hub-contract.test.mjs` -> falla (exitCode=1, duracionMs=32210)
+  resultado: La prueba native-startup pasó al aislarla y corregir su ruta; el contrato amplio de Installer Hub mantiene fallos en otros casos preexistentes.
+
+## Decisiones
+- Asignar SPEC-102 para evitar colisión con SPEC-081 existente.
+- Al mover en lote, reemplazar solo asignaciones del periodo seleccionado y registrar snapshot antes/después.
+- Conservar los temas existentes en la migración bajo Sin categoría.
+
+## Supuestos
+- Sin supuestos declarados.
+
+## Riesgos abiertos
+- No se ejecutaron todos los gates globales; SPEC-100 bloquea sdd:audit por frontmatter inválido.
+- La regeneración de Prisma quedó bloqueada por un archivo ocupado aunque tsc directo pasó.
+- El checkout canónico no contiene metadatos .git accesibles, por lo que no se obtuvo diff automatizado.
+
+## Estado del arbol
+```txt
+No hay metadatos .git accesibles en la ruta canónica inspeccionada.
+```
+
+## Siguiente paso recomendado
+- Al liberar node_modules/.prisma/client/default.js, repetir npm run typecheck en backend; revisar los fallos restantes del contrato amplio Installer Hub y, por separado, decidir despliegue y ejecución de migración sobre runtime.
+
+## Artefactos generados
+- Sin artefactos generados.
+
+## Completitud semantica
+- isComplete: true
+- Sin pendientes semanticos.

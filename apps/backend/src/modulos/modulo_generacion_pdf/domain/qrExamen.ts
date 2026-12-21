@@ -72,12 +72,6 @@ function hmacCorto(valor: string, length = 24, keyId = configuracion.omrQrHmacKe
   return createHmac('sha256', secret).update(valor).digest('hex').slice(0, length).toUpperCase();
 }
 
-function hmacQrCorto(valor: string, keyId = configuracion.omrQrHmacKeyId) {
-  const secret = resolverSecretoQrPorKeyId(keyId);
-  if (!secret) throw new Error(`No hay una clave OMR configurada para firmar QR (${String(keyId ?? 'sin keyId')}).`);
-  return createHmac('sha256', secret).update(valor).digest().subarray(0, 12).toString('base64url');
-}
-
 function compararSeguroToken(esperado: string, recibido: string) {
   const a = Buffer.from(String(esperado ?? '').trim(), 'utf8');
   const b = Buffer.from(String(recibido ?? '').trim(), 'utf8');
@@ -230,7 +224,7 @@ export function construirTextoQrExamenPagina(payload: QrPayloadPagina): string {
     : `TV${templateVersion}`;
   const identidad = `EXAMEN:${folio}:P${numeroPagina}:${marcador}`;
   if (payload.compacto && !loteId && templateVersion === 4 && templateId === OMR_CANONICAL_CONTRACT_ID) {
-    return `${identidad}:S:${hmacQrCorto(identidad)}`;
+    return identidad;
   }
   const examId = normalizarToken(payload.examId);
   const variantHash = construirFirmaVariante(payload.mapaVariante);
@@ -452,10 +446,25 @@ export function extraerResumenQrExamen(textoQr?: string): ResumenQrExamen | null
     payloadSignatureMode: firmaPayload.payloadSignatureMode,
     payloadSignatureValid: firmaPayload.payloadSignatureValid,
     qrPayloadMode: firmaCorta || templateId === 'omr-inline-exam-v1' || (loteId && !compacto && !campos.has('ID') && !campos.has('VH') && !campos.has('AK') && !campos.has('K'))
+      || (!firmaPayload.payloadSignature && campos.size === 0)
       ? 'manifest-bound'
       : 'self-contained',
     questionRefs: campos.get('QV') ? campos.get('QV')!.split('.').filter(Boolean) : undefined,
     optionOrders: campos.get('OV') ? campos.get('OV')!.split('.').filter(Boolean) : undefined,
     raw: limpio
   };
+}
+
+/**
+ * Acepta QR firmados legados o identidad sin firma solo cuando coincide byte a
+ * byte con el payload registrado para el manifiesto/página esperados.
+ */
+export function coincideQrRegistradoExacto(textoLeido: string, textoEsperado: string): boolean {
+  const leido = extraerResumenQrExamen(textoLeido);
+  const esperado = extraerResumenQrExamen(textoEsperado);
+  if (!leido || !esperado || leido.raw !== esperado.raw) return false;
+  if (leido.payloadSignatureValid === false || esperado.payloadSignatureValid === false) return false;
+  if (leido.payloadSignatureValid === true && esperado.payloadSignatureValid === true) return true;
+  return leido.qrPayloadMode === 'manifest-bound' && esperado.qrPayloadMode === 'manifest-bound'
+    && !leido.payloadSignature && !esperado.payloadSignature;
 }

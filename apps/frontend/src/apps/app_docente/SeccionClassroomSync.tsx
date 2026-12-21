@@ -5,6 +5,8 @@ import { InlineMensaje } from '../../ui/ux/componentes/InlineMensaje';
 import { useConfirmDialog } from '../../ui/feedback/ConfirmDialogProvider';
 import { clienteApi } from './clienteApiDocente';
 import { mensajeDeError } from './utilidades';
+import { VisorActividadesClassroom } from './VisorActividadesClassroom';
+import type { Periodo } from './tipos';
 
 type ClassroomEstado = {
   conectado: boolean;
@@ -28,12 +30,14 @@ function validarUrlAutorizacionClassroom(valor: string | undefined): string {
 }
 
 export function SeccionClassroom({
+  periodos,
   puedeClassroomConectar,
   puedeClassroomPull,
   puedeConsultarCalificaciones,
   classroomDisponible,
   onAbrirCalificaciones
 }: {
+  periodos: Periodo[];
   puedeClassroomConectar: boolean;
   puedeClassroomPull: boolean;
   puedeConsultarCalificaciones: boolean;
@@ -229,6 +233,13 @@ export function SeccionClassroom({
           </Boton>
         ) : <InlineMensaje tipo="info">Tu cuenta no tiene permiso para consultar el módulo de Calificaciones.</InlineMensaje>}
       </div>
+
+      <VisorActividadesClassroom
+        periodos={periodos}
+        conectado={estado?.conectado === true}
+        puedeClassroomPull={puedeClassroomPull}
+        classroomDisponible={classroomDisponible}
+      />
     </section>
   );
 }

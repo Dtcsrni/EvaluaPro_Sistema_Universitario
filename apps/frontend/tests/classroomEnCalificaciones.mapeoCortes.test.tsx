@@ -31,7 +31,9 @@ describe('ClassroomEnCalificaciones: asignación de actividades a cortes', () =>
       if (path === '/evaluaciones/evidencias?periodoId=periodo-1&limite=400') return { evidencias: [] };
       if (path === '/evaluaciones/v2/classroom/cursos') return { cursos: [{ id: 'course-1', name: 'BI 23A' }] };
       if (path.includes('/alumnos?')) return { alumnosClassroom: [] };
-      if (path.includes('/actividades?')) return { actividades: [{ id: 'work-1', title: 'Proyecto', state: 'PUBLISHED', maxPoints: 100 }] };
+      if (path.includes('/actividades?')) return { actividades: [{
+        id: 'work-1', title: 'Proyecto', description: 'Analiza el caso.', topicId: 'topic-2', topicName: 'Segundo parcial', state: 'PUBLISHED', maxPoints: 100
+      }] };
       return {};
     });
     localStorage.removeItem('evaluapro.classroom.importRequest:periodo-1');

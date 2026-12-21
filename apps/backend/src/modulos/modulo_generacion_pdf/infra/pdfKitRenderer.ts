@@ -3329,11 +3329,10 @@ export class PdfKitRenderer {
       const yZonaContenidoBase = esPrimera
         ? Math.min(yFinHeaderPrimera, yCaja - separacionCabeceraContenido)
         // La primera pregunta de una continuación usa la zona izquierda junto
-        // al QR. Su panel permanece debajo del QR, en la columna derecha; así
-        // se aprovecha la franja superior sin superponer reservas.
-         : !omrEsquemaHorizontal
-           ? Math.min(yTop - 8, rectQr.y + 8, limiteContenidoContinuacion)
-           : Math.min(yTopContinuacionSeguro, limiteContenidoContinuacion);
+        // al QR. Las burbujas inline también caben en esa columna; el límite
+        // superior común respeta los fiduciales, mientras que el ancho del
+        // primer reactivo lo mantiene fuera de la reserva QR.
+        : Math.min(yTopContinuacionSeguro, limiteContenidoContinuacion);
       // En continuacion, el primer reactivo usa la izquierda del QR y su
       // panel se baja por separado; no es necesario desperdiciar toda la
       // franja superior solo por la reserva derecha.

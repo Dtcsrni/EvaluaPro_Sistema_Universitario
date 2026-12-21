@@ -53,7 +53,6 @@ export async function conectarSqliteTest() {
   if (!fs.existsSync(schemaPath)) {
     schemaPath = path.resolve(process.cwd(), 'prisma', 'schema.prisma');
   }
-
   const prismaConfigPath = path.resolve(__dirname, '..', '..', 'prisma.config.mjs');
   const cmd = `"${prismaBin}" db push --config="${prismaConfigPath}" --schema="${schemaPath}"`;
   

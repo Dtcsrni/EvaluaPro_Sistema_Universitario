@@ -1,5 +1,5 @@
 export { descargarPdfLoteUseCase } from './application/usecases/generacionPlantillas.js';
-export { extraerResumenQrExamen, type ResumenQrExamen } from './domain/qrExamen.js';
+export { extraerResumenQrExamen, coincideQrRegistradoExacto, type ResumenQrExamen } from './domain/qrExamen.js';
 export { construirFirmaClave, construirFirmaVariante } from './domain/qrExamen.js';
 export { type RecoveryBundle, type RecoveryManifest, type RecoveryQuestionSnapshot, verificarRecoveryBundle, verificarRecoveryManifest } from './domain/recoveryManifest.js';
 export { rasterizarPdfParaPreview, type OpcionesRasterizadoPdf, type PaginaPdfPreviewVisual } from './infra/rasterizadorPdfPreview.js';

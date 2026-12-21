@@ -7,12 +7,71 @@
 import { describe, expect, it } from 'vitest';
 import {
   construirRecoveryBundle,
+  construirAnswerKeyArtifact,
   construirRecoveryManifest,
   reconstruirClaveDesdeRecoveryManifest,
+  verificarAnswerKeyArtifact,
   verificarRecoveryBundle,
   verificarRecoveryManifest
 } from '../src/modulos/modulo_generacion_pdf/domain/recoveryManifest.js';
 import { construirTextoQrExamenPagina } from '../src/modulos/modulo_generacion_pdf/domain/qrExamen.js';
+
+function crearEntradaRecoveryManifest(params: { examId: string; folio: string; loteId: string }) {
+  const preguntas = [{
+    id: 'q1',
+    enunciado: 'Reactivo de prueba',
+    opciones: [
+      { texto: 'Correcta', esCorrecta: true },
+      { texto: 'Distractor 1', esCorrecta: false },
+      { texto: 'Distractor 2', esCorrecta: false },
+      { texto: 'Distractor 3', esCorrecta: false },
+      { texto: 'Distractor 4', esCorrecta: false }
+    ]
+  }];
+  const mapaVariante = {
+    ordenPreguntas: ['q1'],
+    ordenOpcionesPorPregunta: { q1: [2, 0, 4, 1, 3] }
+  };
+  const mapaOmr = {
+    margenMm: 10,
+    templateVersion: 4 as const,
+    perfilLayout: {
+      gridStepPt: 12,
+      headerHeightFirst: 100,
+      headerHeightOther: 80,
+      bottomSafePt: 30,
+      usarRellenosDecorativos: false,
+      usarEtiquetaOmrSolida: true
+    },
+    perfil: {
+      qrSize: 72,
+      qrPadding: 8,
+      qrMarginModulos: 2,
+      marcasEsquina: 'cuadrados' as const,
+      marcaCuadradoSize: 10,
+      marcaCuadradoQuietZone: 4,
+      burbujaRadio: 8,
+      burbujaPasoY: 18,
+      cajaOmrAncho: 52,
+      fiducialSize: 6
+    },
+    paginas: [{ numeroPagina: 1, preguntas: [{ numeroPregunta: 1, idPregunta: 'q1', opciones: [] }] }]
+  };
+  return {
+    examId: params.examId,
+    docenteId: 'DOC-001',
+    periodoId: 'PER-001',
+    plantillaId: 'PLA-001',
+    loteId: params.loteId,
+    folio: params.folio,
+    templateVersion: 4 as const,
+    preguntas,
+    mapaVariante,
+    mapaOmr,
+    paginas: [{ numero: 1, qrTexto: '', preguntasDel: 1, preguntasAl: 1 }],
+    pdfBytes: new Uint8Array([1, 2, 3])
+  } satisfies Parameters<typeof construirRecoveryManifest>[0];
+}
 
 describe('recovery manifests', () => {
   it('construye y verifica un manifiesto de recuperación por examen', () => {
@@ -164,6 +223,20 @@ describe('recovery manifests', () => {
     expect(manifest.answerKeySnapshot.entries.map((entry) => entry.correctLetterVisible)).toEqual(['A', 'A']);
     expect(reconstruirClaveDesdeRecoveryManifest(manifest)?.map((entry) => entry.correcta)).toEqual(['A', 'A']);
     expect(verificarRecoveryManifest(manifest)).toBe(true);
+    const artifact = construirAnswerKeyArtifact(manifest);
+    expect(artifact).toMatchObject({
+      schema: 'omr-answer-key-artifact-v1',
+      manifestHash: manifest.manifestHash,
+      answerKeySnapshotHash: manifest.answerKeySnapshot.hash,
+      sourcePdfSha256: manifest.traceability.sourcePdfSha256
+    });
+    expect(artifact.entries).toEqual(manifest.answerKeySnapshot.entries);
+    expect(artifact.questionOrder.map((entry) => entry.optionOrder)).toEqual([[1, 0, 2, 3, 4], [4, 3, 2, 1, 0]]);
+    expect(verificarAnswerKeyArtifact(artifact, manifest)).toBe(true);
+    expect(verificarAnswerKeyArtifact({
+      ...artifact,
+      entries: artifact.entries.map((entry, index) => index === 0 ? { ...entry, correctLetterVisible: 'E' } : entry)
+    }, manifest)).toBe(false);
 
     const manifestAlterado = {
       ...manifest,
@@ -178,81 +251,44 @@ describe('recovery manifests', () => {
     expect(reconstruirClaveDesdeRecoveryManifest(manifestAlterado)).toBeNull();
   });
 
+  it('rechaza manifiestos sin clave única, orden completo o vínculo al PDF', () => {
+    const input = crearEntradaRecoveryManifest({ examId: 'EXAM-INVALID', folio: 'FOLIO-INVALID', loteId: 'LOT-INVALID' });
+    const pregunta = input.preguntas[0]!;
+    expect(() => construirRecoveryManifest({
+      ...input,
+      preguntas: [{ ...pregunta, opciones: pregunta.opciones.map((option) => ({ ...option, esCorrecta: false })) }]
+    })).toThrowError(expect.objectContaining({ codigo: 'RECOVERY_MANIFEST_INCOMPLETO' }));
+    expect(() => construirRecoveryManifest({
+      ...input,
+      mapaVariante: { ...input.mapaVariante, ordenOpcionesPorPregunta: { q1: [0, 0, 2, 3, 4] } }
+    })).toThrowError(expect.objectContaining({ codigo: 'RECOVERY_MANIFEST_INCOMPLETO' }));
+    expect(() => construirRecoveryManifest({ ...input, pdfBytes: new Uint8Array() }))
+      .toThrowError(expect.objectContaining({ codigo: 'RECOVERY_MANIFEST_INCOMPLETO' }));
+  });
+
   it('construye y verifica un bundle de recuperación por lote', () => {
-    const base = {
-      version: 1 as const,
-      kind: 'exam-recovery' as const,
-      keyId: 'recovery-h1-v1',
-      generatedAt: new Date().toISOString(),
-      docenteId: 'DOC-001',
-      periodoId: 'PER-001',
-      plantillaId: 'PLA-001',
-      loteId: 'LOT-001',
-      templateVersion: 4 as const,
-      totalPaginas: 1,
-      totalPreguntas: 1,
-      variantHash: 'AAAAAAAAAAAA',
-      answerKeyHash: 'BBBBBBBBBBBB',
-      qrKeyId: 'qr-h1-v1',
-      questionBankHash: 'CCCCCCCCCCCCCCCCCCCCCCCC',
-      answerKeySnapshot: {
-        schema: 'omr-answer-key-v1' as const,
-        entries: [{
-          questionId: 'q1',
-          questionRef: 'QREF0001',
-          pageNumber: 1,
-          visibleNumber: 1,
-          correctLetterVisible: 'A',
-          correctOriginalIndex: 0
-        }],
-        hash: 'EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE'
-      },
-      traceability: {
-        schema: 'omr-recovery-trace-v1' as const,
-        contractId: 'omr-canonical-v4' as const,
-        templateVersion: 4 as const,
-        renderer: { engine: 'pdf-lib-canonical' as const, layoutVersion: 4 },
-        mapaOmrHash: 'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF',
-        questionSnapshotHash: 'GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG',
-        reconstruction: {
-          mode: 'snapshot-plus-versioned-renderer' as const,
-          ready: true as const,
-          requiredArtifacts: ['source-pdf', 'omr-map', 'question-snapshot', 'variant-map'] as const
-        }
-      },
-      mapaOmrSnapshot: {} as never,
-      pages: [],
-      questions: [
-        {
-          questionId: 'q1',
-          questionRef: 'QREF0001',
-          pageNumber: 1,
-          visibleNumber: 1,
-          variantOrder: [0, 1, 2, 3, 4],
-          correctLetterVisible: 'A',
-          enunciado: 'Uno',
-          opcionesBase: [{ index: 0, texto: 'A', esCorrecta: true }],
-          opcionesVisibles: [{ letra: 'A', originalIndex: 0, texto: 'A', esCorrecta: true }]
-        }
-      ],
-      signature: 'R1DUMMY',
-      manifestHash: 'DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD'
-    };
+    const manifest1 = construirRecoveryManifest(crearEntradaRecoveryManifest({ examId: 'EX-1', folio: 'FOLIO-1', loteId: 'LOT-001' }));
+    const manifest2 = construirRecoveryManifest(crearEntradaRecoveryManifest({ examId: 'EX-2', folio: 'FOLIO-2', loteId: 'LOT-001' }));
     const bundle = construirRecoveryBundle({
       loteId: 'LOT-001',
       docenteId: 'DOC-001',
       periodoId: 'PER-001',
       plantillaId: 'PLA-001',
       templateVersion: 4,
-      manifests: [
-        { ...base, examId: 'EX-1', folio: 'FOLIO-1' },
-        { ...base, examId: 'EX-2', folio: 'FOLIO-2' }
-      ]
+      manifests: [manifest1, manifest2]
     });
 
     expect(bundle.keyId).toBeTruthy();
     expect(bundle.totalExamenes).toBe(2);
     expect(bundle.questionBank).toHaveLength(1);
     expect(verificarRecoveryBundle(bundle)).toBe(true);
+    expect(() => construirRecoveryBundle({
+      loteId: 'LOT-001',
+      docenteId: 'DOC-001',
+      periodoId: 'PER-001',
+      plantillaId: 'PLA-001',
+      templateVersion: 4,
+      manifests: [{ ...manifest1, questions: [] }]
+    })).toThrowError(expect.objectContaining({ codigo: 'RECOVERY_BUNDLE_MANIFIESTO_INVALIDO' }));
   });
 });

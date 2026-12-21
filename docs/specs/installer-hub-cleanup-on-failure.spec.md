@@ -1,8 +1,8 @@
 ---
 id: SPEC-INSTALLER-ROLLBACK-CLEANUP
 titulo: Limpieza y Rollback Automatico ante Fallos de Instalacion
-version: 1.4.3
-fecha: 2026-10-05
+version: 1.5.0
+fecha: 2026-11-03
 autor: Codex / Agente IA
 modulo: modulo_installer_windows
 estado: approved
@@ -55,6 +55,7 @@ Si el proceso de instalacion de EvaluaPro se interrumpe, cancela o falla en cual
 - El MSI baseline proviene del EXE oficial descargado y verificado; el runner encuentra el MSI por firma binaria aunque Burn lo extraiga como `a0`; la fixture no depende del helper GUI antiguo de v1.2.3.
 - Si `System.Diagnostics.Process.ExitCode` no está disponible después de terminar un comando E2E, el runner lee `GetExitCodeProcess`; si tampoco puede obtenerlo, aborta en vez de inferir éxito.
 - En una actualización desde una versión con la app abierta, `post-install` cierra los procesos Node propios antes de modificar `.env` o expandir archivos; verifica que los PID ya no estén activos y conserva íntegros la SQLite y el marcador de upgrade.
+- Cuando OAuth estaba configurado antes de una actualización, instalación sobre una raíz existente o reparación, una pérdida de Client ID nunca termina en éxito: el proceso se detiene antes del commit del payload y no incluye el valor en logs o errores. La prueba integrada demuestra que el ID sintético permanece igual tras la promoción y reparación y que `Test-InstallerOAuthEnv` lo valida.
 
 ## Matriz de Trazabilidad
 

@@ -15,7 +15,14 @@ import { normalizarParaNombreArchivo } from '../../../../compartido/utilidades/t
 import { construirMetadataRetencion } from '../../servicioRetencionExamenes.js';
 import { generarPdfExamen } from '../../servicioGeneracionPdf.js';
 import { generarVariante } from '../../servicioVariantes.js';
-import { construirRecoveryBundle, construirRecoveryManifest, verificarRecoveryManifest } from '../../domain/recoveryManifest.js';
+import {
+  construirAnswerKeyArtifact,
+  construirRecoveryBundle,
+  construirRecoveryManifest,
+  verificarAnswerKeyArtifact,
+  verificarRecoveryBundle,
+  verificarRecoveryManifest
+} from '../../domain/recoveryManifest.js';
 import { resolverNumeroPaginasPlantilla } from '../../domain/resolverNumeroPaginasPlantilla.js';
 import { obtenerPreviewArchivadoValidado } from '../../domain/previewArchivado.js';
 import { extraerPreguntasUsadasMapaOmr, resolverOmrTemplateId } from '../../domain/templateCanonico.js';
@@ -191,7 +198,9 @@ async function generarExamenUseCaseInterno(params: {
   const resultadoPdf = await generarPdfExamen({
     titulo: plantilla.titulo,
     folio,
-    loteId,
+    // Este identificador interno se persiste para retención e historial; el
+    // QR individual queda ligado al manifiesto y no requiere firma de lote.
+    loteId: undefined,
     examId: examenGeneradoId,
     preguntas: preguntasCandidatas,
     mapaVariante,
@@ -276,6 +285,7 @@ async function generarExamenUseCaseInterno(params: {
     pdfBytes,
     layoutVersion: 4
   });
+  const answerKeyArtifact = construirAnswerKeyArtifact(recoveryManifest);
 
   const raw = await prisma.examenGenerado.create({
     data: {
@@ -298,7 +308,8 @@ async function generarExamenUseCaseInterno(params: {
       retentionStatus: 'active',
       recoveryKeyId: recoveryManifest.keyId,
       recoveryManifestHash: recoveryManifest.manifestHash,
-      recoveryManifest: JSON.stringify(recoveryManifest)
+      recoveryManifest: JSON.stringify(recoveryManifest),
+      answerKeyArtifact: JSON.stringify(answerKeyArtifact)
     }
   }).catch(async (error: unknown) => {
     if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') {
@@ -924,7 +935,8 @@ async function generarExamenesLoteUseCaseInterno(params: {
             retentionStatus: 'active',
             recoveryKeyId: preparado.recoveryManifest.keyId,
             recoveryManifestHash: preparado.recoveryManifest.manifestHash,
-            recoveryManifest: JSON.stringify(preparado.recoveryManifest)
+            recoveryManifest: JSON.stringify(preparado.recoveryManifest),
+            answerKeyArtifact: JSON.stringify(construirAnswerKeyArtifact(preparado.recoveryManifest))
           }
         });
         await tx.examenRecoveryManifest.create({
@@ -1046,6 +1058,8 @@ async function generarExamenesLoteUseCaseInterno(params: {
     throw error;
   }
 
+  let recoveryBundleIdPersistido: string | undefined;
+  let recoveryBundleHashFinal: string | undefined;
   try {
   if (recoveryManifests.length > 0) {
     const recoveryBundle = construirRecoveryBundle({
@@ -1065,13 +1079,31 @@ async function generarExamenesLoteUseCaseInterno(params: {
         metadata: JSON.stringify(recoveryBundle)
       }
     });
-    await prisma.examenGenerado.updateMany({
-      where: { docenteId: docId, loteId },
-      data: {
-        recoveryBundleId: bundlePersistido.id,
-        recoveryBundleHash: recoveryBundle.bundleHash
+    const bundleMetadata = parsearJsonPersistido<ReturnType<typeof construirRecoveryBundle>>(bundlePersistido.metadata);
+    if (
+      bundlePersistido.docenteId !== docId ||
+      bundlePersistido.bundleHash !== recoveryBundle.bundleHash ||
+      !bundleMetadata ||
+      bundleMetadata.bundleHash !== recoveryBundle.bundleHash ||
+      !verificarRecoveryBundle(bundleMetadata)
+    ) {
+      throw new ErrorAplicacion('LOTE_RECOVERY_BUNDLE_PERSISTENCIA_INVALIDA', 'El bundle de clave, orden y mapas OMR no se guardó íntegro.', 409, { loteId });
+    }
+    await prisma.$transaction(async (tx) => {
+      for (const manifest of recoveryManifests) {
+        const answerKeyArtifact = construirAnswerKeyArtifact(manifest, recoveryBundle.bundleHash);
+        await tx.examenGenerado.update({
+          where: { id: manifest.examId },
+          data: {
+            recoveryBundleId: bundlePersistido.id,
+            recoveryBundleHash: recoveryBundle.bundleHash,
+            answerKeyArtifact: JSON.stringify(answerKeyArtifact)
+          }
+        });
       }
     });
+    recoveryBundleIdPersistido = bundlePersistido.id;
+    recoveryBundleHashFinal = recoveryBundle.bundleHash;
   }
 
   let lotePdfUrl: string | undefined;
@@ -1118,8 +1150,38 @@ async function generarExamenesLoteUseCaseInterno(params: {
     });
     const examenesAntesDeCompletar = await prisma.examenGenerado.findMany({
       where: { docenteId: docId, loteId },
-      select: { estado: true }
+      select: {
+        id: true,
+        folio: true,
+        estado: true,
+        recoveryBundleId: true,
+        recoveryBundleHash: true,
+        recoveryManifestHash: true,
+        recoveryManifest: true,
+        answerKeyArtifact: true
+      }
     });
+    const manifestPorId = new Map(recoveryManifests.map((manifest) => [manifest.examId, manifest]));
+    const recoveryAssociationsValid = Boolean(
+      recoveryBundleIdPersistido &&
+      recoveryBundleHashFinal &&
+      examenesAntesDeCompletar.every((examen) => {
+        const manifestEsperado = manifestPorId.get(String(examen.id));
+        const manifestPersistido = parsearJsonPersistido<Parameters<typeof verificarRecoveryManifest>[0]>(examen.recoveryManifest);
+        const artifactPersistido = parsearJsonPersistido<ReturnType<typeof construirAnswerKeyArtifact>>(examen.answerKeyArtifact);
+        return Boolean(
+          manifestEsperado &&
+          manifestPersistido &&
+          manifestPersistido.manifestHash === manifestEsperado.manifestHash &&
+          manifestPersistido.examId === String(examen.id) &&
+          manifestPersistido.folio === String(examen.folio).toUpperCase() &&
+          examen.recoveryManifestHash === manifestEsperado.manifestHash &&
+          examen.recoveryBundleId === recoveryBundleIdPersistido &&
+          examen.recoveryBundleHash === recoveryBundleHashFinal &&
+          verificarAnswerKeyArtifact(artifactPersistido as never, manifestPersistido, recoveryBundleHashFinal)
+        );
+      })
+    );
     const registroPersistidoValido = Boolean(
       artefactoPersistido &&
       artefactoPersistido.archivadoEn === null &&
@@ -1128,7 +1190,8 @@ async function generarExamenesLoteUseCaseInterno(params: {
       Number(artefactoPersistido.totalPaginas) === resumenPdf.paginas &&
       Number(artefactoPersistido.totalExamenes) === totalAlumnos &&
       examenesAntesDeCompletar.length === totalAlumnos &&
-      examenesAntesDeCompletar.every((examen) => examen.estado === 'generando')
+      examenesAntesDeCompletar.every((examen) => examen.estado === 'generando') &&
+      recoveryAssociationsValid
     );
     if (!registroPersistidoValido) {
       throw new ErrorAplicacion('LOTE_HISTORIAL_PERSISTENCIA_INVALIDA', 'El historial del lote no coincide con los exámenes y el PDF validados.', 409, {
@@ -1165,7 +1228,8 @@ async function generarExamenesLoteUseCaseInterno(params: {
       lotePdfUrl,
       pdfSha256: resumenPdf.sha256,
       totalPaginas: resumenPdf.paginas,
-      paginasPorExamen: paginasPorExamenLote
+      paginasPorExamen: paginasPorExamenLote,
+      recoveryBundleHash: recoveryBundleHashFinal
     };
   }
 

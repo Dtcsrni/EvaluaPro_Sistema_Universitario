@@ -443,11 +443,11 @@ describe('pdf OMR canónico', () => {
     for (const [indice, pagina] of resultado.paginas.entries()) {
       const qr = String(pagina.qrTexto ?? '');
       const resumen = extraerResumenQrExamen(qr);
-      expect(qr).toContain(':S:');
+      expect(qr).not.toContain(':S:');
       expect(qr).not.toContain(':KI:');
       expect(qr).not.toContain(':AK:');
       expect(qr).not.toContain(':VH:');
-      expect(resumen?.payloadSignatureValid).toBe(true);
+      expect(resumen?.payloadSignatureValid).toBeUndefined();
       expect(resumen?.qrPayloadMode).toBe('manifest-bound');
       expect(resumen?.variantHash).toBeUndefined();
       expect(resumen?.answerKeyHash).toBeUndefined();

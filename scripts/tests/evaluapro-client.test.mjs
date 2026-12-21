@@ -132,6 +132,105 @@ test('cliente agrega /api, usa bearer y no reintenta una escritura incierta', as
   assert.equal(calls[0].options.headers.get('X-EvaluaPro-Equipo'), 'equipo-1');
 });
 
+test('puente API guarda una credencial una vez, renueva JWT en memoria y recupera 401', async () => {
+  const calls = [];
+  let intercambio = 0;
+  let refresh = 0;
+  let recurso = 0;
+  const store = crearCredentialStoreFake();
+  const client = new EvaluaproClient({ baseUrl: 'http://localhost', credentialStore: store, autoRecoverApiSession: true, fetchImpl: async (url, init = {}) => {
+    const path = new URL(url).pathname;
+    calls.push({ path, init });
+    if (path.endsWith('/api-clientes/solicitudes')) return Response.json({ solicitudId: 'solicitud-1', codigo: 'ABCDEFG2', expiraEn: new Date(Date.now() + 30_000).toISOString() }, { status: 201 });
+    if (path.endsWith('/solicitudes/intercambiar')) {
+      const intento = intercambio++;
+      if (intento === 0) return Response.json({ estado: 'pendiente' }, { status: 202 });
+      if (intento === 1) throw new Error('respuesta perdida despues del intercambio');
+      return Response.json({ estado: 'aprobada', refreshToken: 'epr_' + 'x'.repeat(43), credencialId: 'cred-1' });
+    }
+    if (path.endsWith('/api-clientes/refrescar')) return Response.json({ token: `access-${++refresh}`, permisos: ['banco:leer'] });
+    if (path.endsWith('/banco-preguntas/reactivos')) return recurso++ === 0
+      ? Response.json({ error: { mensaje: 'venció' } }, { status: 401 })
+      : Response.json({ reactivos: [] });
+    throw new Error(`Ruta inesperada ${path}`);
+  } });
+
+  const creada = await client.solicitarAutorizacionApi({ permisos: ['banco:leer'] });
+  assert.equal(creada.codigo, 'ABCDEFG2');
+  const autorizada = await creada.esperarAprobacion({ intervaloMs: 100 });
+  assert.equal(autorizada.credencialId, 'cred-1');
+  assert.equal(client.token, 'access-1');
+  assert.equal((await store.get()).refreshToken, 'epr_' + 'x'.repeat(43));
+  await client.request('/banco-preguntas/reactivos');
+  assert.equal(client.token, 'access-2');
+  assert.deepEqual(calls.filter((call) => call.path.endsWith('/banco-preguntas/reactivos')).map((call) => call.init.headers.get('Authorization')), ['Bearer access-1', 'Bearer access-2']);
+  assert.equal(calls.some((call) => call.init.headers?.get('Authorization')?.includes('epr_')), false, 'el secreto no se usa como bearer');
+  assert.equal(calls.some((call) => new URL(`http://localhost${call.path}`).search), false, 'el secreto no aparece en una URL');
+});
+
+test('renovaciones concurrentes comparten una sola solicitud y conservan el secreto renovable', async () => {
+  let refreshRequests = 0;
+  const secret = { refreshToken: 'epr_' + 's'.repeat(43), credencialId: 'cred-concurrente' };
+  const store = crearCredentialStoreFake(secret);
+  const client = new EvaluaproClient({ baseUrl: 'http://localhost', credentialStore: store, fetchImpl: async () => {
+    refreshRequests += 1;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return Response.json({ token: 'access-shared', permisos: ['banco:leer'] });
+  } });
+  await client.recuperarSesionApi();
+  refreshRequests = 0;
+  await Promise.all([client.renovarSesionApi(), client.renovarSesionApi()]);
+  assert.equal(refreshRequests, 1);
+  assert.equal(client.token, 'access-shared');
+  assert.deepEqual(await store.get(), secret);
+});
+
+test('cliente reanuda la credencial local al primer uso protegido y conserva el límite de permisos', async () => {
+  const calls = [];
+  const secret = { refreshToken: 'epr_' + 'r'.repeat(43), credencialId: 'cred-omr' };
+  const store = crearCredentialStoreFake(secret);
+  const client = new EvaluaproClient({ baseUrl: 'http://localhost', credentialStore: store, autoRecoverApiSession: true, fetchImpl: async (url, init = {}) => {
+    const path = new URL(url).pathname;
+    calls.push({ path, init });
+    if (path.endsWith('/api-clientes/refrescar')) return Response.json({ token: 'access-omr', permisos: ['omr:analizar'] });
+    if (path.endsWith('/omr/prevalidar-lote')) return Response.json({ paginas: 1 });
+    throw new Error(`Ruta inesperada ${path}`);
+  } });
+
+  await client.request('/omr/prevalidar-lote', { method: 'POST', body: { capturas: [{ nombreArchivo: 'pagina.png' }] } });
+  assert.deepEqual(calls.map((call) => call.path), ['/api/autenticacion/api-clientes/refrescar', '/api/omr/prevalidar-lote']);
+  assert.equal(calls[1].init.headers.get('Authorization'), 'Bearer access-omr');
+  assert.deepEqual(client.permissions, ['omr:analizar']);
+  assert.equal(calls.some((call) => call.init.headers.get('Authorization')?.includes(secret.refreshToken)), false);
+  assert.equal(calls.some((call) => new URL(`http://localhost${call.path}`).search), false);
+});
+
+test('el cliente usa por defecto la sesión API local guardada en Windows con fetch nativo', { skip: globalThis.process?.platform !== 'win32' }, async () => {
+  const calls = [];
+  const secret = { refreshToken: 'epr_' + 'd'.repeat(43), credencialId: 'cred-default' };
+  const store = crearCredentialStoreFake(secret);
+  const descriptorFetch = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
+  const fetchMock = async (url, init = {}) => {
+    const path = new URL(url).pathname;
+    calls.push({ path, init });
+    if (path.endsWith('/api-clientes/refrescar')) return Response.json({ token: 'access-default', permisos: ['omr:analizar'] });
+    if (path.endsWith('/omr/jobs')) return Response.json({ jobs: [] });
+    throw new Error(`Ruta inesperada ${path}`);
+  };
+  Object.defineProperty(globalThis, 'fetch', { configurable: true, writable: true, value: fetchMock });
+  try {
+    const client = new EvaluaproClient({ baseUrl: 'http://localhost', credentialStore: store });
+    await client.request('/omr/jobs');
+    assert.equal(client.token, 'access-default');
+    assert.deepEqual(calls.map(({ path }) => path), ['/api/autenticacion/api-clientes/refrescar', '/api/omr/jobs']);
+    assert.equal(calls[1].init.headers.get('Authorization'), 'Bearer access-default');
+    assert.equal(calls.some(({ init }) => init.headers.get('Authorization')?.includes(secret.refreshToken)), false);
+  } finally {
+    if (descriptorFetch) Object.defineProperty(globalThis, 'fetch', descriptorFetch);
+    else delete globalThis.fetch;
+  }
+});
+
 test('GET no marca resultado de mutación incierto y conserva requestId en errores HTTP', async () => {
   const client = new EvaluaproClient({ baseUrl: 'https://localhost' , fetchImpl: async () => new Response(JSON.stringify({
     error: { codigo: 'OMR_JOB_NO_ENCONTRADO', mensaje: 'No encontrado', requestId: 'req-1' }
@@ -750,7 +849,7 @@ test('preflight restaura automáticamente la sesión API delegada persistida sin
   assert.deepEqual(await store.get(), credential);
 });
 
-test('primer 401 protegido recupera sesión persistida y reintenta una sola vez', async () => {
+test('recupera la credencial persistida antes de una solicitud protegida y renueva después de un 401', async () => {
   const credential = { refreshToken: `epr_${'s'.repeat(43)}`, credencialId: 'cred-local-2' };
   const store = crearCredentialStoreFake(credential);
   const calls = [];
@@ -774,11 +873,12 @@ test('primer 401 protegido recupera sesión persistida y reintenta una sola vez'
 
   assert.deepEqual(data.periodos, [{ id: 'periodo-1' }]);
   assert.deepEqual(calls.map(({ path }) => path), [
+    '/api/autenticacion/api-clientes/refrescar',
     '/api/periodos',
     '/api/autenticacion/api-clientes/refrescar',
     '/api/periodos'
   ]);
-  assert.equal(calls[2].authorization, 'Bearer access-renewed');
+  assert.equal(calls[3].authorization, 'Bearer access-renewed');
 });
 
 test('preflight sin credencial local informa falta de sesión sin pedir otro código', async () => {
@@ -837,7 +937,7 @@ test('credencial revocada se elimina localmente y no entra en ciclo de reintento
 
   await assert.rejects(client.request('/periodos'), /Credencial revocada o expirada/);
 
-  assert.deepEqual(calls, ['/api/periodos', '/api/autenticacion/api-clientes/refrescar']);
+  assert.deepEqual(calls, ['/api/autenticacion/api-clientes/refrescar']);
   assert.equal(await store.get(), null);
 });
 
@@ -955,6 +1055,26 @@ test('prevalidar referencia OMR localiza el assessment coincidente sin clave de 
   assert.equal(llamada.url.pathname, '/api/omr/ingestas/prevalidar-referencia');
   assert.equal(llamada.init.body.get('assessmentIds'), JSON.stringify(['exam-1', 'exam-2']));
   assert.equal(llamada.init.body.get('referencia').name, 'referencia.pdf');
+});
+
+test('cliente previsualiza y guarda calificaciones por intento OMR con guard de escritura', async () => {
+  const calls = [];
+  const client = new EvaluaproClient({ baseUrl: 'http://localhost', token: 'token', fetchImpl: async (url, init) => {
+    calls.push({ url: new URL(url), init });
+    return new Response(JSON.stringify({ attempts: [], candidateStudents: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  } });
+  await assert.rejects(client.previsualizarCalificacionIngestaOmr('job-1', { identityAssignments: [] }), /objeto/);
+  await client.previsualizarCalificacionIngestaOmr('job-1');
+  assert.deepEqual(JSON.parse(calls[0].init.body), {});
+  const preview = await client.previsualizarCalificacionIngestaOmr('job-1', { identityAssignments: { 'exam:attempt:2': 'student-2' } });
+  assert.deepEqual(preview.attempts, []);
+  assert.equal(calls[0].url.pathname, '/api/omr/ingestas/job-1/calificacion-preview');
+  assert.deepEqual(JSON.parse(calls[1].init.body), { identityAssignments: { 'exam:attempt:2': 'student-2' } });
+  await assert.rejects(client.calificarIngestaPdfOmr('job-1'), /confirmarEscritura/);
+  const saved = await client.calificarIngestaPdfOmr('job-1', { identityAssignments: { 'exam:attempt:2': 'student-2' }, confirmarEscritura: true });
+  assert.deepEqual(saved.attempts, []);
+  assert.equal(calls[2].url.pathname, '/api/omr/ingestas/job-1/calificar');
+  assert.deepEqual(JSON.parse(calls[2].init.body), { identityAssignments: { 'exam:attempt:2': 'student-2' }, confirmarEscritura: true });
 });
 
 test('reintentar ingesta OMR exige confirmación y conserva clave idempotente', async () => {
@@ -1092,7 +1212,7 @@ test('cliente consulta la lista académica y protege calificaciones manuales ver
   assert.equal(calls.length, 1, 'etiquetas o calificaciones fuera del contrato no deben llamar al servidor');
   const clientRequestId = 'e919a2f1-2de4-4c4a-b21a-d9271a252e3d';
   const result = await client.guardarCalificacionLista({
-    periodoId: 'period-1', alumnoId: 'student-1', componente: 'Exámen 2do Parcial', calificacion: 5.25, version: 1, clientRequestId
+    periodoId: 'period-1', alumnoId: 'student-1', componente: 'Exámen 2do Parcial', calificacion: 5, version: 1, clientRequestId
   }, { confirmarEscritura: true });
   assert.equal(result.calificacion.version, 2);
   assert.equal(calls[0].url.pathname, '/api/analiticas/lista-academica');

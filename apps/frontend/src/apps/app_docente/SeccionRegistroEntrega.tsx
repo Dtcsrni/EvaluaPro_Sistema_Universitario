@@ -1126,7 +1126,7 @@ export function SeccionRegistroEntrega({
                       }
                       disabled={bloqueoEdicion || procesandoLote}
                     />
-                    <span>Aplicar bono de +{BONUS_ACORDEON.toFixed(2)} en calificación oficial</span>
+                    <span>Activar solo si entregó la guía y anotó +0.25 en el área de calificación; máximo 5</span>
                   </label>
                 </div>
               </div>

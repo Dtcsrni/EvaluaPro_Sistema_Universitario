@@ -12,7 +12,12 @@ import { Periodo } from '../../src/modulos/modulo_alumnos/modeloPeriodo.js';
 import { Docente } from '../../src/modulos/modulo_autenticacion/modeloDocente.js';
 import { crearTokenDocente } from '../../src/modulos/modulo_autenticacion/servicioTokens.js';
 import { EvidenciaEvaluacion } from '../../src/modulos/modulo_evaluaciones/modeloEvidenciaEvaluacion.js';
-import { classroomGet, obtenerTokenAccesoClassroom } from '../../src/modulos/modulo_integraciones_classroom/servicioClassroomGoogle.js';
+import {
+  classroomGet,
+  listarActividadesClassroomConEstado,
+  listarTemasClassroomConEstado,
+  obtenerTokenAccesoClassroom
+} from '../../src/modulos/modulo_integraciones_classroom/servicioClassroomGoogle.js';
 import { prisma } from '../../src/infraestructura/baseDatos/sqlite.js';
 import { cerrarSqliteTest, conectarSqliteTest, limpiarSqliteTest } from '../utils/sqliteTestDatabase.js';
 
@@ -26,8 +31,12 @@ vi.mock('../../src/modulos/modulo_integraciones_classroom/servicioClassroomGoogl
     { id: 'course-1', name: 'Programación', section: 'A', courseState: 'ACTIVE' }
   ]),
   listarActividadesClassroom: vi.fn(async () => [
-    { id: 'cw-1', title: 'Actividad 1', description: 'Desc', maxPoints: 100, state: 'PUBLISHED' }
+    {
+      id: 'cw-1', title: 'Actividad 1', description: 'Desc', topicId: 'topic-2', maxPoints: 100, state: 'PUBLISHED',
+      materials: [{ driveFile: { driveFile: { id: 'drive-1', title: 'Guía de estudio' } } }]
+    }
   ]),
+  listarTemasClassroom: vi.fn(async () => []),
   listarActividadesClassroomConEstado: vi.fn(async () => ({ completa: true, items: [
     {
       id: 'cw-1', title: 'Actividad 1', description: 'Desc', maxPoints: 100, state: 'PUBLISHED',
@@ -101,6 +110,31 @@ describe('classroom v2', () => {
       auth: { Authorization: `Bearer ${token}` }
     };
   }
+
+  it('conserva actividades sin tema y topicId que Classroom no resolvió', async () => {
+    const { periodo, auth } = await crearContexto();
+    vi.mocked(obtenerTokenAccesoClassroom).mockResolvedValue('token-mock');
+    vi.mocked(classroomGet).mockResolvedValue({ id: 'course-1', name: 'Programación' });
+    vi.mocked(listarActividadesClassroomConEstado).mockResolvedValue({ completa: true, items: [
+      { id: 'cw-topic', title: 'Con tema', topicId: 'topic-2' },
+      { id: 'cw-none', title: 'Sin tema' },
+      { id: 'cw-unknown', title: 'Tema desconocido', topicId: 'topic-no-resuelto' }
+    ] });
+    vi.mocked(listarTemasClassroomConEstado).mockResolvedValue({ completa: true, items: [
+      { topicId: 'topic-2', name: 'Segundo parcial' }
+    ] });
+
+    const respuesta = await request(app)
+      .get(`/api/evaluaciones/v2/classroom/cursos/course-1/actividades?periodoId=${encodeURIComponent(String(periodo._id))}`)
+      .set(auth)
+      .expect(200);
+
+    expect(respuesta.body.actividades).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'cw-topic', topicId: 'topic-2', topicName: 'Segundo parcial' }),
+      expect.objectContaining({ id: 'cw-none', title: 'Sin tema', topicName: 'Sin tema' }),
+      expect.objectContaining({ id: 'cw-unknown', topicId: 'topic-no-resuelto', title: 'Tema desconocido', topicName: null })
+    ]));
+  });
 
   // Cobertura integral del flujo Classroom v2 en un solo escenario end-to-end.
   it('lista cursos, actividades, mapea alumnos y ejecuta preview/importación con historial', async () => {

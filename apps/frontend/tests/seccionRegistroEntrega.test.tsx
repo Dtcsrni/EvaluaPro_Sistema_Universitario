@@ -74,7 +74,7 @@ describe('SeccionRegistroEntrega', () => {
     const archivoSinQr = new File(['sin qr'], 'sin-qr-dummy.png', { type: 'image/png' });
     fireEvent.change(screen.getByLabelText(/Seleccionar varias imágenes/i), { target: { files: [archivo, archivoSinQr] } });
 
-    const checkboxBono = await screen.findByRole('checkbox', { name: /Aplicar bono de \+0\.25/i });
+    const checkboxBono = await screen.findByRole('checkbox', { name: /entregó la guía y anotó \+0\.25/i });
     await waitFor(() => expect(screen.getByText(/Alumno asignado: Alumna de Prueba · Matrícula DUMMY-017/i)).toBeInTheDocument());
     expect(screen.getByText('Por confirmar')).toBeInTheDocument();
     expect(await screen.findByText('Con errores: 1')).toBeInTheDocument();

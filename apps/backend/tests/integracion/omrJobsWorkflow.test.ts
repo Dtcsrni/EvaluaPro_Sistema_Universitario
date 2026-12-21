@@ -1860,6 +1860,15 @@ describe('workflow OMR por jobs', () => {
     job = (await request(app).get(`/api/omr/ingestas/${job.jobId}`).set(auth).expect(200)).body.job;
     expect(job.status).toBe('failed');
     expect(job.errors).toContainEqual(expect.objectContaining({ code: 'OMR_INGESTA_PROCESO_INTERRUMPIDO' }));
+    const previewTrasInterrupcion = await request(app)
+      .get(`/api/omr/ingestas/${job.jobId}/paginas/${job.pages[0].pageIndex}/preview`)
+      .set(auth)
+      .buffer(true)
+      .parse(parsearBinario)
+      .expect(200);
+    expect(previewTrasInterrupcion.headers['content-type']).toMatch(/^image\/png/);
+    expect(Buffer.from(previewTrasInterrupcion.body).subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    expect(await prisma.calificacion.count({ where: { examenGeneradoId: escenario.examenId } })).toBe(0);
     await request(app)
       .get(`/api/omr/ingestas/${job.jobId}/originales/${job.files[0].id}`)
       .set(auth)
@@ -2112,6 +2121,11 @@ describe('workflow OMR por jobs', () => {
       candidatas: []
     });
     expect(resuelto.body.job.pages[0].responses[0]).toHaveProperty('opcionDetectada', null);
+    const persistido = await request(app).get(`/api/omr/ingestas/${jobId}`).set(auth).expect(200);
+    expect(persistido.body.job.pages[0]).toMatchObject({
+      analysisEvidence: resuelto.body.job.pages[0].analysisEvidence,
+      scanStatus: 'needs_review', autoGradable: false, manualReviewRequired: true
+    });
     expect(resuelto.body.job.packages).toHaveLength(1);
     expect(resuelto.body.job.packages[0].status).toBe('needs_review');
     expect(resuelto.body.job.packages[0].fileName).toMatch(new RegExp(`^alumno-sin-registro-${escenario.folio.toLowerCase()}-${escenario.examenId}-[0-9a-f-]{36}\\.pdf$`));

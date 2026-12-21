@@ -752,7 +752,7 @@ export function ClassroomEnCalificaciones({
           {!cargandoCursos && !errorCursos && cursos.length === 0 && <InlineMensaje tipo="info">No hay cursos activos disponibles. Revisa la conexión en Classroom o vuelve a cargar la sección.</InlineMensaje>}
           {courseId && <label className="campo">
             <span>Buscar actividad para asignar parcial</span>
-            <input type="search" value={busquedaActividades} onChange={(event) => setBusquedaActividades(event.target.value)} placeholder="Nombre de actividad" />
+            <input type="search" value={busquedaActividades} onChange={(event) => setBusquedaActividades(event.target.value)} placeholder="Título o tema de Classroom" />
           </label>}
           {courseId && <div className="campo">
             <label className="campo__label" htmlFor="classroom-student-search">Buscar estudiante vinculado</label>

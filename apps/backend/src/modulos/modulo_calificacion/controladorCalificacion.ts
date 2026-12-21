@@ -13,7 +13,7 @@ import { promisify } from 'node:util';
 import { ErrorAplicacion } from '../../compartido/errores/errorAplicacion.js';
 import { configuracion } from '../../configuracion.js';
 import { obtenerDocenteId, type SolicitudDocente } from '../modulo_autenticacion/index.js';
-import { extraerResumenQrExamen, hashContenidoPregunta, type ResumenQrExamen } from '../modulo_generacion_pdf/index.js';
+import { extraerResumenQrExamen, coincideQrRegistradoExacto, hashContenidoPregunta, type ResumenQrExamen } from '../modulo_generacion_pdf/index.js';
 import { resolverOmrTemplateId, type OmrTemplateId } from '../modulo_generacion_pdf/index.js';
 import { evaluarAutoCalificableOmr, leerQrDesdeImagen, OMR_TV4_REAL_PILOT_GATE_PASSED } from '../modulo_escaneo_omr/index.js';
 import { leerCapturasOmrParaPortal } from '../modulo_escaneo_omr/index.js';
@@ -451,7 +451,7 @@ function validarResumenQrContraExamen(params: {
     );
   }
   if (resumenQr.qrPayloadMode === 'manifest-bound') {
-    if (resumenQr.payloadSignatureValid !== true) {
+    if (!coincideQrRegistradoExacto(qrTexto, qrEsperadoDePagina.raw)) {
       throw new ErrorAplicacion(
         'OMR_QR_NO_COINCIDE_MANIFIESTO',
         'El QR corto no coincide exactamente con la página esperada del mapa/manifiesto local',

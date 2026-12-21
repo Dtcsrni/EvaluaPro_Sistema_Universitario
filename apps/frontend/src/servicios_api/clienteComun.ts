@@ -76,6 +76,8 @@ export type DetalleErrorRemoto = {
   mensaje?: string;
   detalles?: unknown;
   clientRequestId?: string;
+  requestId?: string;
+  traceId?: string;
 };
 
 export class ErrorRemoto extends Error {
@@ -115,7 +117,14 @@ function obtenerStatus(respuesta: unknown): number | undefined {
 
 export async function leerErrorRemoto(respuesta: unknown): Promise<DetalleErrorRemoto> {
   const status = obtenerStatus(respuesta);
-  const base: DetalleErrorRemoto = { status };
+  const headers = esObjeto(respuesta) && esObjeto(respuesta['headers']) ? respuesta['headers'] : undefined;
+  const requestIdHeader = headers && typeof headers['get'] === 'function'
+    ? (headers['get'] as (name: string) => unknown).call(headers, 'x-request-id')
+    : undefined;
+  const base: DetalleErrorRemoto = {
+    status,
+    requestId: typeof requestIdHeader === 'string' && requestIdHeader.trim() ? requestIdHeader.trim() : undefined
+  };
 
   try {
     let data: unknown = null;
@@ -155,7 +164,11 @@ export async function leerErrorRemoto(respuesta: unknown): Promise<DetalleErrorR
         ...base,
         codigo: typeof err['codigo'] === 'string' ? err['codigo'] : undefined,
         mensaje: typeof err['mensaje'] === 'string' ? err['mensaje'] : undefined,
-        detalles: err['detalles']
+        detalles: err['detalles'],
+        requestId: base.requestId || (typeof err['requestId'] === 'string' ? err['requestId'] : undefined),
+        traceId: typeof err['traceId'] === 'string'
+          ? err['traceId']
+          : esObjeto(data) && typeof data['traceId'] === 'string' ? data['traceId'] : undefined
       };
     }
     if (typeof err === 'string') {
@@ -163,7 +176,9 @@ export async function leerErrorRemoto(respuesta: unknown): Promise<DetalleErrorR
       return {
         ...base,
         mensaje: err,
-        detalles: detalle !== undefined ? String(detalle) : undefined
+        detalles: detalle !== undefined ? String(detalle) : undefined,
+        requestId: base.requestId || (esObjeto(data) && typeof data['requestId'] === 'string' ? data['requestId'] : undefined),
+        traceId: esObjeto(data) && typeof data['traceId'] === 'string' ? data['traceId'] : undefined
       };
     }
 
@@ -178,7 +193,14 @@ export async function leerErrorRemoto(respuesta: unknown): Promise<DetalleErrorR
       const codigo = typeof data['codigo'] === 'string' ? (data['codigo'] as string) : undefined;
       const detalles = data['detalles'];
       if (mensaje || codigo || detalles !== undefined) {
-        return { ...base, codigo, mensaje, detalles };
+        return {
+          ...base,
+          codigo,
+          mensaje,
+          detalles,
+          requestId: base.requestId || (typeof data['requestId'] === 'string' ? data['requestId'] : undefined),
+          traceId: typeof data['traceId'] === 'string' ? data['traceId'] : undefined
+        };
       }
     }
 
@@ -191,6 +213,12 @@ export async function leerErrorRemoto(respuesta: unknown): Promise<DetalleErrorR
   } catch {
     return base;
   }
+}
+
+/** Convierte una respuesta HTTP fallida en un error que conserva su diagnóstico. */
+export async function errorRemotoDesdeRespuesta(respuesta: unknown): Promise<ErrorRemoto> {
+  const detalle = await leerErrorRemoto(respuesta);
+  return new ErrorRemoto(detalle.mensaje || 'Error remoto', detalle);
 }
 
 export async function leerJsonOk<T>(respuesta: unknown, mensajeServicio: string): Promise<T> {
@@ -346,25 +374,28 @@ export function mensajeUsuarioDeError(error: unknown, fallback: string): string 
     const detalle = error.detalle;
     const status = detalle?.status;
     const codigo = typeof detalle?.codigo === 'string' ? detalle.codigo.toUpperCase() : undefined;
-
-    if (codigo?.includes('NO_AUTORIZ')) {
-      if (status === 401) return 'Tu sesion expiro. Inicia sesion de nuevo.';
-      if (status === 403) return 'No tienes permiso para realizar esta accion.';
+    let mensaje: string | undefined;
+    if (codigo?.includes('NO_AUTORIZ') && status === 401) {
+      mensaje = 'Tu sesion expiro. Inicia sesion de nuevo.';
+    } else if ((status === 403 || status === 409) && detalle?.mensaje) {
+      mensaje = limpiarMensajeTecnico(detalle.mensaje);
     }
-
-    const porCodigo = mensajeAmigablePorCodigo(detalle?.codigo);
-    if (porCodigo) return porCodigo;
-
-    if (detalle?.mensaje) {
-      const limpio = limpiarMensajeTecnico(detalle.mensaje);
-      if (limpio) return limpio;
+    if (!mensaje && codigo?.includes('NO_AUTORIZ')) {
+      if (status === 401) mensaje = 'Tu sesion expiro. Inicia sesion de nuevo.';
+      if (status === 403) mensaje = 'No tienes permiso para realizar esta accion.';
     }
+    mensaje ||= mensajeAmigablePorCodigo(detalle?.codigo);
+    mensaje ||= mensajeAmigablePorStatus(status);
+    if (!mensaje && detalle?.mensaje) mensaje = limpiarMensajeTecnico(detalle.mensaje);
+    mensaje ||= detalle?.codigo ? 'Error: ' + detalle.codigo : fallback;
 
-    const porStatus = mensajeAmigablePorStatus(detalle?.status);
-    if (porStatus) return porStatus;
-
-    if (detalle?.codigo) return 'Error: ' + detalle.codigo;
-    return fallback;
+    const diagnostico = [
+      typeof status === 'number' ? `HTTP ${status}` : undefined,
+      typeof status === 'number' ? detalle?.codigo : undefined,
+      detalle?.requestId ? `solicitud ${detalle.requestId}` : undefined,
+      detalle?.traceId ? `traza ${detalle.traceId}` : undefined
+    ].filter(Boolean).join(' · ');
+    return diagnostico ? `${mensaje} [${diagnostico}]` : mensaje;
   }
 
   if (error instanceof Error && error.message) {

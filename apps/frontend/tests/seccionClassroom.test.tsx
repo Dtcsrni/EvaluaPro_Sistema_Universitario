@@ -13,6 +13,7 @@ vi.mock('../src/ui/feedback/ConfirmDialogProvider', () => ({ useConfirmDialog: (
 
 function renderSeccion(props?: Partial<React.ComponentProps<typeof SeccionClassroom>>) {
   return render(<SeccionClassroom
+    periodos={[]}
     puedeClassroomConectar
     puedeClassroomPull
     puedeConsultarCalificaciones
@@ -78,7 +79,7 @@ describe('SeccionClassroom: conexión y estado', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Revisar en Calificaciones' }));
     expect(onAbrirCalificaciones).toHaveBeenCalledOnce();
     expect(clienteApi.obtener).toHaveBeenCalledWith('/evaluaciones/v2/classroom/estado');
-    expect(clienteApi.obtener).not.toHaveBeenCalledWith('/evaluaciones/v2/classroom/cursos');
+    await waitFor(() => expect(clienteApi.obtener).toHaveBeenCalledWith('/evaluaciones/v2/classroom/cursos'));
     expect(clienteApi.obtener).not.toHaveBeenCalledWith(expect.stringContaining('/importaciones/historial'));
     expect(clienteApi.enviar).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /Sincronizar calificaciones asignadas/i })).not.toBeInTheDocument();
@@ -120,7 +121,7 @@ describe('SeccionClassroom: conexión y estado', () => {
     fireEvent(window, new Event('focus'));
     expect(await screen.findByText('Cuenta conectada')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Continuar con Google/i })).not.toBeInTheDocument();
-    expect(clienteApi.obtener).not.toHaveBeenCalledWith('/evaluaciones/v2/classroom/cursos');
+    await waitFor(() => expect(clienteApi.obtener).toHaveBeenCalledWith('/evaluaciones/v2/classroom/cursos'));
   });
 
   it('navega la ventana abierta durante el clic directamente a Google', async () => {
@@ -223,7 +224,7 @@ describe('SeccionClassroom: conexión y estado', () => {
 
     await waitFor(() => expect(clienteApi.enviar).toHaveBeenCalledWith('/evaluaciones/v2/classroom/oauth/desconectar', {}));
     expect(confirmarMock).toHaveBeenCalledWith(expect.objectContaining({ title: 'Desconectar Google Classroom' }));
-    expect(clienteApi.obtener).not.toHaveBeenCalledWith('/evaluaciones/v2/classroom/cursos');
+    expect(clienteApi.obtener).toHaveBeenCalledWith('/evaluaciones/v2/classroom/cursos');
     expect(clienteApi.enviar).toHaveBeenCalledTimes(1);
   });
 

@@ -98,8 +98,11 @@ export function prepararAutocalificacionOmr(args: {
     if (!page.analysisEvidence || page.analysisEvidence.estadoAnalisis !== 'ok' || page.analysisEvidence.templateVersionDetectada !== 4) causas.add('OMR_ANALISIS_PAGINA_INVALIDO');
     if (page.exceptions.some((exception) => exception.severity === 'blocking' && exception.code === 'OMR_QR_ORIENTACION_REVISAR')) causas.add('OMR_QR_ORIENTACION_REQUIERE_REVISION');
   }
-  if (args.expectedPages.some((pageNumber) => pageCounts.get(pageNumber) !== 1) || [...pageCounts.keys()].some((pageNumber) => !args.expectedPages.includes(pageNumber))) {
+  if (args.expectedPages.some((pageNumber) => pageCounts.get(pageNumber) !== 1)) {
     causas.add('OMR_PAGINAS_INCOMPLETAS_O_DUPLICADAS');
+  }
+  if ([...pageCounts.keys()].some((pageNumber) => !args.expectedPages.includes(pageNumber))) {
+    causas.add('OMR_PAGINAS_FUERA_DE_MAPA');
   }
 
   const respuestas = pages.flatMap((page) => page.responses).sort((a, b) => a.numeroPregunta - b.numeroPregunta);

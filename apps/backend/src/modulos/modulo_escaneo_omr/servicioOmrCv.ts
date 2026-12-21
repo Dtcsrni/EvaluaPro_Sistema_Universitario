@@ -141,6 +141,8 @@ export type RespuestaDetectadaOmr = {
   scoresPorOpcion: ScoreOpcionOmr[];
   flags: Array<'doble_marca' | 'bajo_contraste' | 'fuera_roi' | 'parcial_detectada' | 'tachada_detectada'>;
   estadoRespuesta?: EstadoRespuestaOmr;
+  /** Fiduciales locales y error de reproyección dentro del límite del perfil. */
+  geometriaLocalValidada?: boolean;
 };
 
 export type ResultadoOmr = {
@@ -1607,147 +1609,77 @@ export function esIntentoMarcaDebilOmr(
 export function normalizarDobleMarcadaPorEvidenciaOmr(
   respuesta: RespuestaDetectadaOmr
 ): RespuestaDetectadaOmr {
-  if (!respuesta.flags.includes('doble_marca') || respuesta.flags.includes('tachada_detectada')) return respuesta;
-  const candidatas = respuesta.scoresPorOpcion.filter((score) => score.estadoMarca === 'marcada' || score.estadoMarca === 'parcial');
-  if (candidatas.length === 0) return respuesta;
-  const ordenadas = [...candidatas].sort((a, b) => b.score - a.score);
-  const candidata = ordenadas[0]!;
-  const segundaCandidata = ordenadas[1];
-  const restoSinEvidenciaComparable = ordenadas.slice(1).every((competidora) =>
-    competidora.markConfidence <= 0.6 &&
-    competidora.nucleusFillRatio <= 0.55 &&
-    competidora.shapeCompactness <= 0.27
+  // No permitir que las pasadas de rescate reconstruyan una letra tras una
+  // abstención explícita por geometría/captura, ni fuera de la región válida.
+  if (respuesta.flags.includes('fuera_roi')) {
+    return respuesta;
+  }
+  const hayEvidenciaDeConflictoDeMarca = respuesta.flags.some((flag) =>
+    flag === 'doble_marca' || flag === 'tachada_detectada' || flag === 'bajo_contraste' || flag === 'parcial_detectada'
   );
+  if (respuesta.estadoRespuesta === 'ambigua' && !hayEvidenciaDeConflictoDeMarca) return respuesta;
 
-  // Una sola marca visualmente fuerte puede quedar acompañada por ruido que
-  // también cruzó el umbral binario de "marcada". Esta excepción exige una
-  // dominancia simultánea en varias mediciones independientes; dos señales
-  // centrales con núcleo comparable nunca se resuelven automáticamente.
-  const dobleConDominanteMultirasgo = Boolean(
-    segundaCandidata &&
-    candidata.estadoMarca === 'marcada' &&
-    candidata.score >= 0.3 &&
-    candidata.score - segundaCandidata.score >= 0.12 &&
-    candidata.markConfidence >= 0.8 &&
-    candidata.markConfidence - segundaCandidata.markConfidence >= 0.25 &&
-    candidata.fillRatioCore >= 0.5 &&
-    candidata.contraste >= 0.12 &&
-    candidata.nucleusFillRatio >= 0.75 &&
-    candidata.nucleusFillRatio - segundaCandidata.nucleusFillRatio >= 0.25 &&
-    candidata.centroidOffsetRatio <= 0.22 &&
-    restoSinEvidenciaComparable
-  );
-  if (dobleConDominanteMultirasgo) {
+  const esMarcaFuerte = (score: ScoreOpcionOmr) =>
+    score.estadoMarca === 'marcada' &&
+    score.fillRatioCore >= 0.8 &&
+    score.nucleusFillRatio >= 0.8 &&
+    score.markConfidence >= 0.9 &&
+    (score.contraste >= 0.08 || (score.contrasteCromaticoLocal ?? 0) >= 0.08) &&
+    score.centroidOffsetRatio <= 0.35;
+  const marcasLlenas = respuesta.scoresPorOpcion.filter(esMarcaFuerte);
+  if (marcasLlenas.length >= 2) {
     return {
       ...respuesta,
-      opcion: candidata.opcion,
-      confianza: Math.max(respuesta.confianza, candidata.markConfidence),
-      flags: respuesta.flags.filter((flag) => flag !== 'doble_marca'),
+      opcion: null,
+      confianza: Math.min(...marcasLlenas.map((score) => score.markConfidence)),
+      flags: [...new Set([
+        ...respuesta.flags.filter((flag) => flag === 'fuera_roi'),
+        'doble_marca'
+      ])] as RespuestaDetectadaOmr['flags'],
+      estadoRespuesta: 'doble_marca'
+    };
+  }
+
+  const marcaLlena = marcasLlenas[0];
+  const competidoresDebiles = Boolean(marcaLlena) && respuesta.scoresPorOpcion
+    .filter((score) => score.opcion !== marcaLlena.opcion)
+    .every((score) => {
+      if (score.estadoMarca === 'no_marcada' || score.estadoMarca === 'tachada') return true;
+      const contrasteDistintivo =
+        marcaLlena.contraste - score.contraste >= 0.06 ||
+        (marcaLlena.contrasteCromaticoLocal ?? 0) - (score.contrasteCromaticoLocal ?? 0) >= 0.06;
+      return score.fillRatioCore <= 0.5 && score.nucleusFillRatio <= 0.6 && score.markConfidence <= 0.6 ||
+        score.fillRatioCore <= marcaLlena.fillRatioCore - 0.15 &&
+        score.markConfidence <= marcaLlena.markConfidence - 0.1 &&
+        contrasteDistintivo;
+    });
+  if (marcaLlena && competidoresDebiles) {
+    return {
+      ...respuesta,
+      opcion: marcaLlena.opcion,
+      confianza: Math.max(respuesta.confianza, marcaLlena.markConfidence),
+      flags: respuesta.flags.filter((flag) => flag === 'fuera_roi'),
       estadoRespuesta: 'respondida'
     };
   }
 
-  // El traspaso del reverso o el residuo de un borrado puede elevar el
-  // relleno del nucleo de otra burbuja sin aportar tinta localizada. En ese
-  // caso, compara contraste local y oscuridad del centro, no solo el nucleo.
-  // La ruta exige margen claro y no se activa si otra opcion muestra evidencia
-  // tonal/cromatica comparable; las dobles reales siguen en revision.
-  const contrasteCandidata = Math.max(candidata.contraste, candidata.softCoreContrast);
-  const competidorConMarcaLocalComparable = respuesta.scoresPorOpcion.some((score) =>
-    score.opcion !== candidata.opcion &&
-    score.score >= 0.04 &&
-    score.fillRatioCore >= 0.18 &&
-    score.centroidOffsetRatio <= 0.6 &&
-    score.contraste >= 0.1 &&
-    score.centerDarknessDelta >= 0.1
+  const hayTintaOContradiccion = respuesta.flags.length > 0 || respuesta.scoresPorOpcion.some(
+    (score) => score.estadoMarca !== 'no_marcada'
   );
-  const competidorCromaticoComparable = respuesta.scoresPorOpcion.some((score) =>
-    score.opcion !== candidata.opcion &&
-    (score.contrasteCromaticoLocal ?? 0) >= 0.04 &&
-    (score.margenCromatico ?? 0) >= 0.035
-  );
-  const contrastDominanteSobreNucleoFantasma = Boolean(
-    candidata.estadoMarca === 'marcada' &&
-    candidata.score >= 0.35 &&
-    candidata.score - (segundaCandidata?.score ?? 0) >= 0.18 &&
-    candidata.markConfidence >= 0.7 &&
-    candidata.fillRatioCore >= 0.2 &&
-    contrasteCandidata >= 0.14 &&
-    candidata.centerDarknessDelta >= 0.14 &&
-    candidata.contraste - Math.max(
-      0,
-      ...respuesta.scoresPorOpcion
-        .filter((score) => score.opcion !== candidata.opcion)
-        .map((score) => score.contraste)
-    ) >= 0.08 &&
-    candidata.centerDarknessDelta - Math.max(
-      0,
-      ...respuesta.scoresPorOpcion
-        .filter((score) => score.opcion !== candidata.opcion)
-        .map((score) => score.centerDarknessDelta)
-    ) >= 0.08 &&
-    candidata.centroidOffsetRatio <= 0.3 &&
-    !competidorConMarcaLocalComparable &&
-    !competidorCromaticoComparable
-  );
-  if (contrastDominanteSobreNucleoFantasma) {
-    return {
-      ...respuesta,
-      opcion: candidata.opcion,
-      confianza: Math.max(respuesta.confianza, candidata.markConfidence),
-      flags: respuesta.flags.filter((flag) => flag !== 'doble_marca'),
-      estadoRespuesta: 'respondida'
-    };
-  }
+  if (!hayTintaOContradiccion && respuesta.opcion == null) return respuesta;
+  if (!hayTintaOContradiccion && marcaLlena && respuesta.opcion === marcaLlena.opcion) return respuesta;
 
-  if (candidatas.length !== 1) return respuesta;
-
-  const competidorConNucleo = respuesta.scoresPorOpcion.some((score) =>
-    score.opcion !== candidata.opcion &&
-    score.nucleusFillRatio >= 0.15 &&
-    score.fillRatioCore >= 0.18 &&
-    score.centroidOffsetRatio <= 0.6 &&
-    (score.contraste >= 0.1 || score.centerDarknessDelta >= 0.1 ||
-      ((score.contrasteCromaticoLocal ?? 0) >= 0.04 && (score.margenCromatico ?? 0) >= 0.035))
-  );
-  if (competidorConNucleo) return respuesta;
-
+  // Si no hay una marca llena única, no se infiere una letra: esa respuesta
+  // cuenta como cero según la política docente y conserva su causa diagnóstica.
   const flags = respuesta.flags.filter((flag) => flag !== 'doble_marca');
-  const marcaDominanteClara =
-    candidata.estadoMarca === 'marcada' &&
-    candidata.markConfidence >= 0.7 &&
-    candidata.fillRatioCore >= 0.6 &&
-    candidata.nucleusFillRatio >= 0.75 &&
-    candidata.centroidOffsetRatio <= 0.3;
-  const contrastesCompetidores = respuesta.scoresPorOpcion
-    .filter((score) => score.opcion !== candidata.opcion)
-    .map((score) => Math.max(score.contraste, score.softCoreContrast))
-    .sort((a, b) => a - b);
-  const contrasteRelativo = Math.max(candidata.contraste, candidata.softCoreContrast) -
-    (contrastesCompetidores[Math.floor(contrastesCompetidores.length / 2)] ?? 0);
-  const marcaTonalIdentificable =
-    candidata.estadoMarca === 'parcial' &&
-    candidata.score >= 0.035 &&
-    Math.max(candidata.contraste, candidata.softCoreContrast) >= 0.15 &&
-    contrasteRelativo >= 0.08 &&
-    candidata.fillRatioCore >= 0.25 &&
-    candidata.nucleusFillRatio >= 0.28 &&
-    candidata.radialMassRatio >= 0.35 &&
-    candidata.centroidOffsetRatio <= 0.35;
-  if (marcaDominanteClara || marcaTonalIdentificable) {
-    return {
-      ...respuesta,
-      opcion: candidata.opcion,
-      confianza: Math.max(respuesta.confianza, candidata.markConfidence, marcaTonalIdentificable ? 0.4 : 0),
-      flags,
-      estadoRespuesta: 'respondida'
-    };
+  if (!flags.some((flag) => flag === 'tachada_detectada' || flag === 'parcial_detectada')) {
+    flags.push('parcial_detectada');
   }
   return {
     ...respuesta,
     opcion: null,
-    confianza: Math.max(respuesta.confianza, 0.2),
-    flags: Array.from(new Set([...flags, 'parcial_detectada'])) as RespuestaDetectadaOmr['flags'],
+    confianza: Math.min(0.5, respuesta.confianza),
+    flags: Array.from(new Set(flags)) as RespuestaDetectadaOmr['flags'],
     estadoRespuesta: 'ambigua'
   };
 }
@@ -3973,7 +3905,7 @@ export function debeEvaluarRescateAltaResolucionGeometriaLocalOmr(resultado: Pic
   'geometryLocalEnabled' | 'resumenRespuestas' | 'respuestasDetectadas'
 >) {
   if (
-    resultado.qrTexto ||
+    !resultado.qrTexto ||
     resultado.geometryMode !== 'escala' ||
     !resultado.geometryLocalEnabled ||
     (resultado.geometryReferencePoints ?? 0) < 4 ||
@@ -4426,7 +4358,7 @@ function combinarOrientacionOmr(principal: ResultadoOmr, secundario: ResultadoOm
   >;
 }
 
-function fusionarResultadosOmr(
+export function fusionarResultadosOmr(
   base: ResultadoOmr,
   rescate: ResultadoOmr,
   pasadasAdicionales: readonly ResultadoOmr[] = []
@@ -4697,7 +4629,16 @@ export function combinarRespuestasOmrSinPerderDeterminadas(
     const alternativa = rescatePorPregunta.get(respuesta.numeroPregunta);
     const candidataAltaResolucion = altaResolucionPorPregunta.get(respuesta.numeroPregunta);
     const candidataEscalaAlterna = escalaAlternaPorPregunta.get(respuesta.numeroPregunta);
-    if (protegerDeterminadas && respuesta.opcion != null) return respuesta;
+    if (protegerDeterminadas && respuesta.opcion != null) {
+      const candidatasLocales = [alternativa, candidataAltaResolucion, candidataEscalaAlterna]
+        .filter((item): item is RespuestaDetectadaOmr => Boolean(item))
+        .filter((item) => debeAceptarCorreccionPorGeometriaLocalOmr(respuesta, item));
+      const opcionesLocales = new Set(candidatasLocales.map((item) => item.opcion));
+      if (opcionesLocales.size === 1 && candidatasLocales.length > 0) {
+        return candidatasLocales[0]!;
+      }
+      return respuesta;
+    }
     const candidataEstable = rescatarCandidataEstableEntrePasadas(
       [respuesta, alternativa, candidataAltaResolucion].filter(
         (item): item is RespuestaDetectadaOmr => Boolean(item)
@@ -4817,6 +4758,33 @@ export function combinarRespuestasOmrSinPerderDeterminadas(
         }
       : respuesta;
   });
+}
+
+function debeAceptarCorreccionPorGeometriaLocalOmr(
+  previa: RespuestaDetectadaOmr,
+  candidata: RespuestaDetectadaOmr
+): boolean {
+  if (
+    !candidata.geometriaLocalValidada ||
+    candidata.opcion == null ||
+    candidata.opcion === previa.opcion ||
+    candidata.confianza < 0.9 ||
+    previa.flags.some((flag) => flag === 'doble_marca' || flag === 'tachada_detectada' || flag === 'fuera_roi') ||
+    candidata.flags.some((flag) => flag !== 'bajo_contraste')
+  ) return false;
+
+  const esMarcaFuerte = (score: ScoreOpcionOmr) =>
+    score.estadoMarca === 'marcada' &&
+    score.fillRatioCore >= 0.8 &&
+    score.nucleusFillRatio >= 0.8 &&
+    score.markConfidence >= 0.9 &&
+    (score.contraste >= 0.08 || (score.contrasteCromaticoLocal ?? 0) >= 0.08) &&
+    score.centroidOffsetRatio <= 0.35;
+  const marcasFuertes = candidata.scoresPorOpcion.filter(esMarcaFuerte);
+  if (marcasFuertes.length !== 1 || marcasFuertes[0]?.opcion !== candidata.opcion) return false;
+  return candidata.scoresPorOpcion
+    .filter((score) => score.opcion !== candidata.opcion)
+    .every((score) => score.estadoMarca === 'no_marcada' || !esMarcaFuerte(score));
 }
 
 /**
@@ -6994,7 +6962,15 @@ export async function analizarOmr(
       flags,
       estadoRespuesta: contornoNoConfirmado
         ? 'ambigua'
-        : clasificarEstadoRespuestaOmr({ opcion: opcionDetectada, flags })
+        : clasificarEstadoRespuestaOmr({ opcion: opcionDetectada, flags }),
+      geometriaLocalValidada: Boolean(
+        usarGeometriaLocalEfectiva &&
+        prep.puntosFidDetectados === 4 &&
+        prep.puntosFidEsperados === 4 &&
+        !prep.usaRescateCaja &&
+        reprojectionDisponible &&
+        (reprojectionError as number) <= perfil.reprojectionMaxErrorPx
+      )
     });
     if (esRespuestaAmbiguaOmr({ opcion: opcionDetectada, flags })) {
       preguntasAmbiguas += 1;
@@ -7530,7 +7506,18 @@ export async function analizarOmr(
         undefined,
         true
       );
-      if (coberturaResultado(resultadoAditivoLocal) > coberturaResultado(resultadoElegido)) {
+      const respuestasElegidasPorNumero = new Map(
+        resultadoElegido.respuestasDetectadas.map((respuesta) => [respuesta.numeroPregunta, respuesta])
+      );
+      const correccionLocalConfirmada = resultadoAditivoLocal.respuestasDetectadas.some((respuesta) =>
+        respuesta.geometriaLocalValidada &&
+        respuesta.opcion != null &&
+        respuesta.opcion !== respuestasElegidasPorNumero.get(respuesta.numeroPregunta)?.opcion
+      );
+      if (
+        coberturaResultado(resultadoAditivoLocal) > coberturaResultado(resultadoElegido) ||
+        correccionLocalConfirmada
+      ) {
         resultadoAditivoLocal.advertencias = Array.from(new Set([
           ...resultadoAditivoLocal.advertencias,
           'Rescate OMR local de alta resolución completó reactivos pendientes sin sustituir respuestas previas'

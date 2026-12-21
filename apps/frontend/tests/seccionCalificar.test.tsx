@@ -575,8 +575,32 @@ describe('SeccionCalificar', () => {
     expect(aviso?.message).not.toMatch(/sesión expiró|no se pudo calificar/i);
   });
 
+  it('guarda por defecto el bono cuando el OCR de la vista previa es confiable', async () => {
+    const mockCalificar = vi.fn().mockResolvedValue({ preview: { bonoGuiaEstudio: {
+      evidencia: { estado: 'detectado', confianza: 94, lecturas: [], numeroPagina: 1, motivo: 'Consenso OCR', imagenRegionBase64: 'data:image/png;base64,AA==', versionDetector: 'score-zone-ocr-1.0.0' }
+    } } });
+    render(
+      <SeccionCalificar
+        examenId="ex-bono-auto" alumnoId="alu-bono-auto"
+        resultadoOmr={omrResultadoMock} revisionOmrConfirmada={true}
+        respuestasDetectadas={[{ numeroPregunta: 1, opcion: 'A', confianza: 0.95 }]}
+        claveCorrectaPorNumero={{ 1: 'B' }} ordenPreguntasClave={[1]}
+        onCalificar={mockCalificar} puedeCalificar={true} avisarSinPermiso={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Analizar marca y previsualizar/i }));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Marca de guía detectada: aplicar/i })).toBeChecked());
+    fireEvent.click(screen.getByRole('button', { name: /Guardar calificación/i }));
+    await waitFor(() => expect(mockCalificar).toHaveBeenLastCalledWith(expect.objectContaining({
+      omitirBonoAcordeon: false,
+      confirmarBonoAcordeonManual: false
+    })));
+  });
+
   it('cuenta blancos y dobles marcas no resueltas como incorrectas y conserva sus estados al guardar', async () => {
-    const mockCalificar = vi.fn().mockResolvedValue({});
+    const mockCalificar = vi.fn().mockResolvedValue({ preview: { bonoGuiaEstudio: {
+      evidencia: { estado: 'no_detectado', confianza: 0, lecturas: [], numeroPagina: 1, motivo: 'Sin marca', versionDetector: 'score-zone-ocr-1.0.0' }
+    } } });
     const respuestas = [
       { numeroPregunta: 1, opcion: 'A', confianza: 0.95, estadoRespuesta: 'respondida' as const },
       { numeroPregunta: 2, opcion: null, confianza: 0.92, estadoRespuesta: 'sin_marca' as const },
@@ -632,6 +656,8 @@ describe('SeccionCalificar', () => {
         })
       );
     });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar calificación/i }));
+    await waitFor(() => expect(mockCalificar).toHaveBeenLastCalledWith(expect.objectContaining({ omitirBonoAcordeon: true })));
   });
 
   it('renderiza en modo solo lectura para exámenes ya calificados', () => {

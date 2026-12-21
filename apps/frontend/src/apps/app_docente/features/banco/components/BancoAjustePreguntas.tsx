@@ -129,6 +129,7 @@ export function BancoAjustePreguntas({
         <summary><b>Sin tema</b>{` (${preguntasSinTema.length})`}</summary>
         {preguntasSinTema.length === 0 ? <div className="ayuda">No hay preguntas sin tema en esta materia.</div> : (
           <>
+            <div className="ayuda" role="note">Al asignar, se reemplazan las asignaciones de tema de esta materia para los reactivos seleccionados. Sus asignaciones en otros periodos se conservan.</div>
             <div className="ajuste-controles">
               <label className="campo ajuste-campo ajuste-campo--tema">Asignar a tema
                 <select value={sinTemaDestinoId} onChange={(event) => setSinTemaDestinoId(event.target.value)}>

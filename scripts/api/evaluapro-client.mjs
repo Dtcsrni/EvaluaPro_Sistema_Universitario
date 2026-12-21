@@ -119,6 +119,28 @@ function esClientRequestIdUuid(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value ?? ''));
 }
 
+const rutasSinSesionDelegada = new Set([
+  'salud/live',
+  'salud/ready',
+  'version',
+  'autenticacion/capacidades-integraciones',
+  'autenticacion/registrar',
+  'autenticacion/registrar-google',
+  'autenticacion/ingresar',
+  'autenticacion/google',
+  'autenticacion/recuperar-contrasena-google',
+  'autenticacion/solicitar-recuperacion-contrasena',
+  'autenticacion/restablecer-contrasena',
+  'autenticacion/api-clientes/solicitudes',
+  'autenticacion/api-clientes/solicitudes/intercambiar',
+  'autenticacion/api-clientes/refrescar'
+]);
+
+function debeRecuperarSesionApi(cliente, ruta) {
+  return cliente.autoRecoverApiSession && globalThis.process?.platform === 'win32'
+    && !cliente.token && !cliente.apiRefreshCredential && !rutasSinSesionDelegada.has(ruta);
+}
+
 async function reintentarSolicitud401(client, path, options, ruta, status) {
   if (status !== 401 || options._authRetry || ruta.startsWith('autenticacion/')) return null;
   const retryOptions = { ...options, _authRetry: true };
@@ -206,6 +228,11 @@ function validarDatosCalificacionLista(payload) {
   validarValorCalificacionLista(payload, maximo);
 }
 
+function identidadCalificacionListaValida(payload) {
+  return typeof payload?.periodoId === 'string' && Boolean(payload.periodoId.trim())
+    && typeof payload?.alumnoId === 'string' && Boolean(payload.alumnoId.trim());
+}
+
 export class EvaluaproClient {
   constructor({ baseUrl, token, equipoId, timeoutMs = 30_000, fetchImpl = globalThis.fetch, credentialStore, autoRecoverApiSession }) {
     if (typeof fetchImpl !== 'function') throw new TypeError('Se requiere una implementación fetch');
@@ -217,6 +244,8 @@ export class EvaluaproClient {
     this.autoRecoverApiSession = autoRecoverApiSession ?? fetchImpl === globalThis.fetch;
     this.credentialStore = credentialStore ?? new WindowsCredentialStore(this.baseUrl.href);
     this.apiRefreshCredential = null;
+    this.apiSessionRecoveryPromise = null;
+    this.apiSessionRecoveryAttempted = false;
     this.refreshApiPromise = null;
   }
 
@@ -224,6 +253,9 @@ export class EvaluaproClient {
     const ruta = normalizarRutaApi(path);
     if (ruta === 'calificaciones/calificar' && !confirmarEscritura) {
       throw new Error('Escritura de calificación requiere confirmarEscritura: true y autorización docente');
+    }
+    if (debeRecuperarSesionApi(this, ruta)) {
+      await this.recuperarSesionApi();
     }
     const url = new URL(ruta, this.baseUrl);
     const requestHeaders = crearHeadersSolicitud({ headers, token: this.token, equipoId: this.equipoId, body });
@@ -282,20 +314,26 @@ export class EvaluaproClient {
     } };
   }
 
-  async recuperarSesionApi() {
-    const credential = await this.credentialStore.get();
-    if (!credential) return false;
-    this.apiRefreshCredential = credential;
-    try {
-      await this.renovarSesionApi();
-      return true;
-    } catch (error) {
-      if (error instanceof EvaluaproApiError && [401, 403].includes(error.status)) {
-        await this.credentialStore.delete();
-        this.apiRefreshCredential = null;
+  async recuperarSesionApi({ forzar = false } = {}) {
+    if (this.apiSessionRecoveryPromise) return this.apiSessionRecoveryPromise;
+    if (this.apiSessionRecoveryAttempted && !forzar) return Boolean(this.apiRefreshCredential && this.token);
+    this.apiSessionRecoveryAttempted = true;
+    this.apiSessionRecoveryPromise = (async () => {
+      const credential = await this.credentialStore.get();
+      if (!credential) return false;
+      this.apiRefreshCredential = credential;
+      try {
+        await this.renovarSesionApi();
+        return true;
+      } catch (error) {
+        if (error instanceof EvaluaproApiError && [401, 403].includes(error.status)) {
+          await this.credentialStore.delete();
+          this.apiRefreshCredential = null;
+        }
+        throw error;
       }
-      throw error;
-    }
+    })().finally(() => { this.apiSessionRecoveryPromise = null; });
+    return this.apiSessionRecoveryPromise;
   }
 
   async renovarSesionApi() {
@@ -888,6 +926,26 @@ export class EvaluaproClient {
     return (await this.request(`/omr/ingestas/por-clave/${encodeURIComponent(clientRequestId)}`)).data;
   }
 
+  async previsualizarCalificacionIngestaOmr(jobId, { identityAssignments = {} } = {}) {
+    if (!identityAssignments || typeof identityAssignments !== 'object' || Array.isArray(identityAssignments)) {
+      throw new TypeError('identityAssignments debe ser un objeto de intento a alumno');
+    }
+    const body = Object.keys(identityAssignments).length > 0 ? { identityAssignments } : {};
+    return (await this.request(`/omr/ingestas/${encodeURIComponent(jobId)}/calificacion-preview`, {
+      method: 'POST', body
+    })).data;
+  }
+
+  async calificarIngestaPdfOmr(jobId, { identityAssignments = {}, confirmarEscritura = false } = {}) {
+    if (!confirmarEscritura) throw new Error('Guardar calificaciones OMR requiere confirmarEscritura: true');
+    if (!identityAssignments || typeof identityAssignments !== 'object' || Array.isArray(identityAssignments)) {
+      throw new TypeError('identityAssignments debe ser un objeto de intento a alumno');
+    }
+    return (await this.request(`/omr/ingestas/${encodeURIComponent(jobId)}/calificar`, {
+      method: 'POST', body: { identityAssignments, confirmarEscritura: true }
+    })).data;
+  }
+
   async reintentarIngestaPdfOmr(jobId, clientRequestId, { confirmarEscritura = false } = {}) {
     if (!confirmarEscritura) throw new Error('Reprocesar una ingesta OMR requiere confirmarEscritura: true');
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(clientRequestId ?? ''))) {
@@ -1109,7 +1167,7 @@ export class EvaluaproClient {
 
   async calificarExamen(payload, { confirmarEscritura = false } = {}) {
     if (!confirmarEscritura) throw new Error('Confirma explícitamente la escritura de calificación');
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(payload?.clientRequestId ?? ''))) {
+    if (!esClientRequestIdUuid(payload?.clientRequestId)) {
       throw new TypeError('clientRequestId UUID es obligatorio para recuperar reintentos de calificación');
     }
     return (await this.request('/calificaciones/calificar', { method: 'POST', body: payload, confirmarEscritura })).data;
@@ -1175,7 +1233,7 @@ export class EvaluaproClient {
 
   async crearPoliticaCalificacion(payload, { confirmarEscritura = false } = {}) {
     if (!confirmarEscritura) throw new Error('Crear una política puede cambiar los cálculos de evaluación; requiere confirmarEscritura: true');
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(payload?.clientRequestId ?? ''))) {
+    if (!esClientRequestIdUuid(payload?.clientRequestId)) {
       throw new TypeError('clientRequestId UUID es obligatorio para recuperar reintentos de creación de política');
     }
     return (await this.request('/evaluaciones/politicas', { method: 'POST', body: payload, confirmarEscritura })).data.politica;
@@ -1301,8 +1359,7 @@ export class EvaluaproClient {
   }
 
   async previsualizarBonoExtracurricular(payload) {
-    if (typeof payload?.periodoId !== 'string' || !payload.periodoId.trim()
-      || typeof payload?.alumnoId !== 'string' || !payload.alumnoId.trim()) {
+    if (!identidadCalificacionListaValida(payload)) {
       throw new TypeError('periodoId y alumnoId son obligatorios para previsualizar el bono');
     }
     if (typeof payload?.bono !== 'number' || !Number.isFinite(payload.bono) || payload.bono < 0 || payload.bono > 1) {

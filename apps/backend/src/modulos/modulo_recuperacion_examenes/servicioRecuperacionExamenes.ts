@@ -247,8 +247,10 @@ function validateQrPages(manifest: RecoveryManifest, causes: string[]) {
       causes.push(`QR invalido en pagina ${page.numeroPagina}`);
       continue;
     }
-    if (qr.payloadSignatureMode !== 'hmac-v1' || !qr.payloadSignatureValid) {
-      causes.push(`QR sin firma valida en pagina ${page.numeroPagina}`);
+    const validacionQr = qr.payloadSignatureValid === true
+      || (!qr.payloadSignature && qr.qrPayloadMode === 'manifest-bound');
+    if (!validacionQr) {
+      causes.push(`QR sin identidad verificable en pagina ${page.numeroPagina}`);
     }
     for (const questionId of page.questionIds) {
       if (!byId.has(questionId)) {
@@ -263,7 +265,8 @@ function buildVerificationForManifest(manifest: RecoveryManifest): VerificationS
   const signatureValid = verificarRecoveryManifest(manifest);
   if (!signatureValid) causes.push('Firma invalida del recovery manifest');
   if (!resolveRecoverySecretKnown(manifest.keyId)) causes.push(`Llave de recuperacion desconocida: ${manifest.keyId}`);
-  if (!resolveQrSecretKnown(manifest.qrKeyId ?? manifest.keyId)) causes.push(`Llave HMAC OMR desconocida: ${manifest.qrKeyId ?? manifest.keyId}`);
+  const requiereLlaveQr = manifest.pages.some((page) => extraerResumenQrExamen(page.qrTexto)?.payloadSignatureMode === 'hmac-v1');
+  if (requiereLlaveQr && !resolveQrSecretKnown(manifest.qrKeyId ?? manifest.keyId)) causes.push(`Llave HMAC OMR desconocida: ${manifest.qrKeyId ?? manifest.keyId}`);
   validateQrPages(manifest, causes);
   return {
     manifestHash: manifest.manifestHash,

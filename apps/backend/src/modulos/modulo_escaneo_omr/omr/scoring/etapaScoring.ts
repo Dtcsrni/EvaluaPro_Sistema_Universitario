@@ -234,7 +234,9 @@ export async function ejecutarEtapaScoring(contexto: ContextoPipelineOmr) {
         // La señal de doble marca se descarta solo cuando la evidencia por
         // opción confirma una única marca clara; las dobles claras siguen
         // sin candidato recuperable y se califican como incorrectas.
-        flags: respuesta.flags.filter((flag) => flag !== 'doble_marca'),
+        flags: respuesta.flags.filter((flag) =>
+          flag !== 'doble_marca' && flag !== 'bajo_contraste' && flag !== 'parcial_detectada'
+        ),
         opcion: opcionRecuperada,
         confianza: seleccionada?.markConfidence ?? respuesta.confianza,
         estadoRespuesta: 'respondida' as const

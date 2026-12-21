@@ -52,7 +52,9 @@ test('el runtime y el payload nativo incluyen las migraciones SQLite nuevas', ()
   const migrations = [
     'migrate-calificacion-origen-inferida-sqlite.mjs',
     'migrate-preferencias-retencion-parcial-sqlite.mjs',
-    'migrate-resultados-extra-externos-sqlite.mjs'
+    'migrate-resultados-extra-externos-sqlite.mjs',
+    'migrate-banco-taxonomia-temario-sqlite.mjs',
+    'migrate-api-local-credentials-sqlite.mjs'
   ];
   for (const migration of migrations) {
     assert.ok(sqliteRuntime.includes(`ejecutarMigracionSqliteAdicional('${migration}')`));

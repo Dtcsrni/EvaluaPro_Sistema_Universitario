@@ -14,6 +14,7 @@ import {
   crearPublicadorEventosUsoJson,
   emitirSesionInvalidada,
   ErrorRemoto,
+  errorRemotoDesdeRespuesta,
   fetchConManejoErrores,
   leerErrorRemoto,
   leerJsonOk,
@@ -208,12 +209,28 @@ describe('normalización de respuestas y mensajes', () => {
     expect(mensajeUsuarioDeError('desconocido', 'fallback')).toBe('fallback');
   });
 
+  it('conserva mensaje, código HTTP y requestId para errores 403/409', async () => {
+    const respuesta = new Response(JSON.stringify({
+      error: { codigo: 'NO_AUTORIZADO', mensaje: 'Falta el permiso para previsualizar esta plantilla.' }
+    }), {
+      status: 403,
+      headers: { 'Content-Type': 'application/json', 'X-Request-Id': 'req-preview-403' }
+    });
+    const error = await errorRemotoDesdeRespuesta(respuesta);
+    const mensaje = mensajeUsuarioDeError(error, 'fallback');
+
+    expect(mensaje).toContain('Falta el permiso para previsualizar esta plantilla.');
+    expect(mensaje).toContain('HTTP 403');
+    expect(mensaje).toContain('NO_AUTORIZADO');
+    expect(mensaje).toContain('req-preview-403');
+  });
+
   it('agrega sugerencias útiles sin repetir el mensaje y cubre códigos operativos', () => {
     const errorRed = new ErrorRemoto('falló', { detalles: 'ECONNREFUSED' });
     expect(sugerenciaUsuarioDeError(errorRed)).toContain('inicia el servicio backend');
     expect(mensajeUsuarioDeErrorConSugerencia(errorRed, 'falló')).toContain('inicia el servicio backend');
     expect(mensajeUsuarioDeErrorConSugerencia(new ErrorRemoto('x', { status: 401, codigo: 'CREDENCIALES_INVALIDAS' }), 'x'))
-      .toBe('Correo o contrasena incorrectos.');
+      .toContain('Correo o contrasena incorrectos. [HTTP 401 · CREDENCIALES_INVALIDAS]');
     expect(sugerenciaUsuarioDeError(new ErrorRemoto('x', { status: 401, codigo: 'DOCENTE_NO_REGISTRADO' }))).toContain('Registrar');
     expect(sugerenciaUsuarioDeError(new ErrorRemoto('x', { status: 403 }))).toContain('permisos');
     expect(sugerenciaUsuarioDeError(new ErrorRemoto('x', { status: 408 }))).toContain('conexion');

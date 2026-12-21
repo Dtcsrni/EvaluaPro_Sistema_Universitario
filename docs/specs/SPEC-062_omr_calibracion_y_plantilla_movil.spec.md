@@ -210,12 +210,12 @@ mapas persistidos conservan sus coordenadas y dimensiones originales.
   cuando exista un manifiesto asociado y usar el nivel de correccion mas alto
   que permita una matriz de como maximo 49 modulos. El simbolo debe medir al
   menos 32 mm, lo que conserva un modulo fisico de al menos 0.56 mm incluso con
-  49 modulos y quiet zone de cuatro. Las plantillas nuevas usan un QR corto que firma solo la
-  identidad de examen, pagina y version; al escanear y calificar, EvaluaPro debe
-  cotejarlo byte a byte con el QR esperado del mapa/manifiesto local. La clave
-  HMAC activa se identifica verificando contra el anillo local de llaves, sin
-  serializar el `keyId`. La clave de respuestas y los hashes de variante/clave
-  se obtienen exclusivamente del manifiesto local; si falta o no coincide, el
+  49 modulos y quiet zone de cuatro. Las plantillas nuevas usan un QR corto sin
+  HMAC que contiene solo la identidad de examen, pagina y version; al escanear y
+  calificar, EvaluaPro debe cotejarlo byte a byte con el QR esperado del
+  manifiesto firmado local. El manifiesto conserva su firma de integridad. La
+  clave de respuestas y los hashes de variante/clave se obtienen exclusivamente
+  del manifiesto local; si falta o no coincide, el
   QR corto no basta para calificar ni reconstruir el examen. Los QR TV4
   historicos autocontenidos deben seguir verificandose sin alteracion. El tamaño
   y el margen se persisten en el mapa OMR para reconstruir la referencia exacta;
@@ -885,7 +885,7 @@ siendo anotaciones existentes, no verdad terreno ciega e independiente.
 | REQ-005 | Invalidacion de fingerprint de layout | `apps/backend/tests/integracion/plantillasCrudYPreview.test.ts` | Implementado |
 | REQ-006 | Regresion OMR, lint, integracion y compilacion | `apps/backend/tests/omr.consenso.robusto.test.ts`, `apps/backend/tests/integracion/plantillasCrudYPreview.test.ts`, `npm -C apps/backend run lint`, `npm -C apps/backend run typecheck` | Verificado localmente |
 | REQ-007 | QR vectorial y prueba de rasterizacion completa | `apps/backend/tests/pdf.canonico.test.ts` y auditoria Poppler/jsQR del PDF generado | Verificado localmente |
-| REQ-008 | QR corto firmado y ligado byte a byte al manifiesto local; compatibilidad con QR TV4 autocontenidos y nivel de corrección/geometría persistidos | `apps/backend/tests/qr.examen.test.ts`, `apps/backend/tests/calificacion.omr.payload.test.ts`, `apps/backend/tests/pdf.canonico.test.ts`, `apps/backend/tests/pdf.layout.visual.guard.test.ts`, `apps/backend/tests/omr.geometry.reference.test.ts`, `apps/backend/tests/integracion/qrEscaneoOmr.test.ts`, `apps/backend/tests/integracion/plantillasCrudYPreview.test.ts` | Verificado en PDF sintético: QR corto, matriz ≤49, 32 mm físicos (≥0.56 mm/módulo con 49 módulos), geometría persistida y rasterización de página decodificada exactamente; se conserva capacidad de 13 breves en una página y 27 en dos. Las fotos CamScanner contienen QR previos y no validan todavía la legibilidad del nuevo tamaño/payload. |
+| REQ-008 | QR mínimo sin HMAC, ligado byte a byte al manifiesto firmado; compatibilidad con QR TV4 autocontenidos HMAC y nivel de corrección/geometría persistidos | `apps/backend/tests/qr.examen.test.ts`, `apps/backend/tests/calificacion.omr.payload.test.ts`, `apps/backend/tests/pdf.canonico.test.ts`, `apps/backend/tests/pdf.layout.visual.guard.test.ts`, `apps/backend/tests/omr.geometry.reference.test.ts`, `apps/backend/tests/integracion/qrEscaneoOmr.test.ts`, `apps/backend/tests/integracion/plantillasCrudYPreview.test.ts` | Verificado en PDF sintético: QR corto sin HMAC, matriz ≤49, 32 mm físicos (≥0.56 mm/módulo con 49 módulos), geometría persistida y rasterización de página decodificada exactamente; se conserva capacidad de 13 breves en una página y 27 en dos. Las fotos CamScanner contienen QR previos y no validan todavía la legibilidad del nuevo tamaño/payload. |
 | REQ-009 | Canal continuo, clasificación de intentos débiles y rechazo de señales distribuidas | `apps/backend/tests/omr.consenso.robusto.test.ts`, `apps/backend/tests/omr.estado-respuesta.test.ts` y benchmark fotográfico completo | Evidencia histórica de corrida previa: 499/499 estados; 454/454 letras emitidas concordantes; 6 ambiguas, 5 dobles, 34 sin marca y 2 páginas vacías. Ver resultado final en REQ-011/012 |
 | REQ-010 | Filtro de forma y rescate aislado para alternativa secundaria dispersa sin anillo de tinta | `apps/backend/tests/omr.core.decision.test.ts`, `apps/backend/tests/omr.consenso.robusto.test.ts` y benchmark completo `C:\\Users\\evega\\AppData\\Local\\Temp\\omr-full-after-shape-rescue-20260923.json` | Verificado: +5 respuestas determinadas frente a la corrida anterior, acuerdo observado 454/454, 5 dobles y 2 páginas vacías; las transiciones cambiadas concuerdan con las etiquetas visuales |
 | REQ-011 | Clasificación de intento pequeño/no circular usando contraste relativo y evidencia localizada, sin autoseleccionar opción | `apps/backend/tests/omr.estado-respuesta.test.ts` y benchmark fotográfico completo `C:\Users\evega\AppData\Local\Temp\omr-full-final-tonal-singlemark-20260923.json` | Verificado: estados asignados a 499/499; de 472 etiquetas visuales disponibles, se emitieron 454 letras y las 454 concordaron (96.2% cobertura de letras sobre etiquetas observables; 100% concordancia condicionada); 9 ambiguas, 31 sin marca; 2 páginas vacías confirmadas |

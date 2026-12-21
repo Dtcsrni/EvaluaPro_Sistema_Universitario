@@ -14,7 +14,7 @@ import { ExamenGenerado } from '../../src/modulos/modulo_generacion_pdf/modeloEx
 import { ExamenPlantilla } from '../../src/modulos/modulo_generacion_pdf/modeloExamenPlantilla.js';
 import { ExamenRecoveryBundle } from '../../src/modulos/modulo_generacion_pdf/modeloExamenRecoveryBundle.js';
 import { extraerResumenQrExamen } from '../../src/modulos/modulo_generacion_pdf/domain/qrExamen.js';
-import { verificarRecoveryBundle, verificarRecoveryManifest } from '../../src/modulos/modulo_generacion_pdf/domain/recoveryManifest.js';
+import { verificarAnswerKeyArtifact, verificarRecoveryBundle, verificarRecoveryManifest } from '../../src/modulos/modulo_generacion_pdf/domain/recoveryManifest.js';
 import { resolverRutaPdfExamen } from '../../src/infraestructura/archivos/almacenLocal.js';
 import { prisma } from '../../src/infraestructura/baseDatos/sqlite.js';
 import { cerrarSqliteTest, conectarSqliteTest, limpiarSqliteTest } from '../utils/sqliteTestDatabase.js';
@@ -180,7 +180,7 @@ describe('generación PDF: recovery manifest y bundle', () => {
     return req.expect(expectedStatus);
   }
 
-  it('persiste manifiesto firmado y keyId de QR en examen individual', async () => {
+  it('persiste manifiesto firmado y QR compacto sin dependencia de llave HMAC', async () => {
     const base = await prepararEscenarioBase();
     const respuesta = await request(app)
       .post('/api/examenes/generados')
@@ -205,8 +205,9 @@ describe('generación PDF: recovery manifest y bundle', () => {
     );
     const qr = String((examen as { paginas?: Array<{ qrTexto?: string }> })?.paginas?.[0]?.qrTexto ?? '');
     const qrResumen = extraerResumenQrExamen(qr);
-    expect(qrResumen?.keyId).toBeTruthy();
-    expect((manifest as { qrKeyId?: string }).qrKeyId).toBe(qrResumen?.keyId);
+    expect(qrResumen?.qrPayloadMode).toBe('manifest-bound');
+    expect(qrResumen?.payloadSignature).toBeUndefined();
+    expect((manifest as { qrKeyId?: string }).qrKeyId).toBeUndefined();
   });
 
   it('persiste bundle firmado por lote y lo referencia desde los exámenes', async () => {
@@ -271,10 +272,30 @@ describe('generación PDF: recovery manifest y bundle', () => {
     expect(verificarRecoveryBundle((bundleDoc as { bundle?: unknown }).bundle as never)).toBe(true);
     const examenes = await ExamenGenerado.find({ loteId: 'LOTREC01' }).lean();
     expect(examenes).toHaveLength(2);
-    for (const examen of examenes as Array<{ recoveryBundleId?: unknown; recoveryBundleHash?: string; recoveryManifest?: unknown }>) {
+    const bundle = (bundleDoc as { bundle?: { manifests?: Array<{ examId: string; manifestHash: string }> } }).bundle;
+    expect(bundle?.manifests).toHaveLength(2);
+    for (const examen of examenes as Array<{
+      id: string;
+      folio: string;
+      recoveryBundleId?: unknown;
+      recoveryBundleHash?: string;
+      recoveryManifest?: unknown;
+      recoveryManifestHash?: string;
+      answerKeyArtifact?: unknown;
+    }>) {
       expect(examen.recoveryBundleId).toBeTruthy();
       expect(examen.recoveryBundleHash).toBe((bundleDoc as { bundleHash?: string }).bundleHash);
-      expect(verificarRecoveryManifest(examen.recoveryManifest as never)).toBe(true);
+      const manifest = examen.recoveryManifest as { examId: string; folio: string; manifestHash: string; totalPreguntas: number; questions: unknown[] };
+      expect(verificarRecoveryManifest(manifest as never)).toBe(true);
+      expect(bundle?.manifests).toEqual(expect.arrayContaining([
+        expect.objectContaining({ examId: examen.id, manifestHash: manifest.manifestHash })
+      ]));
+      expect(examen.recoveryManifestHash).toBe(manifest.manifestHash);
+      expect(manifest.examId).toBe(examen.id);
+      expect(manifest.folio).toBe(examen.folio);
+      expect(verificarAnswerKeyArtifact(examen.answerKeyArtifact as never, manifest as never, examen.recoveryBundleHash)).toBe(true);
+      expect((examen.answerKeyArtifact as { entries?: unknown[] }).entries).toHaveLength(manifest.totalPreguntas);
+      expect((examen.answerKeyArtifact as { questionOrder?: unknown[] }).questionOrder).toHaveLength(manifest.questions.length);
     }
 
     const descargaUpper = await descargarPdfLote(base.auth, 'LOTREC01');

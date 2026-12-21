@@ -85,7 +85,7 @@ export function prepararQrsEsperados(expected: QrReferenciaEsperado[]): QrsRefer
 
 /**
  * Identifica QR vectoriales de una referencia PDF generada comparando la matriz
- * impresa con los payloads firmados persistidos. Se limita a la geometría OMR
+ * impresa con los payloads exactos registrados en el snapshot del lote. Se limita a la geometría OMR
  * conocida y tolera hasta 3.5 % de módulos distintos por rasterización.
  */
 export function localizarQrsEsperadosEnRaster(args: {

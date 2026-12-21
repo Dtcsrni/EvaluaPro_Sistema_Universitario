@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHmac } from 'node:crypto';
 import QRCode from 'qrcode';
 import { configuracion } from '../src/configuracion.js';
-import { construirTextoQrExamenPagina, extraerResumenQrExamen } from '../src/modulos/modulo_generacion_pdf/domain/qrExamen.js';
+import { construirTextoQrExamenPagina, extraerResumenQrExamen, coincideQrRegistradoExacto } from '../src/modulos/modulo_generacion_pdf/domain/qrExamen.js';
 import { esContratoOmrHistorico } from '../src/modulos/modulo_generacion_pdf/domain/contratosOmrHistoricos.js';
 
 function construirQrCompactoHistorico() {
@@ -309,15 +309,23 @@ describe('qr examen enriquecido', () => {
     const resumen = extraerResumenQrExamen(qr);
     expect(resumen?.examId).toBeUndefined();
     expect(resumen?.qrPayloadMode).toBe('manifest-bound');
-    expect(resumen?.keyId).toBeTruthy();
+    expect(resumen?.keyId).toBeUndefined();
     expect(resumen?.variantHash).toBeUndefined();
     expect(resumen?.answerKeyHash).toBeUndefined();
     expect(resumen?.pageAnswerKey).toBeUndefined();
-    expect(resumen?.payloadSignatureValid).toBe(true);
+    expect(resumen?.payloadSignatureMode).toBe('none');
+    expect(resumen?.payloadSignatureValid).toBeUndefined();
     expect(qr).not.toContain(':ID:');
     expect(qr).not.toContain(':C:');
-    expect(qr).toContain(':S:');
-    expect(qr.length).toBeLessThan(70);
+    expect(qr).not.toContain(':S:');
+    expect(qr.length).toBeLessThan(40);
+    expect(coincideQrRegistradoExacto(qr, qr)).toBe(true);
+    expect(coincideQrRegistradoExacto(`${qr.slice(0, -1)}X`, qr)).toBe(false);
+
+    const qrCortoFirmadoHistorico = `${qr}:S:abcDEF0123-_xyZA`;
+    expect(QRCode.create(qr, { errorCorrectionLevel: 'H' }).modules.size).toBeLessThan(
+      QRCode.create(qrCortoFirmadoHistorico, { errorCorrectionLevel: 'H' }).modules.size
+    );
   });
 
   it('mantiene el QR compacto con lote ligado al manifiesto y firmado con SG:H1', () => {
@@ -398,6 +406,6 @@ describe('qr examen enriquecido', () => {
     expect(modulosCortos).toBeLessThan(modulosAutocontenidos);
     expect(modulosCortos).toBeLessThanOrEqual(41);
     expect(modulosAutocontenidos).toBeGreaterThan(49);
-    expect(extraerResumenQrExamen(qrCorto)?.payloadSignatureValid).toBe(true);
+    expect(extraerResumenQrExamen(qrCorto)?.payloadSignatureMode).toBe('none');
   });
 });

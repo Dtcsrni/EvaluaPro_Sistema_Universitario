@@ -99,7 +99,11 @@ describe('reporte HTML de calificaciones', () => {
     const { html, credenciales } = generarHtmlCalificaciones({
       nombrePeriodo: 'Álgebra', cicloLectivo: 'Enero-Junio 2026', filas: [filaBase, segundaFila], modo: 'individual', secretoCiclo: secreto
     });
-    const registros = JSON.parse(html.match(/const records=(\[[\s\S]*?\]);/)?.[1] ?? '[]') as Array<{ id: string; iv: string; data: string }>;
+    const serializacionRegistros = html.match(/const records=(\[[\s\S]*?\]);/);
+    const registros = JSON.parse(serializacionRegistros?.[1] ?? '[]') as Array<{ id: string; iv: string; data: string }>;
+    const htmlSinRegistrosCifrados = serializacionRegistros
+      ? html.replace(serializacionRegistros[0], 'const records=[];')
+      : html;
     expect(credenciales).toHaveLength(2);
     expect(credenciales[0].clave).not.toBe(credenciales[1].clave);
     expect(credenciales).toEqual(generarHtmlCalificaciones({
@@ -108,10 +112,10 @@ describe('reporte HTML de calificaciones', () => {
     expect(credenciales[0].clave).not.toBe(generarHtmlCalificaciones({
       nombrePeriodo: 'Álgebra', cicloLectivo: 'Febrero-Junio 2026', filas: [filaBase, segundaFila], modo: 'individual', secretoCiclo: secreto
     }).credenciales[0].clave);
-    expect(html).not.toContain(secreto);
-    expect(html).not.toContain('A001');
-    expect(html).not.toContain('Ana');
-    expect(html).not.toContain('Pérez');
+    expect(htmlSinRegistrosCifrados).not.toContain(secreto);
+    expect(htmlSinRegistrosCifrados).not.toContain('A001');
+    expect(htmlSinRegistrosCifrados).not.toContain('Ana');
+    expect(htmlSinRegistrosCifrados).not.toContain('Pérez');
     expect(html).toContain('crypto.subtle.decrypt');
     expect(html).toContain('name="matricula"');
     expect(html).toContain('name="clave"');

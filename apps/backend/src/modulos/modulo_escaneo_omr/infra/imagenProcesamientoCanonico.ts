@@ -6,7 +6,28 @@
  */
 import jsQR from 'jsqr';
 import QRCode from 'qrcode';
+import { createRequire } from 'node:module';
 import { BarcodeFormat, BinaryBitmap, DecodeHintType, HybridBinarizer, QRCodeReader, RGBLuminanceSource } from '@zxing/library';
+
+const requireZxingQrInternals = createRequire(import.meta.url);
+type DetectorQrInterno = new (image: { getWidth(): number; getHeight(): number; get(x: number, y: number): boolean }) => {
+  detect(hints: Map<unknown, unknown>): { getBits(): { getWidth(): number; getHeight(): number; get(x: number, y: number): boolean } };
+};
+let detectorQrInterno: DetectorQrInterno | null | undefined;
+
+function obtenerDetectorQrInterno() {
+  if (detectorQrInterno !== undefined) return detectorQrInterno;
+  try {
+    detectorQrInterno = (requireZxingQrInternals('@zxing/library/cjs/core/qrcode/detector/Detector.js') as {
+      default: DetectorQrInterno;
+    }).default;
+  } catch {
+    // El módulo OMR sigue disponible aunque una futura versión de ZXing mueva
+    // este detector interno; el flujo continúa por sus lectores habituales.
+    detectorQrInterno = null;
+  }
+  return detectorQrInterno;
+}
 
 export type Punto = { x: number; y: number };
 
@@ -843,6 +864,104 @@ export function detectarQrZxingPaginaFuente(
  * dejan de ser responsabilidad de jsQR. El texto devuelto aún debe validarse
  * contra el QR esperado antes de usarlo como identidad de la página.
  */
+type MatrizQrEsperada = { size: number; data: Uint8Array };
+const cacheMatricesQr = new Map<string, MatrizQrEsperada>();
+
+function obtenerMatrizQrEsperada(texto: string, nivel: 'L' | 'M' | 'Q' | 'H') {
+  const key = `${nivel}:${texto}`;
+  const cached = cacheMatricesQr.get(key);
+  if (cached) return cached;
+  try {
+    const modules = (QRCode as unknown as {
+      create: (text: string, options: { errorCorrectionLevel: 'L' | 'M' | 'Q' | 'H' }) => { modules: MatrizQrEsperada };
+    }).create(texto, { errorCorrectionLevel: nivel }).modules;
+    cacheMatricesQr.set(key, modules);
+    if (cacheMatricesQr.size > 512) cacheMatricesQr.delete(cacheMatricesQr.keys().next().value as string);
+    return modules;
+  } catch {
+    return null;
+  }
+}
+
+export function seleccionarPayloadQrPorMatriz(
+  matrizObservada: { size: number; data: Uint8Array },
+  candidatos: readonly { texto: string; data: Uint8Array }[]
+) {
+  const { size, data } = matrizObservada;
+  if (size < 21 || size > 177 || data.length !== size * size || candidatos.length === 0 || candidatos.length > 1200) return null;
+  const total = size * size;
+  const evaluados = candidatos.filter((candidato) => candidato.data.length === total).map(({ texto, data: esperada }) => {
+    let errores = 0;
+    for (let indice = 0; indice < total; indice += 1) {
+      if ((data[indice] !== 0) !== (esperada[indice] !== 0)) errores += 1;
+    }
+    return { texto, ratioError: errores / total };
+  }).sort((a, b) => a.ratioError - b.ratioError);
+  const mejor = evaluados[0];
+  const segundo = evaluados[1];
+  if (!mejor || mejor.ratioError > 0.15) return null;
+  if (segundo && segundo.ratioError - mejor.ratioError < 0.12) return null;
+  return { texto: mejor.texto, calidad: 1 - mejor.ratioError };
+}
+
+/**
+ * Rectifica el símbolo con el detector QR de ZXing y coteja sus módulos con
+ * identidades registradas. El payload no se decodifica ni se infiere: solo se
+ * devuelve el candidato exacto que supera límites conservadores de distancia.
+ */
+export function detectarQrPorMatrizEsperada(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  opciones: {
+    matrixModules: number;
+    errorCorrectionLevel?: 'L' | 'M' | 'Q' | 'H';
+    payloadsEsperados: readonly string[];
+  }
+) {
+  const { matrixModules, payloadsEsperados } = opciones;
+  if (
+    width < 64 || height < 64 || rgba.length !== width * height * 4 ||
+    matrixModules < 21 || matrixModules > 177 || (matrixModules - 21) % 4 !== 0 ||
+    payloadsEsperados.length === 0 || payloadsEsperados.length > 1200
+  ) return null;
+
+  const nivel = opciones.errorCorrectionLevel ?? 'H';
+  const candidatos = [...new Set(payloadsEsperados)].flatMap((texto) => {
+    const matriz = obtenerMatrizQrEsperada(texto, nivel);
+    return matriz?.size === matrixModules && matriz.data.length === matrixModules * matrixModules
+      ? [{ texto, data: matriz.data }]
+      : [];
+  });
+  if (candidatos.length === 0) return null;
+
+  try {
+    const DetectorQr = obtenerDetectorQrInterno();
+    if (!DetectorQr) return null;
+    const gray = new Uint8ClampedArray(width * height);
+    for (let pixel = 0, canal = 0; pixel < gray.length; pixel += 1, canal += 4) {
+      gray[pixel] = Math.round(
+        rgba[canal]! * 0.299 + rgba[canal + 1]! * 0.587 + rgba[canal + 2]! * 0.114
+      );
+    }
+    const bitmap = new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(gray, width, height)));
+    const matrizObservada = new DetectorQr(bitmap.getBlackMatrix()).detect(new Map()).getBits();
+    if (matrizObservada.getWidth() !== matrixModules || matrizObservada.getHeight() !== matrixModules) return null;
+
+    const datos = new Uint8Array(matrixModules * matrixModules);
+    for (let y = 0; y < matrixModules; y += 1) {
+      for (let x = 0; x < matrixModules; x += 1) {
+        datos[y * matrixModules + x] = matrizObservada.get(x, y) ? 1 : 0;
+      }
+    }
+    return seleccionarPayloadQrPorMatriz({ size: matrixModules, data: datos }, candidatos);
+  } catch {
+    // Un detector que no puede localizar/rectificar el símbolo equivale a falta
+    // de evidencia; la ingesta conservará el estado de revisión.
+    return null;
+  }
+}
+
 export function detectarQrPorGeometriaConocida(
   data: Uint8ClampedArray,
   width: number,

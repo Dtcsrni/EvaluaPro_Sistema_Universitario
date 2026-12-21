@@ -151,6 +151,12 @@ export function SeccionCalificar({
   const examenVisible = String(examenEtiqueta ?? '').trim() || (examenId ? 'Examen sin folio disponible' : 'Sin examen');
   const alumnoVisible = String(alumnoNombre ?? '').trim() || (alumnoId ? 'Alumno no disponible' : 'Sin alumno');
 
+  useEffect(() => {
+    setPreviewBono(null);
+    setPreviewListo(false);
+    setBonusActivo(false);
+  }, [examenId]);
+
   const respuestasSeguras = useMemo(
     () => (Array.isArray(respuestasDetectadas) ? respuestasDetectadas : []),
     [respuestasDetectadas]

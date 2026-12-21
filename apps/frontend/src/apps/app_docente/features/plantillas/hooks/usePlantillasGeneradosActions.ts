@@ -5,7 +5,7 @@
  * Limites: No renderiza UI; solo coordina efectos y estado externo.
  */
 import { useCallback } from 'react';
-import { accionToastSesionParaError } from '../../../../../servicios_api/clienteComun';
+import { accionToastSesionParaError, errorRemotoDesdeRespuesta } from '../../../../../servicios_api/clienteComun';
 import { obtenerTokenDocente } from '../../../../../servicios_api/clienteApi';
 import { useConfirmDialog } from '../../../../../ui/feedback/ConfirmDialogProvider';
 import { emitToast } from '../../../../../ui/toast/toastBus';
@@ -77,7 +77,7 @@ async function solicitarPdfLote(url: string, token: string, signal?: AbortSignal
     const tokenRenovado = await clienteApi.intentarRefrescarToken();
     if (tokenRenovado) respuesta = await intentar(tokenRenovado);
   }
-  if (respuesta.status === 401) throw new Error('La sesión docente expiró. Inicia sesión nuevamente para descargar el paquete.');
+  if (respuesta.status === 401) throw await errorRemotoDesdeRespuesta(respuesta);
   return respuesta;
 }
 
@@ -234,7 +234,7 @@ export function usePlantillasGeneradosActions({
           if (nuevo) resp = await intentar(nuevo);
         }
 
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        if (!resp.ok) throw await errorRemotoDesdeRespuesta(resp);
 
         const blob = await resp.blob();
         const cd = resp.headers.get('Content-Disposition') || '';
@@ -416,7 +416,7 @@ export function usePlantillasGeneradosActions({
     }
     try {
       const resp = await solicitarPdfLote(url, token);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      if (!resp.ok) throw await errorRemotoDesdeRespuesta(resp);
       const blob = await resp.blob();
       await validarHashDescargaZip(blob, resp.headers.get('X-EvaluaPro-ZIP-SHA256'));
       const cd = resp.headers.get('Content-Disposition') || '';
@@ -445,7 +445,7 @@ export function usePlantillasGeneradosActions({
     }
     try {
       const resp = await solicitarPdfLote(`/examenes/generados/lote/${encodeURIComponent(lote)}/zip`, token);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      if (!resp.ok) throw await errorRemotoDesdeRespuesta(resp);
       const blob = await resp.blob();
       await validarHashDescargaZip(blob, resp.headers.get('X-EvaluaPro-ZIP-SHA256'));
       const cd = resp.headers.get('Content-Disposition') || '';

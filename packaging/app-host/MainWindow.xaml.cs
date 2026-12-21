@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -42,6 +41,12 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         ConfigureInitialWindowBounds();
+        if (!App.IsInstallerHubInvocation)
+        {
+            trayIcon = new NativeTrayIcon(OpenFromTray, ExitFromTray);
+            Closed += (_, _) => trayIcon?.Dispose();
+            System.Windows.Application.Current.SessionEnding += (_, _) => exitRequested = true;
+        }
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
     }
@@ -70,6 +75,12 @@ public partial class MainWindow : Window
         }
 
         await StartApplicationFlowAsync();
+        if (App.IsTrayStartupInvocation && ErrorOverlay.Visibility != Visibility.Visible)
+        {
+            ShowInTaskbar = false;
+            Hide();
+            WriteStartupDiagnostic("Inicio automático listo; la ventana quedó en la bandeja.");
+        }
     }
 
     private async Task OpenInstallerHubFromShortcutAsync()
@@ -505,11 +516,47 @@ public partial class MainWindow : Window
 
     private static string? ResolveCanonicalInstallRoot()
     {
+        var appBase = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var profileRoot = string.IsNullOrWhiteSpace(profile)
+            ? string.Empty
+            : Path.Combine(profile, "AppData", "Local", "EvaluaPro");
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (string.IsNullOrWhiteSpace(localAppData)) return null;
+        var localRoot = string.IsNullOrWhiteSpace(localAppData)
+            ? string.Empty
+            : Path.Combine(localAppData, "EvaluaPro");
+        var manifestCandidates = new[]
+        {
+            string.IsNullOrWhiteSpace(profileRoot) ? string.Empty : Path.Combine(profileRoot, "logs", "installation.manifest.json"),
+            string.IsNullOrWhiteSpace(localRoot) ? string.Empty : Path.Combine(localRoot, "logs", "installation.manifest.json"),
+            Path.Combine(appBase, "logs", "installation.manifest.json")
+        }.Distinct(StringComparer.OrdinalIgnoreCase);
 
-        var candidate = Path.Combine(localAppData, "EvaluaPro");
-        return HasNativePayload(candidate) ? candidate : null;
+        foreach (var manifestPath in manifestCandidates)
+        {
+            try
+            {
+                if (!File.Exists(manifestPath)) continue;
+                using var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
+                if (!manifest.RootElement.TryGetProperty("installation", out var installation) ||
+                    !installation.TryGetProperty("root", out var rootElement) ||
+                    rootElement.ValueKind != JsonValueKind.String)
+                    continue;
+
+                var declaredRoot = rootElement.GetString();
+                if (string.IsNullOrWhiteSpace(declaredRoot) || !Path.IsPathFullyQualified(declaredRoot)) continue;
+                var normalizedRoot = Path.GetFullPath(declaredRoot);
+                if (HasNativePayload(normalizedRoot)) return normalizedRoot;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+            {
+                // An unreadable local manifest is not authority for the runtime root.
+            }
+        }
+
+        if (HasNativePayload(profileRoot)) return Path.GetFullPath(profileRoot);
+
+        return HasNativePayload(localRoot) ? Path.GetFullPath(localRoot) : null;
     }
 
     private static bool HasNativePayload(string root)
@@ -981,7 +1028,7 @@ public partial class MainWindow : Window
 
     private async Task<bool> DownloadAndOpenLatestInstallerHubAsync(string requestedVersion)
     {
-        if (!Version.TryParse(requestedVersion, out var requested) || requestedVersion.Contains('-'))
+        if (!Version.TryParse(requestedVersion, out var requested) || requested.Revision >= 0 || requestedVersion.Contains('-'))
         {
             WpfMessageBox.Show("La versión de actualización recibida no es válida.", "EvaluaPro · Actualización", MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
@@ -1126,6 +1173,18 @@ public partial class MainWindow : Window
         throw new InvalidOperationException($"La release no incluye el asset oficial requerido: {expectedName}.");
     }
 
+    private static bool TryParseHubReleaseTag(string tag, out Version version)
+    {
+        version = new Version(0, 0, 0);
+        var versionText = tag.StartsWith("hub-v", StringComparison.OrdinalIgnoreCase)
+            ? tag[5..]
+            : tag.StartsWith("v", StringComparison.OrdinalIgnoreCase) ? tag[1..] : string.Empty;
+        if (!Regex.IsMatch(versionText, @"^\d+\.\d+\.\d+$", RegexOptions.CultureInvariant) ||
+            !Version.TryParse(versionText, out var parsed) || parsed.Revision >= 0) return false;
+        version = parsed;
+        return true;
+    }
+
     private static async Task<string> ReadExpectedHashAsync(HttpClient client, Uri checksumUrl)
     {
         using var response = await client.GetAsync(checksumUrl, HttpCompletionOption.ResponseHeadersRead);
@@ -1138,16 +1197,36 @@ public partial class MainWindow : Window
         return match.Groups[1].Value.ToLowerInvariant();
     }
 
-    private Version ReadInstalledVersion()
+    private static async Task<(string Sha256, bool Signed)> ReadReleaseManifestHashAsync(HttpClient client, Uri manifestUrl, Version expectedVersion, string installerName)
     {
-        var packagePath = Path.Combine(appRoot, "package.json");
-        using var package = JsonDocument.Parse(File.ReadAllText(packagePath));
-        var version = package.RootElement.TryGetProperty("version", out var versionElement)
-            ? versionElement.GetString()
-            : null;
-        if (string.IsNullOrWhiteSpace(version) || !Version.TryParse(version, out var parsed))
-            throw new InvalidOperationException("No se pudo leer la versión instalada para bloquear degradaciones.");
-        return parsed;
+        using var response = await client.GetAsync(manifestUrl, HttpCompletionOption.ResponseHeadersRead);
+        response.EnsureSuccessStatusCode();
+        if (response.RequestMessage?.RequestUri is not Uri finalUri || !IsAllowedReleaseHost(finalUri.Host))
+            throw new InvalidOperationException("El manifiesto salió de los dominios permitidos de GitHub.");
+        var manifestText = await response.Content.ReadAsStringAsync();
+        if (manifestText.Length > 0 && manifestText[0] == '\uFEFF') manifestText = manifestText[1..];
+        using var manifest = JsonDocument.Parse(manifestText);
+        var root = manifest.RootElement;
+        var versionText = root.TryGetProperty("hubVersion", out var hubVersion)
+            ? hubVersion.GetString()
+            : root.TryGetProperty("version", out var version) ? version.GetString() : null;
+        if (!Version.TryParse(versionText, out var manifestVersion) || manifestVersion != expectedVersion)
+            throw new InvalidOperationException("La versión del manifiesto no coincide con la release estable.");
+        if (!root.TryGetProperty("artifacts", out var artifacts) || artifacts.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException("El manifiesto oficial no contiene artefactos verificables.");
+        foreach (var artifact in artifacts.EnumerateArray())
+        {
+            if (!artifact.TryGetProperty("name", out var name) || name.GetString() != installerName) continue;
+            if (!artifact.TryGetProperty("sha256", out var hash) || hash.ValueKind != JsonValueKind.String ||
+                !Regex.IsMatch(hash.GetString() ?? string.Empty, @"^[a-f0-9]{64}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                throw new InvalidOperationException("El manifiesto oficial no contiene un SHA-256 válido para el Hub.");
+            if (!artifact.TryGetProperty("signed", out var signedProperty) ||
+                signedProperty.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                throw new InvalidOperationException("El manifiesto oficial no declara el estado de firma del Hub.");
+            var signed = signedProperty.GetBoolean();
+            return (hash.GetString()!.ToLowerInvariant(), signed);
+        }
+        throw new InvalidOperationException("El manifiesto oficial no registra el instalador Hub esperado.");
     }
 
     private static bool HashMatches(string path, string expectedHash)
@@ -1161,6 +1240,81 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return false;
+        }
+    }
+
+    private static string TrustedHubRecordPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "EvaluaPro", "installer-hub", "trusted-bundle.json");
+
+    private static void RegisterTrustedInstallerHub(string path, string version, string expectedHash)
+    {
+        if (!HashMatches(path, expectedHash))
+            throw new InvalidOperationException("El Hub no coincide con el SHA-256 de la release oficial.");
+        var recordPath = TrustedHubRecordPath;
+        Directory.CreateDirectory(Path.GetDirectoryName(recordPath)!);
+        var temporaryPath = recordPath + ".tmp";
+        File.WriteAllText(temporaryPath, JsonSerializer.Serialize(new
+        {
+            repository = "Dtcsrni/EvaluaPro_Sistema_Universitario",
+            version,
+            sha256 = expectedHash,
+            registeredAtUtc = DateTimeOffset.UtcNow
+        }));
+        File.Move(temporaryPath, recordPath, overwrite: true);
+    }
+
+    private static bool IsTrustedInstallerHub(string path)
+    {
+        if (VerifyAuthenticode(path)) return true;
+        try
+        {
+            using var record = JsonDocument.Parse(File.ReadAllText(TrustedHubRecordPath));
+            var root = record.RootElement;
+            return root.TryGetProperty("repository", out var repository) &&
+                repository.GetString() == "Dtcsrni/EvaluaPro_Sistema_Universitario" &&
+                root.TryGetProperty("sha256", out var sha256) &&
+                sha256.ValueKind == JsonValueKind.String && HashMatches(path, sha256.GetString()!);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static Version? ReadTrustedHubVersion(string path)
+    {
+        try
+        {
+            using var record = JsonDocument.Parse(File.ReadAllText(TrustedHubRecordPath));
+            var root = record.RootElement;
+            if (!root.TryGetProperty("repository", out var repository) ||
+                repository.GetString() != "Dtcsrni/EvaluaPro_Sistema_Universitario" ||
+                !root.TryGetProperty("sha256", out var sha256) || sha256.ValueKind != JsonValueKind.String ||
+                !HashMatches(path, sha256.GetString()!)) return null;
+            return root.TryGetProperty("version", out var version) && Version.TryParse(version.GetString(), out var parsed)
+                ? parsed
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    private string? TryResolveHubPathForLaunch()
+    {
+        try
+        {
+            var path = ResolveHubPathForLaunch();
+            if (IsTrustedInstallerHub(path)) return path;
+            WriteStartupDiagnostic("El bundle registrado del Hub no tiene firma válida ni coincide con el hash oficial guardado.");
+            return null;
+        }
+        catch (InvalidOperationException ex)
+        {
+            WriteStartupDiagnostic($"No hay un Installer Hub registrado disponible: {ex.Message}");
+            return null;
         }
     }
 

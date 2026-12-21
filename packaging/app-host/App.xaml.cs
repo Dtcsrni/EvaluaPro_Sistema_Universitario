@@ -58,6 +58,9 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        IsTrayStartupInvocation = !IsInstallerHubInvocation && e.Args.Any(argument =>
+            string.Equals(argument, "--tray-start", StringComparison.OrdinalIgnoreCase));
+
         if (!IsInstallerHubInvocation && !TryAcquireDesktopSingleton())
         {
             var command = IsTrayStartupInvocation ? "ensure-running-background" : "ensure-running";

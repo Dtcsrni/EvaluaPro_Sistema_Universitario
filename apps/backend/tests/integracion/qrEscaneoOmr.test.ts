@@ -14,9 +14,10 @@ import { cerrarSqliteTest, conectarSqliteTest, limpiarSqliteTest } from '../util
 import { verificarReactivoPrueba } from '../utils/verificarReactivoPrueba.js';
 
 function invalidarFirmaQr(textoQr: string) {
-  return String(textoQr)
-    .replace(/:S:[A-Z0-9_-]{16}$/i, ':S:AAAAAAAAAAAAAAAA')
-    .replace(/:SG:H1[A-Z0-9]{24}$/i, ':SG:H1AAAAAAAAAAAAAAAAAAAAAAAA');
+  const qr = String(textoQr);
+  if (/:S:[A-Z0-9_-]{16}$/i.test(qr)) return qr.replace(/:S:[A-Z0-9_-]{16}$/i, ':S:AAAAAAAAAAAAAAAA');
+  if (/:SG:H1[A-Z0-9]{24}$/i.test(qr)) return qr.replace(/:SG:H1[A-Z0-9]{24}$/i, ':SG:H1AAAAAAAAAAAAAAAAAAAAAAAA');
+  return `${qr}:SG:H1AAAAAAAAAAAAAAAAAAAAAAAA`;
 }
 
 describe('escaneo OMR: QR asociado a examen', () => {
@@ -199,12 +200,13 @@ describe('escaneo OMR: QR asociado a examen', () => {
     expect(resumenQr?.folio).toBe(folio);
     expect(resumenQr?.numeroPagina).toBe(1);
     expect(resumenQr?.templateVersion).toBe(4);
-    expect(resumenQr?.keyId).toBeTruthy();
+    expect(resumenQr?.keyId).toBeUndefined();
     expect(resumenQr?.qrPayloadMode).toBe('manifest-bound');
     expect(resumenQr?.variantHash).toBeUndefined();
     expect(resumenQr?.answerKeyHash).toBeUndefined();
     expect(resumenQr?.pageAnswerKey).toBeUndefined();
-    expect(resumenQr?.payloadSignature).toBeTruthy();
+    expect(resumenQr?.payloadSignatureMode).toBe('none');
+    expect(resumenQr?.payloadSignature).toBeUndefined();
 
     const qrParaImagen = String(paginas[0].qrTexto || qrEsperado);
     const imagenBase64 = await QRCode.toDataURL(qrParaImagen, { margin: 1, width: QR_IMAGE_WIDTH });

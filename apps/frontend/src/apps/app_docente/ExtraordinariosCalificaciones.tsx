@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { errorRemotoDesdeRespuesta } from '../../servicios_api/clienteComun';
 import { obtenerTokenDocente } from '../../servicios_api/clienteApi';
 import { Boton } from '../../ui/ux/componentes/Boton';
 import { InlineMensaje } from '../../ui/ux/componentes/InlineMensaje';
@@ -331,7 +332,7 @@ export function ExtraordinariosCalificaciones({
           credentials: 'include', cache: 'no-store', headers: { Authorization: `Bearer ${renovado}` }
         });
       }
-      if (!respuesta.ok) throw new Error(`Descarga del lote rechazada (HTTP ${respuesta.status}).`);
+      if (!respuesta.ok) throw await errorRemotoDesdeRespuesta(respuesta);
       const hash = respuesta.headers.get('X-EvaluaPro-PDF-SHA256');
       if (!hash || !/^[a-f0-9]{64}$/i.test(hash) || hash.toLowerCase() !== resultadoLote.pdfSha256.toLowerCase()) throw new Error('El SHA-256 descargado no coincide con el lote registrado.');
       const url = URL.createObjectURL(await respuesta.blob());

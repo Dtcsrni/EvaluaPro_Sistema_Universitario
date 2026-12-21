@@ -322,6 +322,16 @@ describe('estado de respuesta OMR', () => {
     ).toBe('tachada');
   });
 
+  it('no deja que una letra candidata oculte una señal de marca parcial', () => {
+    const respuesta = { opcion: 'E', flags: ['parcial_detectada'] as const };
+    expect(clasificarEstadoRespuestaOmr(respuesta)).toBe('ambigua');
+    expect(resumirRespuestasOmr([respuesta], 0.9, 0.9)).toMatchObject({
+      reactivosRespondidos: 0,
+      reactivosAmbiguos: 1,
+      estadoExamen: 'con_respuestas'
+    });
+  });
+
   it('confirma una hoja vacia solo con ausencia total de evidencia ambigua', () => {
     const resumen = resumirRespuestasOmr(
       Array.from({ length: 10 }, () => respuestaVacia),
@@ -377,7 +387,7 @@ describe('estado de respuesta OMR', () => {
     expect(resumen.estadoExamen).toBe('con_respuestas');
   });
 
-  it('marca como vacio probable una hoja dominada por señales debiles', () => {
+  it('conserva revision si una hoja con geometria debil tiene señales parciales', () => {
     const resumen = resumirRespuestasOmr(
       [
         ...Array.from({ length: 9 }, () => respuestaVacia),
@@ -387,8 +397,8 @@ describe('estado de respuesta OMR', () => {
       0.5
     );
     expect(resumen.examenVacio).toBe(false);
-    expect(resumen.examenVacioProbable).toBe(true);
-    expect(resumen.estadoExamen).toBe('vacio_probable');
+    expect(resumen.examenVacioProbable).toBe(false);
+    expect(resumen.estadoExamen).toBe('requiere_revision');
   });
 
   it('marca como vacío probable un raster con solo blancos y residuos ambiguos impresos', () => {
@@ -1000,7 +1010,7 @@ describe('estado de respuesta OMR', () => {
         return {
           opcion,
           score: esUnica ? (estadoUnico === 'marcada' ? 0.2 : 0.08) : 0,
-          fillRatioCore: esUnica ? (estadoUnico === 'marcada' ? 0.67 : 0.4) : 0,
+          fillRatioCore: esUnica ? (estadoUnico === 'marcada' ? 0.85 : 0.4) : 0,
           fillRatioRing: 0.05,
           fillDelta: 0.1,
           contraste: esUnica ? 0.17 : 0,
@@ -1016,7 +1026,7 @@ describe('estado de respuesta OMR', () => {
           nucleusDarknessDelta: 0.1,
           strokeLeakPenalty: 0,
           shapeCompactness: 0.5,
-          markConfidence: esUnica ? (estadoUnico === 'marcada' ? 0.8 : 0.25) : 0,
+          markConfidence: esUnica ? (estadoUnico === 'marcada' ? 0.92 : 0.25) : 0,
           estadoMarca: esUnica ? estadoUnico : 'no_marcada'
         };
       });
@@ -1058,9 +1068,9 @@ describe('estado de respuesta OMR', () => {
     expect(dominante.opcion).toBe('A');
     expect(dominante.estadoRespuesta).toBe('respondida');
     expect(dominante.flags).not.toContain('doble_marca');
-    expect(tenue.opcion).toBe('E');
-    expect(tenue.estadoRespuesta).toBe('respondida');
-    expect(tenue.flags).not.toContain('doble_marca');
+    expect(tenue.opcion).toBeNull();
+    expect(tenue.estadoRespuesta).toBe('ambigua');
+    expect(tenue.flags).toContain('parcial_detectada');
     expect(marcaCasiImperceptible.opcion).toBeNull();
     expect(marcaCasiImperceptible.estadoRespuesta).toBe('ambigua');
     expect(marcaCasiImperceptible.flags).not.toContain('doble_marca');
@@ -1160,14 +1170,15 @@ describe('estado de respuesta OMR', () => {
       flags: ['doble_marca', 'bajo_contraste']
     });
 
-    expect(dominanteEspuria).toMatchObject({ opcion: 'C', estadoRespuesta: 'respondida' });
-    expect(dominanteEspuria.flags).not.toContain('doble_marca');
+    expect(dominanteEspuria).toMatchObject({ opcion: null, estadoRespuesta: 'ambigua' });
+    expect(dominanteEspuria.flags).toContain('parcial_detectada');
     expect(segundaMarcaReal).toMatchObject({ opcion: null });
-    expect(segundaMarcaReal.flags).toContain('doble_marca');
+    expect(segundaMarcaReal).toMatchObject({ estadoRespuesta: 'ambigua' });
+    expect(segundaMarcaReal.flags).not.toContain('doble_marca');
     expect(candidatasCercanas).toMatchObject({ opcion: null });
-    expect(candidatasCercanas.flags).toContain('doble_marca');
+    expect(candidatasCercanas.flags).toContain('parcial_detectada');
     expect(tercerNucleoFuerte).toMatchObject({ opcion: null });
-    expect(tercerNucleoFuerte.flags).toContain('doble_marca');
+    expect(tercerNucleoFuerte.flags).toContain('parcial_detectada');
 
     // Caso real CamScanner, lote DE6B2F6D, folio 65E2471B, pagina 2,
     // pregunta 10: C tiene contraste/oscuridad local; A tiene nucleo aparente
@@ -1235,11 +1246,61 @@ describe('estado de respuesta OMR', () => {
       flags: ['doble_marca']
     });
 
-    expect(dobleConNucleoTrasero).toMatchObject({ opcion: 'C', estadoRespuesta: 'respondida' });
-    expect(dobleConNucleoTrasero.flags).not.toContain('doble_marca');
-    expect(dobleConContrasteCompetidor).toMatchObject({ opcion: null });
-    expect(dobleConContrasteCompetidor.flags).toContain('doble_marca');
-    expect(dobleConCompetidorCromatico).toMatchObject({ opcion: null });
-    expect(dobleConCompetidorCromatico.flags).toContain('doble_marca');
+    expect(dobleConNucleoTrasero).toMatchObject({ opcion: null, estadoRespuesta: 'ambigua' });
+    expect(dobleConNucleoTrasero.flags).toContain('parcial_detectada');
+    expect(dobleConContrasteCompetidor).toMatchObject({ opcion: null, estadoRespuesta: 'ambigua' });
+    expect(dobleConContrasteCompetidor.flags).toContain('parcial_detectada');
+    expect(dobleConCompetidorCromatico).toMatchObject({ opcion: null, estadoRespuesta: 'ambigua' });
+    expect(dobleConCompetidorCromatico.flags).toContain('parcial_detectada');
+
+    const marcaCasiCompleta = {
+      ...marcaC,
+      opcion: 'C' as const,
+      fillRatioCore: 0.82,
+      nucleusFillRatio: 0.88,
+      markConfidence: 0.94
+    };
+    const borradoTenue = {
+      ...ruidoB,
+      opcion: 'A' as const,
+      fillRatioCore: 0.19,
+      nucleusFillRatio: 0.22,
+      markConfidence: 0.28,
+      estadoMarca: 'tachada' as const
+    };
+    const seleccionFuerte = normalizarDobleMarcadaPorEvidenciaOmr({
+      numeroPregunta: 13,
+      opcion: null,
+      confianza: 0.4,
+      scoresPorOpcion: crearScores([marcaCasiCompleta, borradoTenue]),
+      flags: ['doble_marca', 'tachada_detectada', 'bajo_contraste']
+    });
+    const dobleLlena = normalizarDobleMarcadaPorEvidenciaOmr({
+      numeroPregunta: 14,
+      opcion: null,
+      confianza: 0.9,
+      scoresPorOpcion: crearScores([
+        marcaCasiCompleta,
+        { ...marcaCasiCompleta, opcion: 'A' as const, score: 0.31 }
+      ]),
+      flags: ['doble_marca']
+    });
+    const contrasteInsuficiente = normalizarDobleMarcadaPorEvidenciaOmr({
+      numeroPregunta: 15,
+      opcion: null,
+      confianza: 0.9,
+      scoresPorOpcion: crearScores([{
+        ...marcaCasiCompleta,
+        contraste: 0.03,
+        contrasteCromaticoLocal: 0.02
+      }]),
+      flags: ['bajo_contraste']
+    });
+    expect(seleccionFuerte).toMatchObject({ opcion: 'C', estadoRespuesta: 'respondida' });
+    expect(seleccionFuerte.flags).not.toContain('doble_marca');
+    expect(seleccionFuerte.flags).not.toContain('tachada_detectada');
+    expect(dobleLlena).toMatchObject({ opcion: null, estadoRespuesta: 'doble_marca' });
+    expect(dobleLlena.flags).toContain('doble_marca');
+    expect(contrasteInsuficiente).toMatchObject({ opcion: null, estadoRespuesta: 'ambigua' });
   });
 });

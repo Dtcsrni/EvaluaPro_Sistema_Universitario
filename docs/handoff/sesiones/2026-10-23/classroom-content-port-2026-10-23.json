@@ -1,0 +1,181 @@
+{
+  "traceSchemaVersion": "1.0.0",
+  "sessionId": "classroom-content-port-2026-10-23",
+  "status": "final",
+  "generatedAt": "2026-10-23T10:47:54.923Z",
+  "validationProfile": "quick",
+  "agent": {
+    "name": "Codex",
+    "version": "unknown",
+    "provider": "OpenAI",
+    "kind": "assistant",
+    "channel": "desktop"
+  },
+  "request": {
+    "summary": "Continuar el port de temas, descripción y contenido de actividades Classroom al checkout canónico."
+  },
+  "objective": "Habilitar consulta de temas y texto adjunto de actividades Classroom en las vistas docentes de EvaluaPro.",
+  "scope": [
+    "Port a release/evaluapro-1.2.8",
+    "Metadatos topic, descripción y materiales",
+    "Extracción bajo demanda y límites Drive",
+    "Contrato API, pruebas y accesibilidad"
+  ],
+  "constraints": [
+    "Preservar modificaciones locales ajenas",
+    "Solo lectura de Classroom y Drive",
+    "No persistir contenido descargado",
+    "Google Drive usa scope amplio drive.readonly; la aplicación consulta solo adjuntos listados por Classroom"
+  ],
+  "actions": [
+    {
+      "type": "implementation",
+      "summary": "Integrados servicio Drive, endpoint Classroom, vistas, contrato OpenAPI y pruebas focalizadas.",
+      "timestamp": "2026-10-23T10:47:54.923Z",
+      "status": "ok"
+    }
+  ],
+  "files": {
+    "read": [
+      "AGENTS.md",
+      "docs/POLITICA_SDD.md",
+      "docs/WCAG_UI_POLICY.md",
+      "docs/specs/SPEC-101_temas_classroom_por_actividad.spec.md",
+      "apps/backend/src/modulos/modulo_integraciones_classroom/servicioSyncClassroom.ts",
+      "apps/frontend/src/apps/app_docente/CentroClassroom.tsx",
+      "apps/frontend/src/apps/app_docente/ClassroomEnCalificaciones.tsx"
+    ],
+    "changed": [
+      "apps/backend/src/modulos/modulo_integraciones_classroom/servicioClassroomGoogle.ts",
+      "apps/backend/src/modulos/modulo_integraciones_classroom/servicioSyncClassroom.ts",
+      "apps/backend/src/modulos/modulo_integraciones_classroom/controladorIntegracionesClassroom.ts",
+      "apps/backend/src/modulos/modulo_integraciones_classroom/rutasEvaluacionesClassroom.ts",
+      "apps/backend/tests/servicioClassroomGoogle.test.ts",
+      "apps/backend/tests/integracion/classroom.v2.test.ts",
+      "apps/frontend/src/apps/app_docente/CentroClassroom.tsx",
+      "apps/frontend/src/apps/app_docente/ClassroomEnCalificaciones.tsx",
+      "apps/frontend/src/apps/app_docente/tipos.ts",
+      "apps/frontend/src/styles/screens.css",
+      "apps/frontend/tests/centroClassroom.behavior.test.tsx",
+      "apps/frontend/tests/classroomEnCalificaciones.mapeoCortes.test.tsx",
+      "docs/specs/SPEC-101_temas_classroom_por_actividad.spec.md",
+      "scripts/api/openapi.json",
+      "scripts/api/CRUD_CATALOG.md"
+    ],
+    "artifacts": []
+  },
+  "commands": [
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-10-23T10:47:54.923Z"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-10-23T10:47:54.923Z"
+    },
+    {
+      "name": "test_frontend_ci",
+      "command": "npm run test:frontend:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-10-23T10:47:54.923Z"
+    },
+    {
+      "name": "test_coverage_ci",
+      "command": "npm run test:coverage:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-10-23T10:47:54.923Z"
+    },
+    {
+      "name": "test_tdd_enforcement_ci",
+      "command": "npm run test:tdd:enforcement:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-10-23T10:47:54.923Z"
+    },
+    {
+      "name": "test_backend_ci",
+      "command": "npm run test:backend:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-10-23T10:47:54.923Z"
+    },
+    {
+      "name": "test_portal_ci",
+      "command": "npm run test:portal:ci",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-10-23T10:47:54.923Z"
+    },
+    {
+      "name": "perf_check",
+      "command": "npm run perf:check",
+      "status": "omitido",
+      "exitCode": null,
+      "durationMs": 0,
+      "resultSummary": "omitido por perfil quick",
+      "timestamp": "2026-10-23T10:47:54.923Z"
+    },
+    {
+      "name": "pipeline_contract_check",
+      "command": "npm run pipeline:contract:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 1104,
+      "resultSummary": "✔ ext_perf_arquitectura prepara sharp antes de perf:check (3.46ms) | ✔ ext_funcionales usa el gate OMR canónico (1.3674ms) | ✔ ext_funcionales ejecuta PDF print y visual juntos (1.0609ms) | ✔ ext_funcionales conserva quality visual y journeys para UX (0.909ms) | ... | npm notice run evaluapro@1.2.8 pipeline:contract:check | npm notice run node scripts/pipeline-contract-check.mjs",
+      "timestamp": "2026-10-23T10:47:54.923Z"
+    },
+    {
+      "name": "docs_check",
+      "command": "npm run docs:check",
+      "status": "ok",
+      "exitCode": 0,
+      "durationMs": 19765,
+      "resultSummary": "[docs] ok | npm notice run evaluapro@1.2.8 docs:check | npm notice run node scripts/docs.mjs --check",
+      "timestamp": "2026-10-23T10:47:54.923Z"
+    }
+  ],
+  "decisions": [
+    "Mostrar tema y descripción en la selección del parcial; ofrecer extracción de adjuntos bajo demanda en Centro Classroom.",
+    "Limitar a tres archivos por actividad, cinco MiB por archivo y 50 000 caracteres por archivo.",
+    "Mantener SPEC-101 como approved hasta verificación de consentimiento OAuth real."
+  ],
+  "assumptions": [],
+  "risks": [
+    "La cuenta docente debe reconectar Google y aprobar classroom.topics.readonly y drive.readonly; no se ejecutó consentimiento real.",
+    "El audit global SDD continúa bloqueado por SPEC-100 preexistente sin frontmatter.",
+    "El contrato API pasa OpenAPI pero el lifecycle audit señala HistorialClassroomEntrega preexistente."
+  ],
+  "nextStep": "Reconectar la cuenta de Google en EvaluaPro y confirmar desde la interfaz la lectura de temas y adjuntos de una actividad real.",
+  "completion": {
+    "isComplete": true,
+    "pendingFields": []
+  },
+  "repo": {
+    "rootDir": "C:\\Users\\evega\\Documents\\EvaluaPro",
+    "branch": "release/evaluapro-1.2.8",
+    "commit": "4b716dc7",
+    "workingTreeStatus": "M apps/backend/src/compartido/utilidades/aleatoriedad.ts\n M apps/backend/src/modulos/modulo_autenticacion/controladorAutenticacion.ts\n M apps/backend/src/modulos/modulo_generacion_pdf/application/usecases/generacionPlantillas.ts\n M apps/backend/src/modulos/modulo_generacion_pdf/shared/controladorGeneracionPdfShared.ts\n M apps/backend/src/modulos/modulo_integraciones_classroom/controladorIntegracionesClassroom.ts\n M apps/backend/src/modulos/modulo_integraciones_classroom/rutasEvaluacionesClassroom.ts\n M apps/backend/src/modulos/modulo_integraciones_classroom/servicioClassroomGoogle.ts\n M apps/backend/src/modulos/modulo_integraciones_classroom/servicioSyncClassroom.ts\n M apps/backend/tests/integracion/classroom.v2.test.ts\n M apps/backend/tests/integracion/flujoExamen.test.ts\n M apps/backend/tests/integracion/plantillasCrudYPreview.test.ts\n M apps/backend/tests/servicioClassroomGoogle.test.ts\n M apps/backend/tests/variantes.test.ts\n M apps/frontend/src/apps/app_docente/CentroClassroom.tsx\n M apps/frontend/src/apps/app_docente/ClassroomEnCalificaciones.tsx\n M apps/frontend/src/apps/app_docente/SeccionCuenta.tsx\n M apps/frontend/src/apps/app_docente/tipos.ts\n M apps/frontend/src/styles/cards.css\n M apps/frontend/src/styles/screens.css\n M apps/frontend/src/ui/version/UpdateAvailabilityBanner.tsx\n M apps/frontend/tests/centroClassroom.behavior.test.tsx\n M apps/frontend/tests/classroomEnCalificaciones.mapeoCortes.test.tsx\n M apps/frontend/tests/seccionCuenta.test.tsx\n M apps/frontend/tests/updateAvailabilityBanner.test.tsx\n M docs/specs/SPEC-094_runtime_windows_nativo_sin_powershell.spec.md\n M packaging/app-host/App.xaml.cs\n M packaging/app-host/MainWindow.xaml.cs\n M packaging/wix/README.md\n M scripts/api/CRUD_CATALOG.md\n M scripts/api/openapi.json\n M scripts/generate-installation-manifest.ps1\n M scripts/icons/README.md\n M scripts/installer-burn/InstallerBurnHelper.ps1\n M scripts/tests/app-host-health.contract.test.mjs\n M scripts/tests/installer-hub-architecture.contract.test.mjs\n M scripts/tests/installer-hub-contract.test.mjs\n?? docs/specs/SPEC-100_barajeo-y-diversidad-de-examenes.spec.md\n?? docs/specs/SPEC-101_temas_classroom_por_actividad.spec.md\n?? packaging/app-host/ShortcutReconciler.cs\n?? work/"
+  }
+}

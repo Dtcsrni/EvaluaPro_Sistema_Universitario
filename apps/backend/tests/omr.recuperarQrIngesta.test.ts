@@ -4,7 +4,7 @@ import { recuperarQrIngestaPorGeometria, type ExamenRecuperacionQr } from '../sr
 import type { analizarOmr, ResultadoOmr } from '../src/modulos/modulo_escaneo_omr/servicioOmr.js';
 
 function qr(folio: string) {
-  return construirTextoQrExamenPagina({ folio, numeroPagina: 2, templateVersion: 4, compacto: true });
+  return construirTextoQrExamenPagina({ folio, numeroPagina: 2, templateVersion: 4, loteId: 'LOTE-RECUPERACION', compacto: true });
 }
 
 const qrFirmado = qr('FOLIO-RECUPERACION');
@@ -104,6 +104,7 @@ describe('recuperación QR de ingesta por geometría', () => {
       folio: 'FOLIO-RECUPERACION',
       numeroPagina: 1,
       templateVersion: 4,
+      loteId: 'LOTE-RECUPERACION',
       compacto: true
     });
     const analizar = analizarConPayload(qrDePaginaUno);

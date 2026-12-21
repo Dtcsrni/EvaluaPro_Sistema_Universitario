@@ -743,7 +743,7 @@ describe('plantillas refactor y navegación por pestañas (SPEC-034)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Algebra/i }));
     fireEvent.click(screen.getByRole('button', { name: /Crear plantilla/i }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Tu sesion expiro. Inicia sesion de nuevo.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Tu sesion expiro\. Inicia sesion de nuevo\./);
     expect(toastSpy).toHaveBeenCalledWith(expect.objectContaining({
       level: 'warn',
       title: 'Recupera tu sesión',

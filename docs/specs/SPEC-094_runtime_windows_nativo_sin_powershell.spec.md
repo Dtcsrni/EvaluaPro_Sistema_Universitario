@@ -47,7 +47,7 @@ Se requiere reducir esos puntos de fallo sin retirar herramientas que sigan sien
 | REQ-002 | Accesos directos nativos, iconos de Explorer y ausencia de WSH/PowerShell | `scripts/tests/app-host-health.contract.test.mjs` | Contrato actualizado; smoke visual pendiente |
 | REQ-003 | Helper nativo para operaciones Burn | `scripts/tests/installer-hub-contract.test.mjs` | BA compila; smoke Windows pendiente |
 | REQ-004 | Delegación al bundle Burn firmado y transaccional | `scripts/tests/installer-upgrade-e2e-contract.test.mjs` | Pendiente E2E |
-| REQ-005 | Timeout, cancelación, fail-closed, logging y rollback | `scripts/tests/installer-hub-lifecycle-contract.test.mjs` | Implementado en helper; casos de interrupción pendientes |
+| REQ-005 | Timeout, cancelación, fail-closed, logging, rollback y cierre WPF diferido | `scripts/tests/installer-hub-lifecycle-contract.test.mjs`, `scripts/tests/app-host-health.contract.test.mjs` | Cierre WPF cubierto por contrato; casos de interrupción pendientes |
 | REQ-006 | Orquestación portable con Node y excepciones Windows | `scripts/tests/native-startup.contract.test.mjs` | PowerShell limitado a tooling Windows/flavors heredados; pendiente validar CI |
 | REQ-007 | Upgrade y regeneración de shortcuts/manifiestos sin exigir launchers retirados | `scripts/tests/installer-hub-contract.test.mjs` | Contrato actualizado; upgrade real pendiente |
 | REQ-008 | Pruebas de regeneración desde Cuenta, AppHost nativo y smoke/E2E Windows | `scripts/tests/app-host-health.contract.test.mjs` | Contrato actualizado; ejecución real del botón pendiente |

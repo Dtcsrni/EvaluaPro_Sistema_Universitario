@@ -3174,7 +3174,9 @@ test('helper conserva compatibilidad con payloads previos y exige migraciones de
   for (const migration of [
     'migrate-calificacion-origen-inferida-sqlite.mjs',
     'migrate-preferencias-retencion-parcial-sqlite.mjs',
-    'migrate-resultados-extra-externos-sqlite.mjs'
+    'migrate-resultados-extra-externos-sqlite.mjs',
+    'migrate-banco-taxonomia-temario-sqlite.mjs',
+    'migrate-api-local-credentials-sqlite.mjs'
   ]) {
     assert.ok(payload.includes(migration), `El módulo de payload debe validar ${migration} en payloads nuevos.`);
   }
@@ -3619,6 +3621,69 @@ test('SPEC-094 REQ-005: el launcher Hub nativo usa timeout y fallback verificado
   assert.match(appHost, /No se pudo comprobar si hay una actualización/);
 });
 
+test('SPEC-094: el botón de cuenta regenera los accesos mediante el host nativo', () => {
+  const app = fs.readFileSync(path.join(root, 'packaging', 'app-host', 'App.xaml.cs'), 'utf8');
+  const reconciler = fs.readFileSync(path.join(root, 'packaging', 'app-host', 'ShortcutReconciler.cs'), 'utf8');
+  const controller = fs.readFileSync(path.join(root, 'apps', 'backend', 'src', 'modulos', 'modulo_autenticacion', 'controladorAutenticacion.ts'), 'utf8');
+  const account = fs.readFileSync(path.join(root, 'apps', 'frontend', 'src', 'apps', 'app_docente', 'SeccionCuenta.tsx'), 'utf8');
+
+  assert.match(app, /--regenerate-shortcuts/);
+  assert.match(app, /ShortcutReconciler\.EnsureCurrent\(\)/);
+  assert.match(controller, /spawn\(\s*hostPath,\s*\['--regenerate-shortcuts'\]/);
+  assert.doesNotMatch(controller, /powershell|create-shortcuts\.ps1|wscript/i);
+  assert.match(reconciler, /Environment\.SpecialFolder\.DesktopDirectory/);
+  assert.match(reconciler, /SpecialFolder\.StartMenu/);
+  assert.match(reconciler, /OneDrive/);
+  assert.match(reconciler, /ResolveUserInstallRoot/);
+  assert.match(reconciler, /Path\.Combine\(Environment\.GetFolderPath\(Environment\.SpecialFolder\.LocalApplicationData\), "EvaluaPro"\)/);
+  assert.match(reconciler, /ResolveIcon\(root, "dashboard-prod\.ico", executable\)/);
+  assert.match(reconciler, /Has256PixelFrame\(iconPath\)/);
+  assert.match(reconciler, /link\.SetIconLocation\(iconPath, 0\)/);
+  assert.doesNotMatch(reconciler, /PersistIcon|shortcut-icons|ReadAndValidateIcon/);
+  assert.match(reconciler, /SHChangeNotify/);
+  assert.match(reconciler, /ShcneUpdateItem/);
+  assert.match(reconciler, /ShcnfPathW/);
+  assert.match(reconciler, /SHChangeNotify\(ShcneUpdateItem, ShcnfPathW \| ShcnfFlush, linkPath/);
+  assert.match(reconciler, /success \? "ok" : "degraded"/);
+  assert.match(reconciler, /CreateShortcutIfOwned\(directory, "EvaluaPro - Hub"/);
+  assert.match(reconciler, /name \+ "\.lnk"/);
+  assert.match(reconciler, /--installer-hub/);
+  assert.match(reconciler, /shortcut-reconciliation\.json/);
+  assert.match(account, /Regenerar iconos y accesos directos/);
+  assert.match(account, /\/autenticacion\/accesos-directos\/regenerar/);
+});
+
+test('SPEC-094: el postinstall y el manifiesto usan el mismo reconciliador nativo', () => {
+  const helper = fs.readFileSync(path.join(root, 'scripts', 'installer-burn', 'InstallerBurnHelper.ps1'), 'utf8');
+  const manifest = fs.readFileSync(path.join(root, 'scripts', 'generate-installation-manifest.ps1'), 'utf8');
+
+  assert.match(helper, /Join-Path \$TargetDir 'EvaluaPro\.exe'/);
+  assert.match(helper, /\$startInfo\.Arguments = '--regenerate-shortcuts'/);
+  assert.doesNotMatch(helper, /Invoke-ShortcutReconciliation[^\n]*PowerShellPath|create-shortcuts\.ps1/);
+  assert.match(manifest, /'EvaluaPro - Hub'[\s\S]*?arguments = '--installer-hub'[\s\S]*?iconLocation = \$nativeHostPath/);
+});
+test('SPEC-094: el Hub guía a la descarga oficial si no hay bundle verificado ni red', () => {
+  const appHost = fs.readFileSync(path.join(root, 'packaging', 'app-host', 'MainWindow.xaml.cs'), 'utf8');
+  assert.match(appHost, /TryOpenOfficialReleasesPage\(\)/);
+  assert.match(appHost, /https:\/\/github\.com\/Dtcsrni\/EvaluaPro_Sistema_Universitario\/releases\/latest/);
+  assert.match(appHost, /Installer Hub oficial instalado/);
+});
+
+test('el primer arranque del Hub acepta el tag oficial y fija el paquete por SHA-256 de release', () => {
+  const appHost = fs.readFileSync(path.join(root, 'packaging', 'app-host', 'MainWindow.xaml.cs'), 'utf8');
+  const openFlow = appHost.slice(appHost.indexOf('private async Task OpenInstallerHubFromShortcutAsync'));
+  const downloadFlow = appHost.slice(appHost.indexOf('private async Task<bool> DownloadAndOpenLatestInstallerHubAsync'));
+
+  assert.match(openFlow, /TryResolveHubPathForLaunch\(\)/);
+  assert.match(openFlow, /installedHubPath is null \|\| installedHubVersion is null \|\| releaseVersion > installedHubVersion/);
+  assert.match(appHost, /tag\.StartsWith\("hub-v"/);
+  assert.match(appHost, /ReadReleaseManifestHashAsync/);
+  assert.match(appHost, /VerifyManifestAsync\(client, manifest, latest\.ToString\(3\), expectedHash\)/);
+  assert.match(downloadFlow, /RegisterTrustedInstallerHub\(targetPath, latest, expectedHash\)/);
+  assert.match(appHost, /trusted-bundle\.json/);
+  assert.match(appHost, /HashMatches\(path, sha256\.GetString\(\)!\)/);
+  assert.match(appHost, /VerifySameTrustedPublisher\(targetPath\)/);
+});
 test('SPEC-094 REQ-003: el arranque docente no lanza PowerShell para reconciliar accesos', () => {
   const appHost = fs.readFileSync(path.join(root, 'packaging', 'app-host', 'MainWindow.xaml.cs'), 'utf8');
   assert.doesNotMatch(appHost, /ReconcileShortcutsAsync|powershell\.exe|create-shortcuts\.ps1/i);

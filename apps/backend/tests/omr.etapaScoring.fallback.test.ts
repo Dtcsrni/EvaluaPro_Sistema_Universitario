@@ -195,6 +195,7 @@ describe('etapaScoring reintento tras fallo de preproceso CV', () => {
     expect(resultado.respuestasDetectadas[2]?.flags).not.toContain('doble_marca');
     expect(resultado.advertencias).toContain('Rescate por imagen original aplicado en 1 preguntas');
   });
+
 });
 
 type ResultadoOmrPrueba = {

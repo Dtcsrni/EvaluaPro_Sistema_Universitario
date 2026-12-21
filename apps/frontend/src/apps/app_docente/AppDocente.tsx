@@ -1085,6 +1085,7 @@ export function AppDocente({
       {vista === 'classroom' && (
         <div className="anim-fade-in">
           <SeccionClassroom
+            periodos={periodos}
             puedeClassroomConectar={permisosUI.classroom.conectar}
             puedeClassroomPull={permisosUI.classroom.pull}
             puedeConsultarCalificaciones={itemsVista.some((item) => item.id === 'calificaciones')}

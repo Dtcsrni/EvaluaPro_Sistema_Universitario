@@ -298,6 +298,8 @@ describe('calificación OMR payload estricto', () => {
         examenGeneradoId: base.examenGeneradoId,
         folio: base.folio,
         alumnoId: base.alumnoId,
+        bonoSolicitado: 0.25,
+        confirmarBonoAcordeonManual: true,
         respuestasDetectadas: [{ numeroPregunta: 1, opcion: null, confianza: 0.99, estadoRespuesta: 'ambigua' }],
         omrAnalisis: {
           estadoAnalisis: 'ok',

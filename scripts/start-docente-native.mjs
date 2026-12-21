@@ -139,7 +139,18 @@ function loadBuildProvenance() {
 loadRuntimeEnv();
 loadBuildProvenance();
 
-const origenesConfigurados = String(process.env.CORS_ORIGENES || 'http://localhost:4173,http://127.0.0.1:4173')
+// Una ejecución productiva siempre usa el SQLite canónico del equipo, incluso
+// si el launcher se inició desde otro checkout. Dev y E2E reciben bases aisladas.
+process.env.DATABASE_URL = runtimeConfig.databaseUrl;
+process.env.BACKEND_DATABASE_URL = runtimeConfig.databaseUrl;
+process.env.PUERTO_API = runtimeProfile === 'test'
+  ? String(process.env.E2E_DOCENTE_API_PORT || runtimeConfig.puertos.api)
+  : String(runtimeConfig.puertos.api);
+process.env.PUERTO_WEB = runtimeProfile === 'test'
+  ? String(process.env.E2E_DOCENTE_WEB_PORT || runtimeConfig.puertos.web)
+  : String(runtimeConfig.puertos.web);
+
+const origenesConfigurados = String(process.env.CORS_ORIGENES || `http://localhost:${runtimeConfig.puertos.web},http://127.0.0.1:${runtimeConfig.puertos.web}`)
   .split(',')
   .map((origen) => origen.trim())
   .filter(Boolean);
@@ -450,6 +461,21 @@ function isPortInUse(port, timeoutMs = 500) {
 async function canLaunchHttpService(name, url, port) {
   const endpoint = await probeHttpEndpoint(url);
   if (endpoint.responding) {
+    if (name === 'api') {
+      let identidadActiva = '';
+      try {
+        const response = await fetch(`http://127.0.0.1:${port}/api/salud/ready`, { signal: AbortSignal.timeout(1500) });
+        const payload = await response.json();
+        identidadActiva = String(payload?.runtime?.databaseIdentity || '');
+      } catch { /* versión antigua o servicio distinto: no se adopta */ }
+      const identidadEsperada = createHash('sha256')
+        .update(`${runtimeProfile}\n${runtimeConfig.databaseUrl}`)
+        .digest('hex')
+        .slice(0, 16);
+      if (identidadActiva !== identidadEsperada) {
+        throw new Error(`[docente-native] API activa en ${port} sin identidad de base coincidente; se rechaza adoptarla para evitar leer o escribir otra SQLite.`);
+      }
+    }
     console.warn(`[docente-native] ${name} ya responde en ${url}; se evita un segundo proceso.`);
     return false;
   }

@@ -530,6 +530,30 @@ describe('pdf layout visual guard', () => {
     expect(paginas.length).toBeGreaterThan(1);
     expect(paginas.flatMap((pagina) => pagina.preguntas)).toHaveLength(8);
     expect(resultado.preguntasRestantes).toBe(0);
+    const primeraContinuacion = paginas[1]!;
+    const primerReactivoContinuacion = primeraContinuacion.preguntas[0]!;
+    const qrContinuacion = primeraContinuacion.layoutDebug?.qr as Rect | undefined;
+    expect(qrContinuacion).toBeDefined();
+    expect(primerReactivoContinuacion.bboxPregunta).toBeDefined();
+    if (qrContinuacion && primerReactivoContinuacion.bboxPregunta) {
+      const reactivo = primerReactivoContinuacion.bboxPregunta;
+      expect(
+        reactivo.y + reactivo.height,
+        'el primer reactivo debe aprovechar la franja superior junto al QR'
+      ).toBeGreaterThan(qrContinuacion.y + qrContinuacion.height / 2);
+      for (const run of primerReactivoContinuacion.textRuns ?? []) {
+        expect(
+          run.bbox.x + run.bbox.width,
+          'el texto del reactivo debe permanecer a la izquierda de la reserva QR'
+        ).toBeLessThanOrEqual(qrContinuacion.x - 5);
+      }
+      for (const opcion of primerReactivoContinuacion.opciones ?? []) {
+        expect(
+          opcion.x + (opcion.radio ?? 0),
+          `la burbuja ${opcion.letra} debe permanecer a la izquierda de la reserva QR`
+        ).toBeLessThanOrEqual(qrContinuacion.x - 5);
+      }
+    }
     for (const pagina of paginas) {
       expect(pagina.templateId).toBe('omr-inline-exam-v1');
       expect(pagina.layoutDebug?.collisionBoxes ?? []).toHaveLength(0);

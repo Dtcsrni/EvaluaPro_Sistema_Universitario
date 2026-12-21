@@ -103,6 +103,18 @@ describe('UpdateAvailabilityBanner', () => {
     expect(await screen.findByRole('button', { name: 'Actualizar Xadiva Pro' })).toBeInTheDocument();
   });
 
+  it('reconoce el tag hub-v usado por la release estable del Installer Hub', async () => {
+    mockRelease({
+      ...stableRelease,
+      tag_name: 'hub-v9.9.9',
+      html_url: 'https://github.com/Dtcsrni/EvaluaPro_Sistema_Universitario/releases/tag/hub-v9.9.9'
+    });
+
+    render(<UpdateAvailabilityBanner />);
+    expect(await screen.findByRole('button', { name: 'Actualizar Xadiva Pro' })).toBeInTheDocument();
+    expect(screen.getByText(/Hub v9\.9\.9/)).toBeInTheDocument();
+  });
+
   it.each([
     ['beta', { ...stableRelease, prerelease: true }],
     ['tag no semver estable', { ...stableRelease, tag_name: 'hub-v9.9.9-beta.1' }],

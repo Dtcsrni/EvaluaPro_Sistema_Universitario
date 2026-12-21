@@ -230,24 +230,30 @@ extCursor` explícito. El SDK puede recorrer todas las páginas sin
   referencias en preguntas/plantillas dentro de una transacción, registrarán
   auditoría before/after append-only y aceptarán `clientRequestId` para recuperar
   respuestas perdidas; el SDK y la GUI usarán las mismas rutas y servicios.
-- **REQ-032:** El flujo de registro de Global, evaluación continua basada en
-  Classroom y bono extracurricular debe conservar una fuente y un resultado únicos
-  en EvaluaPro, disponibles por GUI y API sobre los mismos servicios. El Global
-  podrá registrarse manualmente como componente `global` por alumno, con escala
-  validada, vínculo al examen fuente cuando exista y procedencia manual/OMR
-  diferenciada. Las actividades Classroom calificadas podrán asociarse
-  explícitamente a materia, alumno y corte 3; la normalización conservará la nota
-  original, puntos posibles y asignados, y los faltantes seguirán distintos de
-  cero. El bono se mantendrá como un solo valor por alumno, auditable y aplicado
-  una sola vez, primero al Global o evaluación continua del tercer parcial,
-  después al segundo y finalmente al primero. Dentro de cada parcial se prioriza
-  evaluación continua y luego examen. Se omiten componentes no capturados; los
-  componentes resultantes y cada parcial quedan limitados a sus escalas y nunca
-  superan 10 por parcial. Si la calificación final base ponderada ya es 10, el
-  bono no se aplica. La GUI muestra una vista previa antes de guardar y una sola
-  columna enlazada mediante fórmulas en el XLSX. API y GUI exponen el desglose
-  numérico de la asignación en los seis destinos, en el orden Continua/Examen
-  de Global/C3, P2 y P1; el preview no muta. El guardado es versionado con
+- **REQ-032:** El flujo de Global, evaluación continua basada en Classroom y bonos
+  conserva fuentes y resultados auditables en EvaluaPro, disponibles por GUI y API
+  sobre los mismos servicios. El Global puede registrarse manualmente como
+  componente `global` por alumno, con escala validada, vínculo al examen fuente y
+  procedencia manual/OMR diferenciada. Classroom asocia actividades calificadas a
+  materia, alumno y corte 3, conserva puntos originales y distingue faltantes de
+  cero. El bono de guía de estudio (acordeón) es independiente por examen parcial
+  o Global: solo se concede hasta +0.25 cuando el backend detecta el manuscrito
+  `+0.25` dentro de la zona impresa de calificación de esa hoja. El motor no
+  confía en un bono enviado por el cliente ni en el registro de entrega del
+  acordeón. Dos lecturas OCR independientes coincidentes con confianza mínima
+  activan el bono por defecto; el docente puede quitarlo en la GUI antes de guardar.
+  Si la lectura es ambigua, la GUI muestra el recorte y el docente puede confirmar
+  manualmente la marca. Guardar vuelve a ejecutar el OCR en servidor y audita la
+  decisión; ausencia o baja confianza sin confirmación deja el bono en cero.
+  Se almacenan nota base, bono aplicado, evidencia, ubicación, confianza
+  y versión del detector en EvaluaPro; la exportación CUH no agrega una columna de
+  bono de guía. El bono de actividad extracurricular es una regla distinta: solo
+  un docente la confirma por alumno; se aplica al componente Global si su nota
+  base es aprobatoria (6–10), hasta +0.5 y con tope Global 10, de modo que una
+  nota de 9.5 a 10 recibe solo el espacio disponible. No se redistribuye a P2/P1.
+  Su decisión y cálculo se auditan internamente; la lista/exportación refleja la
+  calificación Global resultante sin una columna separada de bono. Los previews no
+  mutan y el guardado es versionado e idempotente.
   `clientRequestId` e idempotencia. No se publicarán
   notas a Classroom como parte de este flujo.
 - **REQ-033:** La generación por lote admite el tipo fijo `extraordinario` con
@@ -274,6 +280,12 @@ extCursor` explícito. El SDK puede recorrer todas las páginas sin
   selección no vacía de páginas con resolución manual persistida. Incluye fuentes PDF
   originales sin recomprimir y etiquetas confirmadas en un ZIP temporal; anonimiza
   nombres de archivo/manifiesto, verifica hashes y no modifica job ni calificaciones.
+- **REQ-038:** Los fallos HTTP mostrados en los flujos docentes de exámenes deben
+  conservar el mensaje y código estructurados del API junto con el estado HTTP y el
+  `requestId`/`traceId` disponible. La UI no los reduce a `HTTP nnn`; si el servidor
+  no entrega un mensaje estructurado, mantiene un fallback seguro y muestra la
+  referencia de solicitud para correlacionar el log. Esta conducta no altera permisos
+  ni convierte errores 401/403 en reintentos de autorización.
 - **REQ-019:** Las entregas deben poder listarse y consultarse por ID desde API,
   con filtros por examen, alumno, periodo, lote y estado, paginación acotada y
   cursor estable. Cada respuesta debe limitarse al docente autenticado y omitir
@@ -518,11 +530,18 @@ pm run api:contract:check`.
   mismo estado y conserva la clave si una respuesta de mutación queda incierta.
 - **AC-030:** La verificación de cobertura documenta por separado: (a) el componente
   `global` manual de 0–10 por alumno, con referencia al examen fuente disponible en
-  ambas interfaces; (b) la sincronización Classroom usando solo `assignedGrade`, su
-  mapeo explícito a C3 y lectura de las mismas evidencias desde API y GUI; (c) el
-  bono único con prioridad Global/C3, P2 y P1, con evaluación continua antes que
-  examen dentro de cada corte; el preview devuelve los seis destinos de asignación y
-  la GUI muestra los importes no nulos antes de confirmar. El preview no modifica calificaciones ni evidencias,
+  ambas interfaces; (b) Classroom usa `assignedGrade`, mapea explícitamente a C3 y
+  conserva lectura equivalente en API/GUI; (c) el bono de guía se detecta en servidor
+  desde la zona de calificación de cada examen y no acepta `bonoSolicitado` como
+  autoridad; OCR con dos lecturas independientes coincidentes y confianza mínima
+  configurable concede +0.25 por defecto y la GUI permite excluirlo antes de guardar.
+  Si hay ambigüedad, la GUI muestra el recorte y permite confirmación manual explícita;
+  ausencia o baja confianza sin confirmación concede cero y registra revisión.
+  La auditoría guarda fuente/página,
+  región, lecturas, confianza y versión; el XLSX institucional no muestra una
+  columna de bono de guía; (d) el bono extracurricular requiere confirmación docente
+  por alumno, aplica solo al Global aprobatorio en cantidad `min(0.5, 10 - globalBase)`
+  y nunca cambia P1/P2; API y GUI permiten preview antes de guardar. El preview no modifica calificaciones ni evidencias,
   todo guardado requiere un `clientRequestId` UUID (su ausencia se rechaza en API), y las actualizaciones requieren
   además la versión vigente. Repetir la clave con payload idéntico devuelve el resultado original sin incrementar
   versión ni duplicar auditoría; reutilizarla con otro payload devuelve 409. La escritura requiere confirmación
@@ -656,6 +675,7 @@ producción ni validado el recorrido extremo a extremo.
 | Completar una plantilla XLSX institucional desde EvaluaPro | `Calificaciones > Reportes y exportación` permite cargar una lista, revisar conteos/campos y descargar una copia completada. | `POST /analiticas/calificaciones-xlsx/plantilla/preview` y `/descargar`; ambos leen la proyección canónica del periodo y exigen `analiticas:leer`. | La relación usa matrícula exacta; la escritura solo toca celdas de entrada reconocidas y omite fórmulas o valores ausentes. La prueba sintética verifica fórmula, estilo y hojas; la validación contra el libro real encontró 14 coincidencias exactas. La revisión visual en Excel sigue pendiente. |
 | Ingresar, cotejar y clasificar varios PDF contra el lote OMR de referencia | `PlantillasOmrWorkflow` acepta varios PDF para el examen generado, muestra progreso, páginas/paquetes, previsualiza páginas de origen, descarga originales y permite resolver excepciones. Desde `Calificaciones → Revisión y captura`, el botón «Procesar PDFs de un lote generado» abre `Diseño de Exámenes → Historial de lotes`, donde está ese flujo. PDF e imágenes siguen jobs separados. | `POST /omr/ingestas` recibe hasta 10 PDF multipart (120 MiB por archivo); GET de job, originales/manifiesto/paquetes y PNG de cada página fuente; POST de resolución por página. El SDK ofrece wrappers para carga, lectura, vista previa, descarga y resolución confirmada. | En producción, el job CamScanner de 48 páginas terminó, conservó el original y mostró página fuente/referencia en GUI; al abrir el job, la GUI presenta el mismo resumen que la API: `completed`, 48/48, 48 en revisión. El motor no validó ningún QR (`OMR_QR_NO_VALIDO_O_FUERA_DE_LOTE` en las 48 páginas), por lo que aún no hay clasificación por alumno ni coincidencia con referencia probada para ese escaneo. No se escribieron notas. Los límites extremos de páginas/memoria siguen pendientes (SPEC-071). |
 | Leer marcas no circulares, X/palomita, blanco o múltiples marcas y revisar manualmente | La mesa OMR muestra por reactivo el estado, opción OMR, flags y las tres candidatas principales; el selector permite corregir la respuesta con motivo. Para ingestas PDF, el panel permite abrir la página fuente y la página exacta de referencia en paralelo antes de resolver. | Los detalles de `/omr/jobs/:jobId` y `/omr/ingestas/:jobId` conservan el mismo estado, opción OMR, flags y hasta tres candidatas; las rutas de resolución guardan la decisión manual sin borrar la evidencia original. Las rutas autenticadas exponen la imagen fuente y el PDF de referencia validado, y el SDK las ofrece a la GUI. | La revisión visual página–referencia y la corrección manual están implementadas y cubiertas por pruebas focalizadas de GUI/API (`SPEC-071`, AC-010/011). Sigue pendiente validar reconocimiento automático en páginas completas del lote con etiquetas adjudicadas de X/palomita, tachaduras, dobles y blancos; no se afirma reconocimiento confirmado de esas formas. |
+| Aplicar bono manuscrito de guía en cada examen | La GUI previsualiza OCR del área de calificación, selecciona por defecto un consenso confiable, muestra recorte/lecturas y permite desmarcarlo; OCR incierto requiere confirmación visual expresa. | Backend reejecuta OCR al guardar, ignora `bonoSolicitado`, aplica +0.25 con tope 5 y persiste evidencia/decisión/version del detector en `omrAuditoria`. | Cobertura focal agregada para consenso OCR y preview/opt-out de GUI; integración comprueba que un `bonoSolicitado` de cliente sin evidencia no agrega puntos. La detección en capturas reales representativas aún requiere calibración y validación adjudicada antes de afirmar precisión de producción. |
 
 **Conclusión de cobertura:** no se necesita una spec transversal nueva. `SPEC-070` ya
 define la automatización API-first y el flujo de Global/continua/bono/listas; `SPEC-046`

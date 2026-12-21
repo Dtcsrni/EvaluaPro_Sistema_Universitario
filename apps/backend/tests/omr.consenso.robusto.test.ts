@@ -37,6 +37,7 @@ import {
   debeEjecutarPaseAltaResolucionOmr,
   debeEjecutarPaseAltaResolucionGeometriaLocalOmr,
   aplicarAbstencionPorOrientacionOmr,
+  fusionarResultadosOmr,
   type RespuestaDetectadaOmr,
   type ResultadoOmr,
   type ScoreOpcionOmr
@@ -542,6 +543,82 @@ describe('consenso OMR v2', () => {
     expect(resultado.respuestasDetectadas[0]?.estadoRespuesta).toBe('ambigua');
   });
 
+  it('conserva una orientación QR decidida al fusionar el segundo pase', () => {
+    const resultadoBase: ResultadoOmr = {
+      respuestasDetectadas: [{ numeroPregunta: 1, opcion: 'B', confianza: 0.9, flags: [], scoresPorOpcion: [] }],
+      advertencias: [],
+      calidadPagina: 0.9,
+      estadoAnalisis: 'ok',
+      motivosRevision: [],
+      templateVersionDetectada: 4,
+      confianzaPromedioPagina: 0.9,
+      ratioAmbiguas: 0,
+      engineVersion: 'omr-cv',
+      geomQuality: 0.9,
+      photoQuality: 0.9,
+      decisionPolicy: 'conservadora_v2',
+      geometryMode: 'homografia',
+      geometryReferencePoints: 4,
+      geometryReferenceQuality: 0.94,
+      pageRotationDegrees: 180,
+      pageSkewDegrees: -1.2,
+      pageOrientationDetermined: true,
+      pageOrientationConfidence: 0.92,
+      pageOrientationMargin: 0.31,
+      pageOrientationSource: 'qr',
+      pageOrientationConflict: false
+    };
+    const rescate: ResultadoOmr = {
+      ...resultadoBase,
+      pageRotationDegrees: undefined,
+      pageSkewDegrees: undefined,
+      pageOrientationDetermined: false,
+      pageOrientationConfidence: undefined,
+      pageOrientationMargin: undefined,
+      pageOrientationSource: 'indeterminada'
+    };
+
+    const fusion = fusionarResultadosOmr(resultadoBase, rescate);
+    const resultadoFinal = aplicarAbstencionPorOrientacionOmr(fusion);
+
+    expect(fusion.pageOrientationDetermined).toBe(true);
+    expect(fusion.pageRotationDegrees).toBe(180);
+    expect(fusion.pageOrientationSource).toBe('qr');
+    expect(resultadoFinal.motivosRevision).not.toContain('Orientación de página no demostrada: detecciones conservadas solo para revisión');
+  });
+
+  it('abstiene si las orientaciones de dos pases OMR se contradicen', () => {
+    const resultadoBase: ResultadoOmr = {
+      respuestasDetectadas: [{ numeroPregunta: 1, opcion: 'B', confianza: 0.9, flags: [], scoresPorOpcion: [] }],
+      advertencias: [],
+      calidadPagina: 0.9,
+      estadoAnalisis: 'ok',
+      motivosRevision: [],
+      templateVersionDetectada: 4,
+      confianzaPromedioPagina: 0.9,
+      ratioAmbiguas: 0,
+      engineVersion: 'omr-cv',
+      geomQuality: 0.9,
+      photoQuality: 0.9,
+      decisionPolicy: 'conservadora_v2',
+      geometryMode: 'homografia',
+      geometryReferencePoints: 4,
+      geometryReferenceQuality: 0.94,
+      pageRotationDegrees: 0,
+      pageOrientationDetermined: true,
+      pageOrientationSource: 'qr',
+      pageOrientationConflict: false
+    };
+    const rescate = { ...resultadoBase, pageRotationDegrees: 180, pageOrientationSource: 'fiducial_direccional' as const };
+
+    const fusion = fusionarResultadosOmr(resultadoBase, rescate);
+    const resultadoFinal = aplicarAbstencionPorOrientacionOmr(fusion);
+
+    expect(fusion.pageOrientationDetermined).toBe(false);
+    expect(fusion.pageOrientationConflict).toBe(true);
+    expect(resultadoFinal.respuestasDetectadas[0]?.opcion).toBeNull();
+  });
+
   it('acepta un rescate alternativo solo con evidencia centrada, separada y confiable', () => {
     const respuesta = {
       numeroPregunta: 7,
@@ -664,9 +741,9 @@ describe('consenso OMR v2', () => {
     })).toBe(false);
   });
 
-  it('limita el pase local de alta resolucion a intentos pendientes con geometria confiable y no vacia', () => {
+  it('limita el pase local de alta resolucion a pendientes o competidores con geometria confiable', () => {
     const pagina = {
-      qrTexto: undefined,
+      qrTexto: 'qr-valido',
       geometryMode: 'escala' as const,
       geometryReferencePoints: 4,
       geometryReferenceQuality: 0.974,
@@ -685,7 +762,7 @@ describe('consenso OMR v2', () => {
     expect(debeEvaluarRescateAltaResolucionGeometriaLocalOmr({ ...pagina, geometryLocalEnabled: false })).toBe(false);
     expect(debeEvaluarRescateAltaResolucionGeometriaLocalOmr({ ...pagina, geometryReferencePoints: 3 })).toBe(false);
     expect(debeEvaluarRescateAltaResolucionGeometriaLocalOmr({ ...pagina, geometryReferenceQuality: 0.89 })).toBe(false);
-    expect(debeEvaluarRescateAltaResolucionGeometriaLocalOmr({ ...pagina, qrTexto: 'qr-valido' })).toBe(false);
+    expect(debeEvaluarRescateAltaResolucionGeometriaLocalOmr({ ...pagina, qrTexto: undefined })).toBe(false);
     expect(debeEvaluarRescateAltaResolucionGeometriaLocalOmr({
       ...pagina,
       respuestasDetectadas: [{ ...pagina.respuestasDetectadas[0], flags: [] }]
@@ -1044,6 +1121,60 @@ describe('consenso OMR v2', () => {
     );
 
     expect(combinada[0]).toBe(previa);
+  });
+
+  it('corrige una respuesta determinada solo con marca única y cuatro fiduciales locales validados', () => {
+    const score = (opcion: 'A' | 'B' | 'C' | 'D' | 'E', marcada = false): ScoreOpcionOmr => ({
+      opcion,
+      score: marcada ? 0.89 : 0,
+      fillRatioCore: marcada ? 1 : 0,
+      fillRatioRing: marcada ? 0.48 : 0,
+      fillDelta: marcada ? 1 : 0,
+      contraste: marcada ? 0.94 : 0,
+      radialMassRatio: marcada ? 1 : 0,
+      centroidOffsetRatio: marcada ? 0 : 0.98,
+      centerDarknessDelta: marcada ? 0.47 : 0,
+      centerMean: marcada ? 20 : 252,
+      softCoreContrast: marcada ? 1 : 0,
+      softCentroidOffsetRatio: marcada ? 0 : 1,
+      ringMean: marcada ? 150 : 250,
+      outerMean: 250,
+      nucleusFillRatio: marcada ? 1 : 0,
+      nucleusDarknessDelta: marcada ? 0.47 : 0,
+      strokeLeakPenalty: 0,
+      shapeCompactness: marcada ? 0.82 : 1,
+      markConfidence: marcada ? 1 : 0,
+      estadoMarca: marcada ? 'marcada' : 'no_marcada'
+    });
+    const previa: RespuestaDetectadaOmr = {
+      numeroPregunta: 27,
+      opcion: 'A',
+      confianza: 0.72,
+      flags: ['bajo_contraste', 'parcial_detectada'],
+      scoresPorOpcion: [score('A'), score('B', true), score('C'), score('D'), score('E')]
+    };
+    const candidata: RespuestaDetectadaOmr = {
+      numeroPregunta: 27,
+      opcion: 'B',
+      confianza: 1,
+      flags: [],
+      geometriaLocalValidada: true,
+      scoresPorOpcion: [score('A'), score('B', true), score('C'), score('D'), score('E')]
+    };
+
+    expect(combinarRespuestasOmrSinPerderDeterminadas(
+      [previa], [candidata], [candidata], new Set(), [], true
+    )[0]?.opcion).toBe('B');
+    expect(combinarRespuestasOmrSinPerderDeterminadas(
+      [previa], [{ ...candidata, geometriaLocalValidada: false }], [], new Set(), [], true
+    )[0]).toBe(previa);
+    expect(combinarRespuestasOmrSinPerderDeterminadas(
+      [{ ...previa, flags: ['doble_marca'] }], [candidata], [], new Set(), [], true
+    )[0]?.opcion).toBe('A');
+    const competidoraFuerte = { ...candidata, scoresPorOpcion: [score('A'), score('B', true), score('C', true), score('D'), score('E')] };
+    expect(combinarRespuestasOmrSinPerderDeterminadas(
+      [previa], [competidoraFuerte], [], new Set(), [], true
+    )[0]).toBe(previa);
   });
 
   it('refuerza una opcion coincidente aunque cambie el contraste absoluto', () => {

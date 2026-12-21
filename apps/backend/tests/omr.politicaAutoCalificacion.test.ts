@@ -657,6 +657,67 @@ describe('politicaAutoCalificacionOmr', () => {
     expect(resultado.motivos).toContain('respuesta_estado_no_calificable');
   });
 
+  it.each(['bajo_contraste', 'doble_marca', 'parcial_detectada', 'tachada_detectada'] as const)(
+    'no asigna una letra respondida si conserva la bandera %s',
+    (flag) => {
+      const resultado = evaluarAutoCalificableOmr({
+        estadoAnalisis: 'ok',
+        calidadPagina: 0.99,
+        confianzaPromedioPagina: 0.99,
+        ratioAmbiguas: 0,
+        coberturaDeteccion: 1,
+        respuestasDetectadas: [
+          { opcion: 'E', confianza: 1, estadoRespuesta: 'respondida', flags: [flag] }
+        ]
+      });
+
+      expect(resultado.hardStop).toBe(true);
+      expect(resultado.autoCalificableOmr).toBe(false);
+    }
+  );
+
+  it('bloquea una página cuando hay respuestas fuera de la región de lectura', () => {
+    const resultado = evaluarAutoCalificableOmr({
+      estadoAnalisis: 'ok',
+      calidadPagina: 0.99,
+      confianzaPromedioPagina: 0.99,
+      ratioAmbiguas: 0,
+      coberturaDeteccion: 1,
+      respuestasDetectadas: [
+        { opcion: null, confianza: 0, estadoRespuesta: 'ambigua', flags: ['fuera_roi'] }
+      ]
+    });
+
+    expect(resultado.hardStop).toBe(true);
+    expect(resultado.autoCalificableOmr).toBe(false);
+  });
+
+  it('permite que una omisión confirmada cuente como incorrecta en una página legible', () => {
+    const resultado = evaluarAutoCalificableOmr({
+      estadoAnalisis: 'ok',
+      calidadPagina: 0.95,
+      confianzaPromedioPagina: 0.9,
+      ratioAmbiguas: 0,
+      coberturaDeteccion: 1,
+      respuestasDetectadas: [{
+        opcion: null,
+        confianza: 0.9,
+        estadoRespuesta: 'sin_marca',
+        scoresPorOpcion: (['A', 'B', 'C', 'D', 'E'] as const).map((opcion) => ({
+          opcion,
+          score: 0,
+          fillRatioCore: 0,
+          nucleusFillRatio: 0,
+          markConfidence: 0,
+          estadoMarca: 'no_marcada' as const
+        }))
+      }]
+    });
+
+    expect(resultado.hardStop).toBe(false);
+    expect(resultado.autoCalificableOmr).toBe(true);
+  });
+
   it('bloquea una opción individual débil aunque el promedio de página sea alto', () => {
     const resultado = evaluarAutoCalificableOmr({
       estadoAnalisis: 'ok',

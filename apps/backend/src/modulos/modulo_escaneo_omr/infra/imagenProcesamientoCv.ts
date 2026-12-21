@@ -12,6 +12,7 @@ export {
   detectarOpcion,
   detectarQrEnRecorteNativo,
   detectarQrEnRecorteRealzado,
+  detectarQrPorMatrizEsperada,
   detectarQrPorGeometriaConocida,
   detectarQrMejorado,
   detectarQrZxingPaginaFuente,
