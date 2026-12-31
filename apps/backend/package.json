@@ -41,6 +41,8 @@
     "omr:sweep:umbrales": "tsx scripts/omr-sweep-umbrales.ts",
     "omr:diagnose:rechazo": "tsx scripts/omr-diagnose-rechazo.ts",
     "omr:cv:smoke": "tsx scripts/omr-cv-smoke.ts",
+    "omr:generate:synthetic:explicit": "tsx scripts/omr-tv4-generate-synthetic.ts",
+    "omr:eval:synthetic:explicit": "tsx scripts/omr-tv4-eval-synthetic.ts",
     "omr:generate:synthetic": "tsx scripts/omr-tv4-generate-synthetic.ts --dataset ../../omr_samples_tv4",
     "omr:eval:synthetic": "tsx scripts/omr-tv4-eval-synthetic.ts --dataset ../../omr_samples_tv4 --report ../../reports/qa/latest/omr/canonical-synthetic-eval.json",
     "omr:camera:qa": "tsx scripts/omr-tv4-camera-qa.ts",

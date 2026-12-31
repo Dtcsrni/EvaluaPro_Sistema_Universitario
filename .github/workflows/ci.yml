@@ -449,9 +449,11 @@ jobs:
 
       - name: Etapa autocalificación con plantilla TV4 vigente
         if: needs.detectar_cambios.outputs.gate_omr_tv_extended_gate == 'true'
+        id: omr_tv4_synthetic
         run: npm run test:omr:tv4:synthetic:ci
         env:
           NODE_ENV: test
+          OMR_TV4_EVIDENCE_PATH: ${{ runner.temp }}/omr-tv4-synthetic-evidence-${{ github.run_attempt }}.json
 
       - name: Etapa omr-canonical-real-gate
         if: needs.detectar_cambios.outputs.gate_omr_tv_extended_gate == 'true'
@@ -493,6 +495,15 @@ jobs:
           npm run test:ux-visual:ci
           npm run test:e2e:journeys:ci
 
+      - name: Publicar evidencia sintetica TV4
+        if: always() && (steps.omr_tv4_synthetic.outcome == 'success' || steps.omr_tv4_synthetic.outcome == 'failure')
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: omr-tv4-synthetic-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/omr-tv4-synthetic-evidence-${{ github.run_attempt }}.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Publicar evidencia E2E funcional y visual
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -500,6 +511,7 @@ jobs:
           name: e2e-visual-${{ github.run_id }}
           path: |
             reports/qa/latest/*.json
+            !reports/qa/latest/omr-canonical-synthetic-eval.json
             test-results/**
             ${{ runner.temp }}/evaluapro-e2e-playwright-results/**
             ${{ runner.temp }}/evaluapro-e2e-cycle/**

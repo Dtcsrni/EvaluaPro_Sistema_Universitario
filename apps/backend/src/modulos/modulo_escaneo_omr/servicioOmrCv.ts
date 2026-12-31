@@ -4885,7 +4885,7 @@ export function rescatarMarcaTenueConsensuadaEntrePasadasOmr(
   let cambios = 0;
   const respuestasDetectadas = resultado.respuestasDetectadas.map((respuesta) => {
     if (
-      respuesta.opcion != null ||
+      (respuesta.opcion != null && !respuesta.flags.includes('parcial_detectada')) ||
       !preguntasHorizontales.has(respuesta.numeroPregunta) ||
       respuesta.flags.some((flag) => flag === 'tachada_detectada') ||
       (respuesta.flags.includes('fuera_roi') && !qrYGeometriaConfiables)
@@ -4971,6 +4971,9 @@ export function rescatarMarcaTenueConsensuadaEntrePasadasOmr(
       ...respuesta,
       opcion,
       confianza: 0.72,
+      scoresPorOpcion: respuesta.scoresPorOpcion.map((score) =>
+        score.opcion === opcion ? { ...score, estadoMarca: 'marcada' as const } : score
+      ),
       estadoRespuesta: 'respondida' as const,
       flags: respuesta.flags.filter((flag) =>
         flag !== 'bajo_contraste' &&
@@ -5751,6 +5754,40 @@ export async function analizarOmr(
         });
     let mejorDx = offsetsPregunta.mejorDx;
     let mejorDy = offsetsPregunta.mejorDy;
+    let evidenciaMarcaEnCentroBase = false;
+    let votosContornoCentroBase = 0;
+    let votosContornoOffsetPropuesto = 0;
+    if (mejorDx !== 0 || mejorDy !== 0) {
+      const rasgosCentroBase = centros.map((centro) => detectarOpcion(
+        gray,
+        integral,
+        width,
+        height,
+        centro.punto,
+        paramsBurbuja
+      ));
+      votosContornoCentroBase = rasgosCentroBase.reduce((total, rasgos) =>
+        total + (rasgos.outerMean - rasgos.ringMean >= 8 ? 1 : 0), 0);
+      const rasgosOffsetPropuesto = centros.map((centro) => detectarOpcion(gray, integral, width, height, {
+        x: centro.punto.x + mejorDx,
+        y: centro.punto.y + mejorDy
+      }, paramsBurbuja));
+      votosContornoOffsetPropuesto = rasgosOffsetPropuesto.reduce((total, rasgos) =>
+        total + (rasgos.outerMean - rasgos.ringMean >= 8 ? 1 : 0), 0);
+      // El centro base debe mostrar tinta central fuerte para justificar que
+      // la búsqueda se aleje de un mapa ya alineado; el offset candidato puede
+      // llevar el borde impreso al núcleo y aparentar una marca.
+      evidenciaMarcaEnCentroBase = rasgosCentroBase.some((rasgos) =>
+        rasgos.ratioCore >= 0.3 || rasgos.nucleoFillRatio >= 0.5
+      );
+      if (!evidenciaMarcaEnCentroBase && votosContornoCentroBase >= 3 && votosContornoOffsetPropuesto < 3) {
+        // No permitir que una búsqueda de tinta desplace una fila cuyo mapa
+        // ya coincide con la mayoría de contornos impresos y no muestra una
+        // señal central que justifique mover la hipótesis de respuesta.
+        mejorDx = 0;
+        mejorDy = 0;
+      }
+    }
     let rescateOffsetAmplioArtefacto = false;
     const localSearchRadiusPregunta = !permitirBusquedaLocalPregunta
       ? 0
@@ -7570,23 +7607,7 @@ export async function analizarOmr(
         ]));
         resultadoElegido = resultadoAditivoLocal;
       }
-      const resultadoConsensoTenue = rescatarMarcaTenueConsensuadaEntrePasadasOmr(
-        resultadoElegido,
-        [
-          resultadoBase.respuestasDetectadas,
-          resultadoRescate.respuestasDetectadas,
-          ...(resultadoAltaResolucion ? [resultadoAltaResolucion.respuestasDetectadas] : []),
-          resultadoAltaResolucionGeometriaLocal.respuestasDetectadas
-        ],
-        mapaPagina
-      );
-      if (coberturaResultado(resultadoConsensoTenue) > coberturaResultado(resultadoElegido)) {
-        resultadoConsensoTenue.advertencias = Array.from(new Set([
-          ...resultadoConsensoTenue.advertencias,
-          'Rescate tenue confirmado por dos pasadas locales, centradas y sin competidoras'
-        ]));
-        resultadoElegido = resultadoConsensoTenue;
-      }
+
     }
     if (!opcionesInternas?.noRetry) {
       const resultadoRasgosAislados = fusionarRescateAditivoOmr(
@@ -7611,8 +7632,23 @@ export async function analizarOmr(
       }
     );
     const resultadoConOmisionesVerificadas = await recuperarOmisionesEstrictasSinRecursion(resultadoFinal);
-    return aplicarAlineacionConservadora(aplicarAbstencionPorDiscrepanciasEntrePasadasOmr(
+    const resultadoConsensoTenue = rescatarMarcaTenueConsensuadaEntrePasadasOmr(
       resultadoConOmisionesVerificadas,
+      pasadasConsensoOmr.map((pasada) => pasada.respuestasDetectadas),
+      mapaPagina
+    );
+    const rescateConsensoTenueAplicado = resultadoConsensoTenue !== resultadoConOmisionesVerificadas;
+    if (rescateConsensoTenueAplicado) {
+      resultadoConsensoTenue.advertencias = Array.from(new Set([
+        ...resultadoConsensoTenue.advertencias,
+        'Rescate tenue confirmado por consenso entre pasadas con geometría confiable y sin competidoras'
+      ]));
+    }
+    const resultadoParaDiscrepancias = rescateConsensoTenueAplicado
+      ? resultadoConsensoTenue
+      : resultadoConOmisionesVerificadas;
+    return aplicarAlineacionConservadora(aplicarAbstencionPorDiscrepanciasEntrePasadasOmr(
+      resultadoParaDiscrepancias,
       pasadasConsensoOmr,
       perfilHorizontalCompacto
     ), pasadasConsensoOmr);

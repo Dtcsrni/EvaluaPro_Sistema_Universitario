@@ -871,6 +871,27 @@ describe('consenso OMR v2', () => {
       mapa
     );
     expect(recuperada.respuestasDetectadas[0]).toMatchObject({ opcion: 'A', confianza: 0.72, flags: [], estadoRespuesta: 'respondida' });
+    const parcialYaCandidata = {
+      ...base,
+      respuestasDetectadas: base.respuestasDetectadas.map((respuesta) => ({
+        ...respuesta,
+        opcion: 'A' as const,
+        confianza: 0.5,
+        flags: ['bajo_contraste', 'parcial_detectada'] as RespuestaDetectadaOmr['flags'],
+        estadoRespuesta: 'ambigua' as const
+      }))
+    } as ResultadoOmr;
+    const parcialConfirmada = rescatarMarcaTenueConsensuadaEntrePasadasOmr(
+      parcialYaCandidata,
+      [
+        pasada(0, ['bajo_contraste', 'parcial_detectada']),
+        pasada(1, ['bajo_contraste', 'parcial_detectada'])
+      ],
+      mapa
+    );
+    expect(parcialConfirmada.respuestasDetectadas[0]).toMatchObject({
+      opcion: 'A', confianza: 0.72, flags: [], estadoRespuesta: 'respondida'
+    });
 
     const anilloOscuro = pasada(0, ['bajo_contraste'])[0]!;
     anilloOscuro.numeroPregunta = 19;

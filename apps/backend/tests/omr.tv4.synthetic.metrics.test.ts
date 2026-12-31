@@ -264,7 +264,7 @@ describe('métricas del evaluador sintético TV4', () => {
       if (captureId === 'TV4-SYNTH-003-P2') {
         expect(result.respuestasDetectadas.find((response) => response.numeroPregunta === 19)).toMatchObject({
           opcion: null,
-          estadoRespuesta: 'sin_marca'
+          estadoRespuesta: 'ambigua'
         });
         const decision = evaluarAutoCalificableOmr({
           estadoAnalisis: result.estadoAnalisis,
