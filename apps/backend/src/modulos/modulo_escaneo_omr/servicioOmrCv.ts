@@ -5754,9 +5754,6 @@ export async function analizarOmr(
         });
     let mejorDx = offsetsPregunta.mejorDx;
     let mejorDy = offsetsPregunta.mejorDy;
-    let evidenciaMarcaEnCentroBase = false;
-    let votosContornoCentroBase = 0;
-    let votosContornoOffsetPropuesto = 0;
     if (mejorDx !== 0 || mejorDy !== 0) {
       const rasgosCentroBase = centros.map((centro) => detectarOpcion(
         gray,
@@ -5766,18 +5763,18 @@ export async function analizarOmr(
         centro.punto,
         paramsBurbuja
       ));
-      votosContornoCentroBase = rasgosCentroBase.reduce((total, rasgos) =>
+      const votosContornoCentroBase = rasgosCentroBase.reduce((total, rasgos) =>
         total + (rasgos.outerMean - rasgos.ringMean >= 8 ? 1 : 0), 0);
       const rasgosOffsetPropuesto = centros.map((centro) => detectarOpcion(gray, integral, width, height, {
         x: centro.punto.x + mejorDx,
         y: centro.punto.y + mejorDy
       }, paramsBurbuja));
-      votosContornoOffsetPropuesto = rasgosOffsetPropuesto.reduce((total, rasgos) =>
+      const votosContornoOffsetPropuesto = rasgosOffsetPropuesto.reduce((total, rasgos) =>
         total + (rasgos.outerMean - rasgos.ringMean >= 8 ? 1 : 0), 0);
       // El centro base debe mostrar tinta central fuerte para justificar que
       // la búsqueda se aleje de un mapa ya alineado; el offset candidato puede
       // llevar el borde impreso al núcleo y aparentar una marca.
-      evidenciaMarcaEnCentroBase = rasgosCentroBase.some((rasgos) =>
+      const evidenciaMarcaEnCentroBase = rasgosCentroBase.some((rasgos) =>
         rasgos.ratioCore >= 0.3 || rasgos.nucleoFillRatio >= 0.5
       );
       if (!evidenciaMarcaEnCentroBase && votosContornoCentroBase >= 3 && votosContornoOffsetPropuesto < 3) {
